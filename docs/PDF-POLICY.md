@@ -790,14 +790,19 @@ mapping can become a generic `Span` if that binding is available. The edit repor
 `source_structure_emphasis_normalized` at the original element's `S` entry. It
 preserves the original content stream tags, marked-content ownership and visible
 bold or italic painting. A literal or live-indirect null target is equivalent to
-an omitted role-map entry. Custom aliases must resolve without this repair. Explicit PDF 1.7 and PDF 2.0 standard
-namespaces use their respective role vocabularies at the end of each mapping.
-Explicit PDF 2.0 emphasis retains its role. A namespace dictionary requires its
-`NS` name. Its optional `Type` entry must be `Namespace` when it has a non-null
-value.
+an omitted role-map entry. Custom aliases must resolve without this repair.
+Explicit PDF 1.7 and PDF 2.0 standard namespaces use their respective role
+vocabularies at the end of each mapping. Explicit PDF 2.0 emphasis retains its
+role. A namespace dictionary requires its `NS` name. Its optional `Type` entry
+must be `Namespace` when it has a non-null value. Each namespace named by a
+structure element must appear in the root `Namespaces` array. Role-map targets
+can point to live namespace dictionaries through indirect references alone.
 
-Whole stale scalar
-ParentTree keys may be removed only when no source object claims them and their
+A null optional structure dictionary value or class-map entry is treated as
+absent. Required page and class bindings still have to resolve. Null members
+are refused in structure child, reference, attribute, and class arrays.
+
+Whole stale scalar ParentTree keys may be removed only when no source object claims them and their
 targets are valid retained elements, after all live forward/reverse ownership,
 IDs, references and header bindings pass. An absent IDTree may be rebuilt from
 unique validated forward IDs. Both corrections carry typed object/path warnings.

@@ -226,12 +226,48 @@ func TestNamespacedTableHeaderBindings(t *testing.T) {
 				name = "Heading"
 				ns = 21
 			}
-			d.Objs[9] = bytes.Replace(d.Objs[9], []byte("/IDTree"), []byte("/Namespaces [20 0 R 21 0 R] /IDTree"), 1)
+			// In the mapped case the standard namespace is reached only
+			// through RoleMapNS. The element's own namespace is listed.
+			declarations := fmt.Sprintf("/Namespaces [%d 0 R] /IDTree", ns)
+			d.Objs[9] = bytes.Replace(d.Objs[9], []byte("/IDTree"), []byte(declarations), 1)
 			d.Objs[11] = bytes.Replace(d.Objs[11], []byte("/S /TH"), []byte(fmt.Sprintf("/S /%s /NS %d 0 R", name, ns)), 1)
 			_, ds := selectedPacket(t, d, []packet.Item{&packet.SourceItem{Ref: "a", Path: "source"}, &packet.SourceItem{Ref: "b", Path: "source"}}, packet.DefaultFitPolicy(packet.Size{Width: 300, Height: 400}))
 			if len(ds) > 0 {
 				t.Fatal(ds)
 			}
 		})
+	}
+}
+
+func TestNullTableHeadersValueStaysOmitted(t *testing.T) {
+	doc := pdffixture.MultipageTable()
+	doc.Objs = append(doc.Objs, []byte("null"))
+	doc.Objs[13] = bytes.Replace(doc.Objs[13], []byte("/Headers [(header)]"), []byte(fmt.Sprintf("/Headers %d 0 R", len(doc.Objs))), 1)
+	path, findings := selectedPacket(t, doc, []packet.Item{&packet.SourceItem{Ref: "source", Path: "source"}}, nil)
+	if path == "" || len(findings) != 0 {
+		t.Fatal(findings)
+	}
+	out, err := readOutput(t.Context(), readPDF(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := structureRoot(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = structureElements(t.Context(), out, root["K"], nil, func(d types.Dict, _ types.Object) error {
+		if d["S"] == types.Name("TD") && d["A"] != nil {
+			attr, err := out.DereferenceDict(d["A"])
+			if err != nil {
+				return err
+			}
+			if _, found := attr["Headers"]; found {
+				t.Fatalf("a null Headers value became an explicit association: %v", attr)
+			}
+		}
+		return nil
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
 }

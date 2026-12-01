@@ -11,6 +11,7 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 func readOutput(c context.Context, data []byte) (*model.Context, error) {
@@ -115,6 +116,16 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 	}
 	if err = checkDocument(c, s, pages); err != nil {
 		return nil, err
+	}
+	root, err := structureRoot(s)
+	if err != nil {
+		return nil, structureOperationError(s, "Catalog.StructTreeRoot", err)
+	}
+	if root != nil {
+		loc := structureMapLocation(cat, "StructTreeRoot", diag.PDFLocation{Object: s.Root.ObjectNumber.Value()})
+		if err = normalizeStructureDictionaryNulls(c, s, root, loc); err != nil {
+			return nil, err
+		}
 	}
 	observed, report, err := validatePageWitness(c, s, before)
 	if err != nil {

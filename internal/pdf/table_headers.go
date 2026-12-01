@@ -10,6 +10,7 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 // Structure identifiers are byte strings, not destination names or text strings.
@@ -59,6 +60,11 @@ func mapStructureAttributes(s *model.Context, o types.Object, visit func(types.D
 		return out, nil
 	case types.Dict:
 		out := clonedDirectDict(a)
+		for _, key := range []string{"BBox", "Headers"} {
+			if err := omitNullStructureEntry(s, out, key); err != nil {
+				return nil, err
+			}
+		}
 		if err = visit(out); err != nil {
 			return nil, err
 		}
@@ -114,25 +120,14 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 	if err != nil {
 		return err
 	}
-	global, err := s.DereferenceDict(root["RoleMap"])
+	loc := diag.PDFLocation{}
+	global, err := readRoleMap(c, s, root["RoleMap"], structureMapLocation(root, "RoleMap", loc))
 	if err != nil {
 		return err
 	}
-	spaces := map[types.IndirectRef]types.Dict{}
-	namespaces, err := s.DereferenceArray(root["Namespaces"])
+	spaces, err := readNamespaces(c, s, root, loc)
 	if err != nil {
 		return err
-	}
-	for _, o := range namespaces {
-		ref, ok := o.(types.IndirectRef)
-		if !ok {
-			return errors.New("namespace must be indirect")
-		}
-		d, e := s.DereferenceDict(o)
-		if e != nil {
-			return e
-		}
-		spaces[ref] = d
 	}
 	check := func(a types.Dict) error {
 		headers, e := tableHeaderIDs(s, a)
@@ -148,7 +143,7 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 			if e != nil {
 				return e
 			}
-			initial, e := elementNamespaceRole(target, name)
+			initial, e := spaces.elementRole(target, name)
 			if e != nil {
 				return e
 			}
@@ -159,10 +154,7 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 			if role.name != "TH" {
 				return fmt.Errorf("table Headers identifier %q does not identify a TH element", id)
 			}
-			ns, e := roleNamespace(s, spaces, role.namespace)
-			if e != nil {
-				return e
-			}
+			ns := spaces.name(role.namespace)
 			if ns != pdf17StructureNamespace && ns != pdf20StructureNamespace {
 				return errors.New("table header role must map to a standard PDF TH role")
 			}

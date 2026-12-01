@@ -58,13 +58,24 @@ func readRoleMap(c context.Context, s *model.Context, raw types.Object, loc diag
 	return roles, nil
 }
 
-func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (types.Dict, map[types.IndirectRef]types.Dict, error) {
+func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (types.Dict, namespaceSet, error) {
 	roles, err := defaultRoleMap(c, s, root, loc)
 	if err != nil {
-		return nil, nil, err
+		return nil, namespaceSet{}, err
 	}
-	spaces, err := validateNamespaces(c, s, root, roles, loc)
-	return roles, spaces, err
+	spaces, err := readNamespaces(c, s, root, loc)
+	if err != nil {
+		return nil, namespaceSet{}, err
+	}
+	for _, ref := range spaces.discoveryOrder {
+		space := spaces.definitions[ref]
+		for _, name := range slices.Sorted(maps.Keys(space.roles)) {
+			if _, err := resolveNamespaceRole(c, s, spaces, roles, namespaceRole{namespace: ref, name: name}); err != nil {
+				return nil, namespaceSet{}, structureAt(err, mapEntryLocation(space.mapLocation, name))
+			}
+		}
+	}
+	return roles, spaces, nil
 }
 
 // defaultRoleMap checks declaration shape before any element can propose a repair.
@@ -119,7 +130,7 @@ func mapEntryLocation(loc diag.PDFLocation, name string) diag.PDFLocation {
 
 type structureBindings struct {
 	roles, classes types.Dict
-	spaces         map[types.IndirectRef]types.Dict
+	spaces         namespaceSet
 }
 
 func (b structureBindings) validateElement(c context.Context, s *model.Context, d types.Dict, ref types.IndirectRef, normal *structureNormalization) error {
@@ -128,7 +139,7 @@ func (b structureBindings) validateElement(c context.Context, s *model.Context, 
 	if err != nil {
 		return structureAt(err, *site.key("S").location())
 	}
-	initial, err := elementNamespaceRole(d, role)
+	initial, err := b.spaces.elementRole(d, role)
 	if err != nil {
 		return structureAt(err, *site.key("NS").location())
 	}

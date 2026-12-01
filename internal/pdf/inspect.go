@@ -163,14 +163,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	if policies.Structure == packet.StructureDiscard {
 		conf.ZeroOffsetPolicy = model.AdmitDiscardedStructureZeroOffsets
 	}
-	nulls := dictionaryNullEvidence{}
-	defer func() { nulls = nil }()
-	readContext := model.WithDictionaryNullObserver(c, func(d types.Dict, key string) {
-		if nulls != nil {
-			nulls.observe(d, key)
-		}
-	})
-	s, err = readPDFContext(readContext, reader, conf)
+	s, nulls, err := readPDFContextWithNulls(c, reader, conf)
 	if errors.Is(err, pdfcpu.ErrEncrypted) || errors.Is(err, pdfcpu.ErrWrongPassword) || errors.Is(err, pdfcpu.ErrUnsupportedEncryptionFeature) || s != nil && s.Encrypt != nil {
 		return s, origins, ds, refuse(diag.SourceEncrypted, diag.EncryptedSourcesAreUnsupportedIncludingPDFsThatOpenWithoutA())
 	}
@@ -263,7 +256,6 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		delete(owner, "OC")
 	}
 	findings, e := admitSourceStructure(c, s, policies.Structure, nulls)
-	nulls = nil
 	ds = append(ds, findings...)
 	if e != nil {
 		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard(), e)

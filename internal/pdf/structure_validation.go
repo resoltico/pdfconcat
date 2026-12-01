@@ -65,11 +65,7 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 		loc.Object = ref.ObjectNumber.Value()
 	}
 	rootObject := loc.Object
-	roles, err := defaultRoleMap(c, s, root, loc, nulls)
-	if err != nil {
-		return err
-	}
-	spaces, err := validateNamespaces(c, s, root, roles, loc)
+	roles, spaces, err := structureRoleMaps(c, s, root, loc, nulls)
 	if err != nil {
 		return err
 	}

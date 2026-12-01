@@ -11,7 +11,6 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
-	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 func readOutput(c context.Context, data []byte) (*model.Context, error) {
@@ -25,7 +24,7 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 		return nil, err
 	}
 	conf.ValidationMode = model.ValidationStrict
-	s, nulls, err := readPDFContextWithNulls(c, reader, conf)
+	s, err := readPDFContext(c, reader, conf)
 	if err != nil {
 		return nil, err
 	}
@@ -117,9 +116,6 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 	if err = checkDocument(c, s, pages); err != nil {
 		return nil, err
 	}
-	if err = verifyOriginalStructureRoleMaps(c, s, cat, nulls); err != nil {
-		return nil, err
-	}
 	observed, report, err := validatePageWitness(c, s, before)
 	if err != nil {
 		return nil, err
@@ -138,22 +134,4 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 		return nil, err
 	}
 	return s, nil
-}
-
-// Check serialized declarations before the backend can normalize the graph.
-func verifyOriginalStructureRoleMaps(c context.Context, s *model.Context, cat types.Dict, nulls dictionaryNullEvidence) error {
-	loc := diag.PDFLocation{Object: s.Root.ObjectNumber.Value(), Path: "Catalog.StructTreeRoot"}
-	raw := cat["StructTreeRoot"]
-	if ref, ok := raw.(types.IndirectRef); ok {
-		loc.Object = ref.ObjectNumber.Value()
-	}
-	root, err := s.DereferenceDict(raw)
-	if err != nil {
-		return structureAt(err, loc)
-	}
-	if root == nil {
-		return nil
-	}
-	_, _, err = structureRoleMaps(c, s, root, loc, nulls)
-	return err
 }

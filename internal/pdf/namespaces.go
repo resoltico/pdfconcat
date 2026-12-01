@@ -36,7 +36,7 @@ func standardPDF20Role(name string) bool {
 	return strings.IndexFunc(digits, func(r rune) bool { return r < '0' || r > '9' }) == -1
 }
 
-func validateNamespaces(c context.Context, s *model.Context, root, global types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (map[types.IndirectRef]types.Dict, error) {
+func validateNamespaces(c context.Context, s *model.Context, root, global types.Dict, loc diag.PDFLocation) (map[types.IndirectRef]types.Dict, error) {
 	loc = structureMapLocation(root, "Namespaces", loc)
 	list, err := s.DereferenceArray(root["Namespaces"])
 	if err != nil {
@@ -59,12 +59,17 @@ func validateNamespaces(c context.Context, s *model.Context, root, global types.
 		if e != nil {
 			return nil, structureAt(e, entry)
 		}
-		kind, e := nameValue(s, d["Type"])
-		if e != nil {
-			return nil, structureAt(e, entry)
-		}
-		if d == nil || kind != "Namespace" {
+		if d == nil {
 			return nil, structureAt(errors.New("invalid namespace dictionary"), entry)
+		}
+		typeLoc := entry
+		typeLoc.Path += ".Type"
+		kind, e := structureBindingValue(s, d["Type"])
+		if e != nil {
+			return nil, structureAt(e, typeLoc)
+		}
+		if kind != nil && kind != types.Name("Namespace") {
+			return nil, structureAt(errors.New("namespace Type must be Namespace when present"), typeLoc)
 		}
 		name, e := s.DereferenceText(d["NS"])
 		if e != nil || name == "" {
@@ -73,11 +78,11 @@ func validateNamespaces(c context.Context, s *model.Context, root, global types.
 		spaces[ref] = d
 		refs = append(refs, ref)
 	}
-	// Check original null entries before following aliases to another map.
+	// Check original map and target identities before following aliases to another map.
 	roleMaps := make(map[types.IndirectRef]types.Dict, len(refs))
 	for _, ref := range refs {
 		space := spaces[ref]
-		mapping, e := readRoleMap(c, s, space["RoleMapNS"], namespaceRoleMapLocation(ref, space), nulls)
+		mapping, e := readRoleMap(c, s, space["RoleMapNS"], namespaceRoleMapLocation(ref, space))
 		if e != nil {
 			return nil, e
 		}
@@ -100,25 +105,30 @@ func namespaceRoleMapLocation(owner types.IndirectRef, space types.Dict) diag.PD
 	return diag.PDFLocation{Object: owner.ObjectNumber.Value(), Path: "Namespace.RoleMapNS"}
 }
 
-func renameNamespaceDefaultRoles(s *model.Context, list types.Array, prefix string, roles types.Dict) error {
+func renameNamespaceDefaultRoles(c context.Context, s *model.Context, list types.Array, prefix string, roles types.Dict) error {
 	for _, value := range list {
-		d, err := s.DereferenceDict(value)
+		ref, ok := value.(types.IndirectRef)
+		if !ok {
+			return errors.New("namespace must be indirect")
+		}
+		d, err := s.DereferenceDict(ref)
 		if err != nil {
 			return err
 		}
-		mapping, err := s.DereferenceDict(d["RoleMapNS"])
+		mapping, err := readRoleMap(c, s, d["RoleMapNS"], namespaceRoleMapLocation(ref, d))
 		if err != nil {
 			return err
 		}
-		for key, value := range mapping {
-			resolved, e := s.Dereference(value)
-			if e != nil {
-				return e
-			}
-			if name, ok := resolved.(types.Name); ok && roles[string(name)] != nil {
+		if mapping == nil {
+			delete(d, "RoleMapNS")
+			continue
+		}
+		for key, target := range mapping {
+			if name, ok := target.(types.Name); ok && roles[string(name)] != nil {
 				mapping[key] = types.Name(prefix + string(name))
 			}
 		}
+		d["RoleMapNS"] = mapping
 	}
 	return nil
 }
@@ -170,8 +180,11 @@ func resolveNamespaceRole(c context.Context, s *model.Context, spaces map[types.
 				return namespaceRole{}, e
 			}
 		}
-		raw, mapped := mapping[current.name]
-		if !mapped {
+		value, err := structureBindingValue(s, mapping[current.name])
+		if err != nil {
+			return namespaceRole{}, err
+		}
+		if value == nil {
 			ns, err := roleNamespace(s, spaces, current.namespace)
 			if err != nil {
 				return namespaceRole{}, err
@@ -181,10 +194,6 @@ func resolveNamespaceRole(c context.Context, s *model.Context, spaces map[types.
 				return namespaceRole{}, fmt.Errorf("structure role %q has no binding in namespace %q", current.name, ns)
 			}
 			return current, nil
-		}
-		value, e := s.Dereference(raw)
-		if e != nil {
-			return namespaceRole{}, e
 		}
 		switch v := value.(type) {
 		case types.Name:

@@ -242,7 +242,7 @@ func detachProvedZeroOffsetStructure(s *model.Context) error {
 	return nil
 }
 
-func admitSourceStructure(c context.Context, s *model.Context, policy packet.StructurePolicy, nulls dictionaryNullEvidence) ([]diag.Diagnostic, error) {
+func admitSourceStructure(c context.Context, s *model.Context, policy packet.StructurePolicy) ([]diag.Diagnostic, error) {
 	cat, e := s.Catalog()
 	if e != nil {
 		return nil, e
@@ -331,7 +331,7 @@ func admitSourceStructure(c context.Context, s *model.Context, policy packet.Str
 		}
 	}
 	normal := &structureNormalization{}
-	if e = validateStructureGraph(c, s, normal, nulls); e != nil {
+	if e = validateStructureGraph(c, s, normal); e != nil {
 		return nil, e
 	}
 	return applyStructureNormalization(c, s, normal)

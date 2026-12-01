@@ -22,46 +22,55 @@ var defaultRoles = strings.Fields("Document Part Art Sect Div BlockQuote Caption
 
 func standardDefaultRole(name string) bool { return slices.Contains(defaultRoles, name) }
 
-// readRoleMap distinguishes an omitted per-role entry from a declared null.
-func readRoleMap(c context.Context, s *model.Context, raw types.Object, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, error) {
-	mapping, err := s.DereferenceDict(raw)
-	if err != nil {
+// structureBindingValue distinguishes a live null from an invalid identity
+// before the backend can treat either as absent.
+func structureBindingValue(s *model.Context, raw types.Object) (types.Object, error) {
+	if ref, ok := raw.(types.IndirectRef); ok && !liveReference(s, ref) {
+		return nil, errors.New("structure binding must refer to a live object")
+	}
+	return s.Dereference(raw)
+}
+
+// readRoleMap returns only the effective entries. PDF dictionary values that
+// resolve to null have the same meaning as an omitted entry.
+func readRoleMap(c context.Context, s *model.Context, raw types.Object, loc diag.PDFLocation) (types.Dict, error) {
+	object, err := structureBindingValue(s, raw)
+	if err != nil || object == nil {
 		return nil, structureAt(err, loc)
 	}
-	errNullTarget := errors.New("role map target must not be null")
-	if keys := nulls.keys(mapping); len(keys) > 0 {
-		return nil, structureAt(errNullTarget, mapEntryLocation(loc, slices.Min(keys)))
+	mapping, ok := object.(types.Dict)
+	if !ok {
+		return nil, structureAt(errors.New("role map must be a dictionary"), loc)
 	}
+	roles := make(types.Dict, len(mapping))
 	for _, name := range slices.Sorted(maps.Keys(mapping)) {
 		if err := c.Err(); err != nil {
 			return nil, err
 		}
-		if ref, ok := mapping[name].(types.IndirectRef); ok && liveReference(s, ref) {
-			target, err := s.Dereference(ref)
-			if err != nil {
-				return nil, structureAt(err, mapEntryLocation(loc, name))
-			}
-			if target == nil {
-				return nil, structureAt(errNullTarget, mapEntryLocation(loc, name))
-			}
+		target, err := structureBindingValue(s, mapping[name])
+		if err != nil {
+			return nil, structureAt(err, mapEntryLocation(loc, name))
+		}
+		if target != nil {
+			roles[name] = target
 		}
 	}
-	return mapping, nil
+	return roles, nil
 }
 
-func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, map[types.IndirectRef]types.Dict, error) {
-	roles, err := defaultRoleMap(c, s, root, loc, nulls)
+func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (types.Dict, map[types.IndirectRef]types.Dict, error) {
+	roles, err := defaultRoleMap(c, s, root, loc)
 	if err != nil {
 		return nil, nil, err
 	}
-	spaces, err := validateNamespaces(c, s, root, roles, loc, nulls)
+	spaces, err := validateNamespaces(c, s, root, roles, loc)
 	return roles, spaces, err
 }
 
 // defaultRoleMap checks declaration shape before any element can propose a repair.
-func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, error) {
+func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (types.Dict, error) {
 	loc = structureMapLocation(root, "RoleMap", loc)
-	roles, err := readRoleMap(c, s, root["RoleMap"], loc, nulls)
+	roles, err := readRoleMap(c, s, root["RoleMap"], loc)
 	if err != nil {
 		return nil, err
 	}
@@ -70,9 +79,8 @@ func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc di
 		if err := c.Err(); err != nil {
 			return nil, err
 		}
-		raw := roles[name]
-		target, err := nameValue(s, raw)
-		if ref, ok := raw.(types.IndirectRef); ok && !liveReference(s, ref) || err != nil || target == "" {
+		target, ok := roles[name].(types.Name)
+		if !ok || target == "" {
 			return nil, structureAt(errors.New("role map target must be a name"), mapEntryLocation(loc, name))
 		}
 	}
@@ -88,10 +96,7 @@ func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc di
 				return nil, structureAt(errors.New("cyclic structure role map"), mapEntryLocation(loc, name))
 			}
 			path[name] = true
-			target, err := nameValue(s, roles[name])
-			if err != nil {
-				return nil, structureAt(err, mapEntryLocation(loc, name))
-			}
+			target, _ := roles[name].(types.Name) // The declaration shape was checked above.
 			name = string(target)
 		}
 		maps.Copy(checked, path)

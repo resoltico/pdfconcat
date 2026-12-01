@@ -26,10 +26,10 @@ func numberTree(c context.Context, s *model.Context, o types.Object) (map[int]ty
 // validateStructure verifies both directions of source semantic ownership before
 // selection or fitting can discard evidence of a malformed original tree.
 func validateStructure(c context.Context, s *model.Context) error {
-	return validateStructureGraph(c, s, nil, nil)
+	return validateStructureGraph(c, s, nil)
 }
 
-func validateStructureGraph(c context.Context, s *model.Context, normal *structureNormalization, nulls dictionaryNullEvidence) (err error) {
+func validateStructureGraph(c context.Context, s *model.Context, normal *structureNormalization) (err error) {
 	loc := diag.PDFLocation{Object: s.Root.ObjectNumber.Value(), Path: "Catalog.StructTreeRoot"}
 	defer func() { err = structureAt(err, loc) }()
 	cat, err := s.Catalog()
@@ -65,7 +65,7 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 		loc.Object = ref.ObjectNumber.Value()
 	}
 	rootObject := loc.Object
-	roles, spaces, err := structureRoleMaps(c, s, root, loc, nulls)
+	roles, spaces, err := structureRoleMaps(c, s, root, loc)
 	if err != nil {
 		return err
 	}

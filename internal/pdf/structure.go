@@ -224,7 +224,7 @@ func combineStructure(c context.Context, s *model.Context, parts []structurePart
 			continue
 		}
 		prefix := fmt.Sprintf("PC%d_", i+1)
-		rm, e := s.DereferenceDict(part.root["RoleMap"])
+		rm, e := readRoleMap(c, s, part.root["RoleMap"], structureMapLocation(part.root, "RoleMap", diag.PDFLocation{}))
 		if e != nil {
 			return e
 		}
@@ -253,7 +253,7 @@ func combineStructure(c context.Context, s *model.Context, parts []structurePart
 		if e != nil {
 			return e
 		}
-		if e = renameNamespaceDefaultRoles(s, ns, prefix, rm); e != nil {
+		if e = renameNamespaceDefaultRoles(c, s, ns, prefix, rm); e != nil {
 			return e
 		}
 		namespaces = append(namespaces, ns...)

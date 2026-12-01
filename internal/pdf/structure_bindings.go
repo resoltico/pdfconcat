@@ -22,15 +22,48 @@ var defaultRoles = strings.Fields("Document Part Art Sect Div BlockQuote Caption
 
 func standardDefaultRole(name string) bool { return slices.Contains(defaultRoles, name) }
 
-// defaultRoleMap checks declaration shape before any element can propose a repair.
-func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, error) {
-	loc = structureMapLocation(root, "RoleMap", loc)
-	roles, err := s.DereferenceDict(root["RoleMap"])
+// readRoleMap distinguishes an omitted per-role entry from a declared null.
+func readRoleMap(c context.Context, s *model.Context, raw types.Object, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, error) {
+	mapping, err := s.DereferenceDict(raw)
 	if err != nil {
 		return nil, structureAt(err, loc)
 	}
-	if keys := nulls.keys(roles); len(keys) > 0 {
-		return nil, structureAt(errors.New("role map target must be a name"), mapEntryLocation(loc, slices.Min(keys)))
+	errNullTarget := errors.New("role map target must not be null")
+	if keys := nulls.keys(mapping); len(keys) > 0 {
+		return nil, structureAt(errNullTarget, mapEntryLocation(loc, slices.Min(keys)))
+	}
+	for _, name := range slices.Sorted(maps.Keys(mapping)) {
+		if err := c.Err(); err != nil {
+			return nil, err
+		}
+		if ref, ok := mapping[name].(types.IndirectRef); ok && liveReference(s, ref) {
+			target, err := s.Dereference(ref)
+			if err != nil {
+				return nil, structureAt(err, mapEntryLocation(loc, name))
+			}
+			if target == nil {
+				return nil, structureAt(errNullTarget, mapEntryLocation(loc, name))
+			}
+		}
+	}
+	return mapping, nil
+}
+
+func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, map[types.IndirectRef]types.Dict, error) {
+	roles, err := defaultRoleMap(c, s, root, loc, nulls)
+	if err != nil {
+		return nil, nil, err
+	}
+	spaces, err := validateNamespaces(c, s, root, roles, loc, nulls)
+	return roles, spaces, err
+}
+
+// defaultRoleMap checks declaration shape before any element can propose a repair.
+func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (types.Dict, error) {
+	loc = structureMapLocation(root, "RoleMap", loc)
+	roles, err := readRoleMap(c, s, root["RoleMap"], loc, nulls)
+	if err != nil {
+		return nil, err
 	}
 	names := slices.Sorted(maps.Keys(roles))
 	for _, name := range names {

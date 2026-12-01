@@ -30,6 +30,14 @@ func configuration() (*model.Configuration, error) {
 	return conf, nil
 }
 
+// readPDFContextWithNulls retains explicit dictionary entries that the parser
+// treats as absent, for policies that distinguish those two cases.
+func readPDFContextWithNulls(c context.Context, reader io.ReadSeeker, conf *model.Configuration) (*model.Context, dictionaryNullEvidence, error) {
+	nulls := dictionaryNullEvidence{}
+	s, err := readPDFContext(model.WithDictionaryNullObserver(c, nulls.observe), reader, conf)
+	return s, nulls, err
+}
+
 // Locate effective xref and catalog-version errors on source and output reads.
 func readPDFContext(c context.Context, reader io.ReadSeeker, conf *model.Configuration) (*model.Context, error) {
 	s, err := api.ReadContext(c, reader, conf)

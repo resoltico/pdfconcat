@@ -36,7 +36,7 @@ func standardPDF20Role(name string) bool {
 	return strings.IndexFunc(digits, func(r rune) bool { return r < '0' || r > '9' }) == -1
 }
 
-func validateNamespaces(c context.Context, s *model.Context, root, global types.Dict, loc diag.PDFLocation) (map[types.IndirectRef]types.Dict, error) {
+func validateNamespaces(c context.Context, s *model.Context, root, global types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) (map[types.IndirectRef]types.Dict, error) {
 	loc = structureMapLocation(root, "Namespaces", loc)
 	list, err := s.DereferenceArray(root["Namespaces"])
 	if err != nil {
@@ -73,23 +73,31 @@ func validateNamespaces(c context.Context, s *model.Context, root, global types.
 		spaces[ref] = d
 		refs = append(refs, ref)
 	}
+	// Check original null entries before following aliases to another map.
+	roleMaps := make(map[types.IndirectRef]types.Dict, len(refs))
 	for _, ref := range refs {
 		space := spaces[ref]
-		mapLoc := diag.PDFLocation{Object: ref.ObjectNumber.Value(), Path: "Namespace.RoleMapNS"}
-		if mappingRef, ok := space["RoleMapNS"].(types.IndirectRef); ok {
-			mapLoc.Object = mappingRef.ObjectNumber.Value()
-		}
-		mapping, e := s.DereferenceDict(space["RoleMapNS"])
+		mapping, e := readRoleMap(c, s, space["RoleMapNS"], namespaceRoleMapLocation(ref, space), nulls)
 		if e != nil {
-			return nil, structureAt(e, mapLoc)
+			return nil, e
 		}
-		for _, name := range slices.Sorted(maps.Keys(mapping)) {
-			if _, e = resolveNamespaceRole(c, s, spaces, global, namespaceRole{namespace: ref, name: name}); e != nil {
-				return nil, structureAt(e, mapEntryLocation(mapLoc, name))
+		roleMaps[ref] = mapping
+	}
+	for _, ref := range refs {
+		for _, name := range slices.Sorted(maps.Keys(roleMaps[ref])) {
+			if _, e := resolveNamespaceRole(c, s, spaces, global, namespaceRole{namespace: ref, name: name}); e != nil {
+				return nil, structureAt(e, mapEntryLocation(namespaceRoleMapLocation(ref, spaces[ref]), name))
 			}
 		}
 	}
 	return spaces, nil
+}
+
+func namespaceRoleMapLocation(owner types.IndirectRef, space types.Dict) diag.PDFLocation {
+	if mappingRef, ok := space["RoleMapNS"].(types.IndirectRef); ok {
+		owner = mappingRef
+	}
+	return diag.PDFLocation{Object: owner.ObjectNumber.Value(), Path: "Namespace.RoleMapNS"}
 }
 
 func renameNamespaceDefaultRoles(s *model.Context, list types.Array, prefix string, roles types.Dict) error {

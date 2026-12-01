@@ -41,7 +41,7 @@ type wrapperBinding struct {
 	site  sourceSite
 }
 
-func layerDictIdentity(d types.Dict) uintptr { return reflect.ValueOf(d).Pointer() }
+func dictionaryIdentity(d types.Dict) uintptr { return reflect.ValueOf(d).Pointer() }
 
 // Page resources are inherited as a unit. A closer dictionary replaces the
 // ancestor's dictionary even when it doesn't supply a Properties entry.
@@ -104,7 +104,7 @@ func layerPropertyName(op layerOperation) (types.Name, bool) {
 	return "", false
 }
 
-func planPageWrappers(c context.Context, s *model.Context, pages []pageRef, content pageContentSnapshot, nulls layerNullEvidence) (*pageWrappers, error) {
+func planPageWrappers(c context.Context, s *model.Context, pages []pageRef, content pageContentSnapshot, nulls dictionaryNullEvidence) (*pageWrappers, error) {
 	plan := &pageWrappers{
 		pageOwners: map[uintptr]bool{},
 		resources:  map[uintptr]bool{},
@@ -245,8 +245,8 @@ func planPageWrappers(c context.Context, s *model.Context, pages []pageRef, cont
 		if err := proveBareGroup(c, s, raw, bindingSite, nulls); err != nil {
 			return nil, err
 		}
-		plan.resources[layerDictIdentity(resources)] = true
-		id := layerDictIdentity(props)
+		plan.resources[dictionaryIdentity(resources)] = true
+		id := dictionaryIdentity(props)
 		if plan.properties[id] == nil {
 			plan.properties[id] = map[string]wrapperBinding{}
 		}
@@ -278,7 +278,7 @@ func planPageWrappers(c context.Context, s *model.Context, pages []pageRef, cont
 		if err != nil {
 			return nil, err
 		}
-		bindings := plan.properties[layerDictIdentity(props)]
+		bindings := plan.properties[dictionaryIdentity(props)]
 		for _, name := range use.names {
 			if _, edited := bindings[string(name)]; edited {
 				return nil, layerRefusal(site.key("Contents"), diag.OptionalContentRefused())
@@ -317,7 +317,7 @@ func identityPreludeMatrix(data []byte, args []layerOperand) bool {
 	return true
 }
 
-func renderingIntentPrelude(s *model.Context, page pageRef, site sourceSite, args []layerOperand, nulls layerNullEvidence) (diag.OptionalWrapperPreludeReason, error) {
+func renderingIntentPrelude(s *model.Context, page pageRef, site sourceSite, args []layerOperand, nulls dictionaryNullEvidence) (diag.OptionalWrapperPreludeReason, error) {
 	if len(args) != 1 {
 		return diag.OptionalPreludeStateUnresolved, nil
 	}
@@ -384,9 +384,9 @@ func (p *pageWrappers) provePageResourceOwners(c context.Context, s *model.Conte
 		if page.parent == nil || page.dict["Parent"] != page.parent.ref {
 			return layerRefusal(where, diag.OptionalContentRefused())
 		}
-		p.pageOwners[layerDictIdentity(page.dict)] = true
+		p.pageOwners[dictionaryIdentity(page.dict)] = true
 		for node := page.parent; node != nil; node = node.parent {
-			id := layerDictIdentity(node.dict)
+			id := dictionaryIdentity(node.dict)
 			if p.pageOwners[id] {
 				break
 			}
@@ -410,7 +410,7 @@ func (p *pageWrappers) provePageResourceOwners(c context.Context, s *model.Conte
 	return nil
 }
 
-func proveBareGroup(c context.Context, s *model.Context, raw types.Object, site sourceSite, nulls layerNullEvidence) error {
+func proveBareGroup(c context.Context, s *model.Context, raw types.Object, site sourceSite, nulls dictionaryNullEvidence) error {
 	p := layerProfile{context: c, pdf: s}
 	value := p.value(raw, site)
 	d, ok := value.(types.Dict)
@@ -434,13 +434,13 @@ func sameLayerObject(a, b types.Object) bool {
 		return ok && ref == a
 	case types.Dict:
 		d, ok := b.(types.Dict)
-		return ok && layerDictIdentity(d) == layerDictIdentity(a)
+		return ok && dictionaryIdentity(d) == dictionaryIdentity(a)
 	default:
 		return false
 	}
 }
 
-func (p *pageWrappers) apply(c context.Context, s *model.Context, pages []pageRef, original pageContentSnapshot, nulls layerNullEvidence) error {
+func (p *pageWrappers) apply(c context.Context, s *model.Context, pages []pageRef, original pageContentSnapshot, nulls dictionaryNullEvidence) error {
 	var remove []func()
 	for _, bindings := range p.properties {
 		for _, name := range slices.Sorted(maps.Keys(bindings)) {

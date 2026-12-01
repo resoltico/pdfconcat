@@ -58,9 +58,9 @@ type PartResult struct {
 
 // Assembled binds actual facts to owners; absent or unestablished entries are unknown.
 type Assembled struct {
-	navigation   *navigationObservation
-	signatures   *signatureStage
-	wrapperPages []int64
-	Parts        map[packet.PartIdentity]PartResult
-	Diagnostics  []diag.Diagnostic
+	navigation       *navigationObservation
+	signatures       *signatureStage
+	strictLayerPages []int64
+	Parts            map[packet.PartIdentity]PartResult
+	Diagnostics      []diag.Diagnostic
 }

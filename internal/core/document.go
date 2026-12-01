@@ -56,7 +56,7 @@ func (OptionalContentPolicy) Values() []string {
 
 // OptionalContentDescription describes the plan's layer admission boundary.
 func OptionalContentDescription() string {
-	return "Remove proved-empty visibility settings. The opt-in also removes proved always-visible Form controls or bare undeclared whole-page wrappers."
+	return "Remove proved-empty visibility settings. The opt-in also removes proved-unused always-on group declarations, always-visible Form controls, or bare undeclared whole-page wrappers."
 }
 
 // OptionalContentValueMessage explains the accepted layer policy values.

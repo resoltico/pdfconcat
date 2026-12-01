@@ -18,7 +18,7 @@ func readOutput(c context.Context, data []byte) (*model.Context, error) {
 }
 
 // Check raw reference, catalog, layer and navigation evidence before semantic validation.
-func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *navigationObservation, wrapperPages []int64, signatures *signatureStage) (*model.Context, error) {
+func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *navigationObservation, strictLayerPages []int64, signatures *signatureStage) (*model.Context, error) {
 	conf, err := configuration()
 	if err != nil {
 		return nil, err
@@ -83,7 +83,7 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 		return nil, err
 	}
 	evidence := newLayerProgramEvidence(s)
-	if err = verifySerializedWrapperPages(c, s, pages, before, wrapperPages, evidence); err != nil {
+	if err = verifySerializedLayerPages(c, s, pages, before, strictLayerPages, evidence); err != nil {
 		return nil, err
 	}
 	if err = scanLayerGraph(c, s, pages, &optionalContentPlan{}, layerDetect, evidence); err != nil {

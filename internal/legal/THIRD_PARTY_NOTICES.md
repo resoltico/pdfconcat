@@ -83,5 +83,6 @@ PDFConcat uses the in-tree module replacement `third_party/pdfcpu`.
 Its `PROVENANCE.md` describes the modifications and upstream license.
 Its `PDFCONCAT-PATCH.json` records the upstream version and checksums and the
 changed-file hashes. The source archive includes the replacement and verifies
-that vendored code contains the same patched files. Build metadata and SBOMs
-identify the module as modified source.
+that vendored package source contains the same patched code. The fork’s
+standalone module manifests and tests are included in the canonical replacement.
+Build metadata and SBOMs identify the module as modified source.

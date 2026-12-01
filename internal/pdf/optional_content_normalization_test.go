@@ -122,7 +122,7 @@ func TestOptionalContentWrapperExactMaskedStreams(t *testing.T) {
 	d.Objs[4] = layerTestStream("", []byte(art))
 	d.Objs[5] = layerTestStream("", []byte(closing))
 	s, origins, ds, err := readSourceReader(t.Context(), bytes.NewReader(d.Bytes()), SourcePolicies{OptionalContent: packet.OptionalContentFlattenVisibleContent})
-	if err != nil || !slices.Equal(origins.wrapperPages, []int{1}) || len(ds) != 1 || ds[0].Code != diag.SourceOptionalContentWrappersRemoved {
+	if err != nil || !slices.Equal(origins.strictLayerPages, []int{1}) || len(ds) != 1 || ds[0].Code != diag.SourceOptionalContentWrappersRemoved {
 		t.Fatalf("admission: %v, %v", err, ds)
 	}
 	pages, err := rawPages(t.Context(), s)
@@ -264,8 +264,8 @@ func TestOptionalContentWrapperBorrowedResourcesAndSharedStreams(t *testing.T) {
 	d.Objs[2] = bytes.Replace(d.Objs[2], []byte("/Resources <<  >>"), nil, 1)
 	// Both pages inherit the same property binding and share the stream.
 	s, origins, _, err := readSourceReader(t.Context(), bytes.NewReader(d.Bytes()), SourcePolicies{OptionalContent: packet.OptionalContentFlattenVisibleContent})
-	if err != nil || !slices.Equal(origins.wrapperPages, []int{1, 2}) {
-		t.Fatalf("shared wrappers: %v, %v", origins.wrapperPages, err)
+	if err != nil || !slices.Equal(origins.strictLayerPages, []int{1, 2}) {
+		t.Fatalf("shared wrappers: %v, %v", origins.strictLayerPages, err)
 	}
 	pages, err := rawPages(t.Context(), s)
 	if err != nil {
@@ -363,7 +363,7 @@ func TestOptionalContentSerializedBudgetIsPerProgram(t *testing.T) {
 	if len(program) >= limit || 3*int64(len(program)) <= programAllowance {
 		t.Fatal("fixture must exceed the single-program allowance in aggregate")
 	}
-	if err := verifySerializedWrapperPages(t.Context(), s, pages, content, []int64{1, 2, 3, 4}, evidence); err != nil {
+	if err := verifySerializedLayerPages(t.Context(), s, pages, content, []int64{1, 2, 3, 4}, evidence); err != nil {
 		t.Fatalf("a packet of individually bounded programs failed: %v", err)
 	}
 	if len(evidence.pages) != 3 {
@@ -426,7 +426,7 @@ func TestOptionalContentSharedProgramChecksEachResourceScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	evidence := newLayerProgramEvidence(s)
-	err = verifySerializedWrapperPages(t.Context(), s, pages, content, []int64{1, 2}, evidence)
+	err = verifySerializedLayerPages(t.Context(), s, pages, content, []int64{1, 2}, evidence)
 	if !optionalContentRefusal(err) || Diagnostic(err).PDFLocation.Page != 2 || len(evidence.pages) != 1 {
 		t.Fatalf("reused lexical proof hid an unresolved second-page property: %v", err)
 	}

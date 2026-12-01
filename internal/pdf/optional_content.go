@@ -18,7 +18,7 @@ import (
 type optionalContentPlan struct {
 	wrappers       *pageWrappers
 	removeCatalog  bool
-	emptyCatalog   types.Object
+	catalogRemoval types.Object
 	detachedRefs   map[types.IndirectRef]bool
 	group          types.IndirectRef
 	name           string
@@ -47,7 +47,7 @@ func optionalContentRefusal(err error) bool {
 
 // planOptionalContent observes the original graph before validation or selection
 // can remove evidence.
-func planOptionalContent(c context.Context, s *model.Context, policy packet.OptionalContentPolicy, pages []pageRef, content pageContentSnapshot, nulls layerNullEvidence) (optionalContentPlan, error) {
+func planOptionalContent(c context.Context, s *model.Context, policy packet.OptionalContentPolicy, pages []pageRef, content pageContentSnapshot, nulls dictionaryNullEvidence) (optionalContentPlan, error) {
 	var plan optionalContentPlan
 	cat, err := s.Catalog()
 	if err != nil {
@@ -69,14 +69,14 @@ func planOptionalContent(c context.Context, s *model.Context, policy packet.Opti
 				return plan, e
 			}
 			if a, ok := groups.(types.Array); ok && len(a) == 0 {
-				plan.emptyCatalog = cat["OCProperties"]
+				plan.catalogRemoval = cat["OCProperties"]
 				plan.detachedRefs, err = emptyLayerCatalog(c, s, cat["OCProperties"], site, nulls)
 				if err != nil {
 					return plan, err
 				}
 			}
 		}
-		if plan.emptyCatalog == nil {
+		if plan.catalogRemoval == nil {
 			plan, err = staticVisibleLayer(c, s, o, site)
 			if err := c.Err(); err != nil {
 				return plan, err
@@ -102,34 +102,42 @@ func planOptionalContent(c context.Context, s *model.Context, policy packet.Opti
 	registered := plan.group != (types.IndirectRef{})
 	mode := layerVerify
 	var evidence *layerProgramEvidence
-	if registered && policy != packet.OptionalContentFlattenVisibleContent ||
-		!registered && plan.emptyCatalog == nil && plan.wrappers == nil {
+	if !registered && plan.catalogRemoval == nil && plan.wrappers == nil {
 		mode = layerDetect
 		evidence = newLayerProgramEvidence(s)
 	}
 	if err := scanLayerGraph(c, s, pages, &plan, mode, evidence); err != nil {
 		return plan, err
 	}
-	if registered && len(plan.forms) == 0 {
-		return plan, layerRefusal(site, diag.OptionalContentProfileUnproved())
-	}
 	if mode == layerDetect {
 		if err := detectLayerPagePrograms(c, s, pages, content, evidence); err != nil {
 			return plan, err
-		}
-		if registered {
-			return plan, layerRefusal(site, diag.OptionalContentDefaultRefusal(string(packet.OptionalContentFlattenVisibleContent)))
 		}
 	} else if plan.wrappers == nil {
 		if err := verifyLayerPrograms(c, s, pages, content); err != nil {
 			return plan, err
 		}
 	}
-	plan.removeCatalog = o == nil || plan.emptyCatalog != nil
+	if registered && len(plan.forms) == 0 {
+		// Form owners classify the candidate. A separate inbound-edge audit
+		// must prove every detached identity is absent from retained roots.
+		plan.catalogRemoval = cat["OCProperties"]
+		plan.detachedRefs, err = layerCatalogReferences(c, s, plan.catalogRemoval, site)
+		if err != nil {
+			return plan, err
+		}
+		if err = scanLayerGraph(c, s, pages, &plan, layerGraphOnly, nil); err != nil {
+			return plan, err
+		}
+	}
+	if registered && policy != packet.OptionalContentFlattenVisibleContent {
+		return plan, layerRefusal(site, diag.OptionalContentDefaultRefusal(string(packet.OptionalContentFlattenVisibleContent)))
+	}
+	plan.removeCatalog = o == nil || plan.catalogRemoval != nil
 	return plan, nil
 }
 
-func inspectCatalogFreeDefault(c context.Context, s *model.Context, pages []pageRef, content pageContentSnapshot, nulls layerNullEvidence) (optionalContentPlan, error) {
+func inspectCatalogFreeDefault(c context.Context, s *model.Context, pages []pageRef, content pageContentSnapshot, nulls dictionaryNullEvidence) (optionalContentPlan, error) {
 	plan := optionalContentPlan{removeCatalog: true}
 	evidence := newLayerProgramEvidence(s)
 	err := scanLayerGraph(c, s, pages, &plan, layerDetect, evidence)
@@ -239,7 +247,7 @@ func scanLayerGraph(c context.Context, s *model.Context, pages []pageRef, plan *
 	} else if s.DirectInfoDict != nil {
 		pending = append(pending, layerEdge{object: s.DirectInfoDict, site: sourceSite{path: "Trailer.Info"}})
 	}
-	if plan.emptyCatalog != nil || plan.wrappers != nil {
+	if plan.catalogRemoval != nil || plan.wrappers != nil {
 		for _, key := range slices.Sorted(maps.Keys(s.OriginalTrailer)) {
 			if key != "Root" {
 				pending = append(pending, layerEdge{object: s.OriginalTrailer[key], site: sourceSite{path: "Trailer"}.key(key)})
@@ -250,7 +258,7 @@ func scanLayerGraph(c context.Context, s *model.Context, pages []pageRef, plan *
 }
 
 func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, pending []layerEdge, plan *optionalContentPlan, mode layerProgramMode, stage bool, evidence *layerProgramEvidence) error {
-	proving := plan.emptyCatalog != nil || plan.group != (types.IndirectRef{}) || plan.wrappers != nil
+	proving := plan.catalogRemoval != nil || plan.group != (types.IndirectRef{}) || plan.wrappers != nil
 	seen := map[layerVisit]bool{}
 	forms := map[types.IndirectRef]bool{}
 	var structuredForms []types.IndirectRef
@@ -292,7 +300,7 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 				return err
 			}
 		}
-		if plan.emptyCatalog != nil || plan.wrappers != nil {
+		if plan.catalogRemoval != nil || plan.wrappers != nil {
 			// Include dictionaries of reachable technical streams in the
 			// inbound-edge audit. Their bytes are reader bookkeeping.
 			switch stream := value.(type) {
@@ -328,7 +336,7 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 			}
 			var removed map[string]wrapperBinding
 			if plan.wrappers != nil {
-				id := layerDictIdentity(d)
+				id := dictionaryIdentity(d)
 				removed = plan.wrappers.properties[id]
 				if len(removed) != 0 && work.role != layerPageProperties ||
 					plan.wrappers.resources[id] && work.role != layerPageResources {
@@ -347,10 +355,10 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 			if err != nil {
 				return err
 			}
-			if kind == "OCG" || kind == "OCMD" || (work.role == layerProperty || (plan.emptyCatalog != nil || plan.wrappers != nil) && work.role == layerOther) && visibilityMembershipShape(d) {
+			if kind == "OCG" || kind == "OCMD" || (work.role == layerProperty || (plan.catalogRemoval != nil || plan.wrappers != nil) && work.role == layerOther) && visibilityMembershipShape(d) {
 				return layerRefusal(site.key("Type"), diag.OptionalContentRefused())
 			}
-			if action == "SetOCGState" && (plan.emptyCatalog != nil || plan.wrappers != nil || work.role == layerAction || d["State"] != nil || kind == "Action") {
+			if action == "SetOCGState" && (plan.catalogRemoval != nil || plan.wrappers != nil || work.role == layerAction || d["State"] != nil || kind == "Action") {
 				return layerRefusal(site.key("S"), diag.OptionalContentRefused())
 			}
 			boundOC := false
@@ -414,7 +422,7 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 				if layerContainer(d[key]) {
 					role := layerChildRole(work.role, kind, subtype, key, stream, ref == *s.Root)
 					if plan.wrappers != nil {
-						pageOwner := plan.wrappers.pageOwners[layerDictIdentity(d)]
+						pageOwner := plan.wrappers.pageOwners[dictionaryIdentity(d)]
 						if key == "Resources" && pageOwner {
 							role = layerPageResources
 						}

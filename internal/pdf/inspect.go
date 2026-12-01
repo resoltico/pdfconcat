@@ -163,11 +163,11 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	if policies.Structure == packet.StructureDiscard {
 		conf.ZeroOffsetPolicy = model.AdmitDiscardedStructureZeroOffsets
 	}
-	nulls := layerNullEvidence{}
+	nulls := dictionaryNullEvidence{}
 	defer func() { nulls = nil }()
-	readContext := model.WithDictionaryNullObserver(c, func(d types.Dict, _ string) {
+	readContext := model.WithDictionaryNullObserver(c, func(d types.Dict, key string) {
 		if nulls != nil {
-			nulls[layerDictIdentity(d)] = d
+			nulls.observe(d, key)
 		}
 	})
 	s, err = readPDFContext(readContext, reader, conf)
@@ -253,9 +253,8 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 			return s, origins, ds, e
 		}
 	}
-	nulls = nil
 	if layers.removeCatalog {
-		if layers.emptyCatalog != nil && !sameLayerObject(cat["OCProperties"], layers.emptyCatalog) {
+		if layers.catalogRemoval != nil && !sameLayerObject(cat["OCProperties"], layers.catalogRemoval) {
 			return s, origins, ds, layerRefusal(catalogSite(s).key("OCProperties"), diag.OptionalContentRefused())
 		}
 		delete(cat, "OCProperties")
@@ -263,7 +262,8 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	for _, owner := range layers.nullVisibility {
 		delete(owner, "OC")
 	}
-	findings, e := admitSourceStructure(c, s, policies.Structure)
+	findings, e := admitSourceStructure(c, s, policies.Structure, nulls)
+	nulls = nil
 	ds = append(ds, findings...)
 	if e != nil {
 		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard(), e)
@@ -295,7 +295,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	origins.xfa = xfa
 	if layers.wrappers != nil {
 		for _, page := range layers.wrappers.pages {
-			origins.wrapperPages = append(origins.wrapperPages, page.number)
+			origins.strictLayerPages = append(origins.strictLayerPages, page.number)
 		}
 	}
 	origins.catalog, e = captureCatalogSites(s, origins)
@@ -371,15 +371,23 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		s.CertifiedSigObjNr, s.URSignatureIncrement = 0, 0
 	}
 	s.SkipSignatureCache = false
-	if layers.group != (types.IndirectRef{}) {
+	if len(layers.forms) > 0 {
 		finding, e := layers.applyForms(c, s, pages)
 		if e != nil {
 			return s, origins, ds, e
 		}
 		ds = append(ds, finding)
 	}
-	if layers.emptyCatalog != nil {
-		ds = append(ds, sourceWarning(diag.SourceOptionalContentEmptyRemoved, diag.OptionalContentEmptyRemoved(), diag.Explanation{}, catalogSite(s).key("OCProperties")))
+	if layers.catalogRemoval != nil {
+		site := catalogSite(s).key("OCProperties")
+		if layers.group != (types.IndirectRef{}) {
+			ds = append(ds, sourceWarning(diag.SourceOptionalContentDeclarationRemoved, diag.OptionalContentDeclarationRemoved(), diag.OptionalContentGroupName(layers.name), site))
+			for i := range pages {
+				origins.strictLayerPages = append(origins.strictLayerPages, i+1)
+			}
+		} else {
+			ds = append(ds, sourceWarning(diag.SourceOptionalContentEmptyRemoved, diag.OptionalContentEmptyRemoved(), diag.Explanation{}, site))
+		}
 	}
 	if layers.wrappers != nil {
 		page := layers.wrappers.pages[0]

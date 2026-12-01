@@ -4,31 +4,72 @@
 """Verify the canonical local reader patch and the exact source vendoring uses."""
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+
+
+MODULE = 'github.com/pdfcpu/pdfcpu'
+LOCAL = './third_party/pdfcpu'
+SHA256 = re.compile(r'[0-9a-f]{64}')
+
+
+def dependency_version(root):
+    # go mod edit -json parses the local file without resolving any dependencies.
+    result = subprocess.run(['go', 'mod', 'edit', '-json', 'go.mod'],
+                            cwd=root, check=True, stdout=subprocess.PIPE)
+    manifest = json.loads(result.stdout)
+    replacements = [r for r in manifest.get('Replace') or [] if r['Old']['Path'] == MODULE]
+    if replacements != [{'Old': {'Path': MODULE}, 'New': {'Path': LOCAL}}]:
+        raise RuntimeError('Missing exact local pdfcpu replacement; upstream cannot substitute for the reader patch.')
+    versions = [r['Version'] for r in manifest.get('Require') or [] if r['Path'] == MODULE]
+    if len(versions) != 1:
+        raise RuntimeError('The root must require exactly one pdfcpu version.')
+    return versions[0]
+
+
+def valid_hash(value):
+    return isinstance(value, str) and SHA256.fullmatch(value) is not None
 
 
 def verify(root, vendor=None):
     root = Path(root)
-    replacement = 'replace github.com/pdfcpu/pdfcpu => ./third_party/pdfcpu'
-    if replacement not in (root / 'go.mod').read_text(encoding='utf-8').splitlines():
-        raise RuntimeError('Missing exact local pdfcpu replacement; upstream cannot substitute for the reader patch.')
-    fork = root / 'third_party/pdfcpu'
-    record = json.loads((fork / 'PDFCONCAT-PATCH.json').read_text(encoding='utf-8'))
-    if not record['modified'] or record['upstream_version'] != 'v0.16.4':
+    version = dependency_version(root)
+    fork = root / LOCAL
+    record_bytes = (fork / 'PDFCONCAT-PATCH.json').read_bytes()
+    record = json.loads(record_bytes)
+    if (not isinstance(record, dict) or record.get('modified') is not True
+            or record.get('module') != MODULE or record.get('upstream_version') != version
+            or not isinstance(record.get('upstream_module_sum'), str)
+            or not re.fullmatch(r'h1:[A-Za-z0-9+/]{43}=', record['upstream_module_sum'])):
         raise RuntimeError('Local pdfcpu patch provenance is inconsistent.')
+    if not isinstance(record.get('files'), list) or not record['files']:
+        raise RuntimeError('The pdfcpu patch manifest must declare changed files.')
+    seen = set()
     for entry in record['files']:
-        relative = Path(entry['path'])
-        if relative.is_absolute() or '..' in relative.parts:
-            raise RuntimeError('Unsafe dependency provenance path.')
+        if (not isinstance(entry, dict) or not isinstance(entry.get('path'), str)
+                or not valid_hash(entry.get('sha256')) or 'upstream_sha256' not in entry
+                or (entry['upstream_sha256'] is not None and not valid_hash(entry['upstream_sha256']))
+                or entry['upstream_sha256'] == entry['sha256']):
+            raise RuntimeError('Malformed pdfcpu changed-file declaration.')
+        relative = PurePosixPath(entry['path'])
+        if (not relative.parts or relative.is_absolute() or '..' in relative.parts
+                or str(relative) != entry['path'] or '\\' in entry['path'] or relative in seen):
+            raise RuntimeError('Unsafe or duplicate dependency provenance path.')
+        seen.add(relative)
         path = fork / relative
-        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
+        if not path.is_file() or path.resolve() != fork.resolve() / relative or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
             raise RuntimeError(f'Canonical pdfcpu patch source differs: {relative}')
-        if vendor is not None and not relative.name.endswith('_test.go'):
-            shipped = Path(vendor) / 'github.com/pdfcpu/pdfcpu' / relative
+        # go mod vendor ships package sources. Standalone module metadata and
+        # tests stay in the canonical fork in the source archive.
+        canonical_only = str(relative) in ('go.mod', 'go.sum') or relative.name.endswith('_test.go')
+        if vendor is not None and not canonical_only:
+            shipped = Path(vendor) / MODULE / relative
             if not shipped.is_file() or shipped.read_bytes() != path.read_bytes():
                 raise RuntimeError(f'Vendored pdfcpu lost the canonical patch: {relative}')
     if not (fork / 'LICENSE.txt').is_file() or not (fork / 'PROVENANCE.md').is_file():
         raise RuntimeError('Missing dependency license or provenance.')
+    return record, hashlib.sha256(record_bytes).hexdigest()
 
 
 if __name__ == '__main__':

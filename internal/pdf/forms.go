@@ -111,7 +111,7 @@ func formFieldTree(c context.Context, s *model.Context, form types.Dict) ([]*for
 			}
 			member := at
 			at = at.anchor(item, origins)
-			id := layerDictIdentity(d)
+			id := dictionaryIdentity(d)
 			if seen[id] {
 				return nil, at.wrap(refuse(diag.SourceInvalid, diag.FormFieldTreeRepeatsANode()))
 			}

@@ -270,7 +270,8 @@ Both policies remove [proved-empty optional-content settings](PDF-POLICY.md#opti
 and report a source warning. Direct CLI operands use the default `refuse` policy.
 
 Set `"optional_content": "flatten-visible-content"` to opt in to removal of
-proved always-visible Form controls or bare undeclared whole-page wrappers.
+proved-unused always-on group declarations, always-visible Form controls, or bare
+undeclared whole-page wrappers.
 A wrapper can have the proved identity-matrix and rendering-intent prelude
 described in the [PDF policy](PDF-POLICY.md#optional-content). PDFConcat checks
 the entire original source, including pages outside an item's selection. Check

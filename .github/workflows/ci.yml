@@ -55,12 +55,25 @@ jobs:
             GOOS=$goos "$RUNNER_TEMP/golangci-lint" run ./...
             echo "::endgroup::"
           done
+      - name: Install verified ShellCheck
+        run: |
+          archive="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl --fail --location --retry 3 --output "$archive" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $archive" | sha256sum --check --strict
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" --version
+          echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
       - name: Workflow lint
         run: |
           actionlint_version=$(go list -modfile=tools/go.mod -m -f '{{.Version}}' github.com/rhysd/actionlint)
           go run "github.com/rhysd/actionlint/cmd/actionlint@$actionlint_version"
       - name: Generated contracts and dependency source
         run: |
+          python3 --version
+          gh --version
+          go mod verify
+          (cd tools && go mod verify)
+          (cd third_party/pdfcpu && go mod tidy -diff && go mod verify)
           go run ./internal/contractgen -check
           python3 .github/scripts/verify-dependency.py
           python3 -m unittest discover -s .github/scripts -p '*_test.py'
@@ -72,6 +85,7 @@ jobs:
       - name: Installer PowerShell lint
         shell: pwsh
         run: |
+          $PSVersionTable.PSVersion
           Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
           $findings = @(Invoke-ScriptAnalyzer -Path install -Settings install/PSScriptAnalyzerSettings.psd1)
           $findings | Format-Table -AutoSize RuleName, ScriptName, Line, Message
@@ -100,6 +114,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y poppler-utils default-jre-headless
+          pdftoppm -v
+          java -version
           qpdf_version=$(cat internal/oracle/qpdf.version)
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/qpdf.zip" "https://github.com/qpdf/qpdf/releases/download/v${qpdf_version}/qpdf-${qpdf_version}-bin-linux-x86_64.zip"
           echo "db367d897829f22c4198ce1094143c9d467bd6ee7dfabc44ba6f02056b24f8b1  $RUNNER_TEMP/qpdf.zip" | sha256sum --check --strict
@@ -255,7 +271,11 @@ jobs:
           path: release
       - name: Shells for startup-file checks
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y zsh fish
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y zsh fish
+          zsh --version
+          fish --version
       - name: Install, update and uninstall the release archives
         if: runner.os != 'Windows'
         run: bash install/install_test.sh "$PWD/release"

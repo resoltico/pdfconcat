@@ -32,7 +32,7 @@ Source pages keep their geometry unless you request fitting. Fitting transforms
 pages outside the selected tolerance and remaps supported local destinations.
 The source policy governs which links, bookmarks, tags and other PDF structures
 can be carried into the output. PDFConcat removes proved-empty optional-content
-settings by default. Plans can opt in to removing proved always-visible Form
+settings by default. Plans can opt in to removing proved-unused always-on group declarations, always-visible Form
 controls or bare undeclared whole-page wrappers while retaining the artwork.
 [PDF policy](docs/PDF-POLICY.md)
 
@@ -336,7 +336,7 @@ commands. A dash indicates no dedicated built-in workflow.
 | Report input SHA-256 hashes and source-to-output page ranges | — | `--report` [5] |
 | Split a PDF into multiple output files in one command | [`split`](https://pdfcpu.io/core/split/) | — |
 | Apply general text, image or PDF stamps and watermarks | [`stamp`](https://pdfcpu.io/core/stamp/) and `watermark` | — |
-| Remove proved always-visible Form controls or bare undeclared whole-page wrappers | — | Plan opt-in [6] |
+| Remove proved-unused always-on group declarations, always-visible Form controls, or bare undeclared whole-page wrappers | — | Plan opt-in [6] |
 | Remove signature state for unsigned output | [`signatures remove`](https://pdfcpu.io/core/sign_remove/) or `merge --rmsig` | [Plan opt-in](docs/PLAN.md#signatures) for supported sources [7] |
 | Validate digital signatures | [`signatures validate`](https://pdfcpu.io/core/sign_validate/) | — |
 | Encrypt, decrypt and change PDF passwords | [Security commands](https://pdfcpu.io/getting_started/usage/#security) | — |
@@ -378,7 +378,7 @@ commands. A dash indicates no dedicated built-in workflow.
    [PDFConcat results and reports](docs/CLI.md#reports-and-committed-state)
 6. **Visibility layers.** Both PDFConcat plan policies remove proved-empty
    optional-content settings and report a warning. The `flatten-visible-content`
-   opt-in also admits the two proved profiles listed in the table, including
+   opt-in also admits the proved profiles listed in the table, including
    page wrappers with the supported graphics-state prelude.
    [PDFConcat visibility policy](docs/PDF-POLICY.md#optional-content)
 7. **Signature discard.** The PDFConcat plan policy retains supported visible

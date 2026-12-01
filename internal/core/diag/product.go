@@ -728,14 +728,14 @@ func OptionalContentRefused() Explanation {
 	return explain("optional_content", "The source has optional-content settings or bindings outside the composition policy for visibility layers. Deliver the original separately.")
 }
 
-// OptionalContentDefaultRefusal describes the guarded plan option before proof.
+// OptionalContentDefaultRefusal describes the guarded plan option after proof.
 func OptionalContentDefaultRefusal(option string) Explanation {
-	return explain("optional_content_default", fmt.Sprintf("The default policy refuses visibility layers. If the source qualifies for always-visible Form layer flattening, use the plan setting \"optional_content\": %q. Deliver the original separately if its visibility controls must be preserved.", option), option)
+	return explain("optional_content_default", fmt.Sprintf("The default policy refuses visibility layers. This source qualifies for the plan setting \"optional_content\": %q. Deliver the original separately if its visibility controls must be preserved.", option), option)
 }
 
 // OptionalContentProfileUnproved explains a refusal to flatten a layer graph.
 func OptionalContentProfileUnproved() Explanation {
-	return explain("optional_content_profile", "The source does not match the supported always-visible Form layer profile.")
+	return explain("optional_content_profile", "The source does not match a supported always-on visibility layer profile.")
 }
 
 // OptionalContentOperatorFound identifies confirmed optional marked content.
@@ -845,6 +845,11 @@ func OptionalContentEmptyRemoved() Explanation {
 	return explain("optional_content_empty_removed", "The composition plan removes the source’s empty optional-content settings.")
 }
 
+// OptionalContentDeclarationRemoved describes removal of a proved-unused group.
+func OptionalContentDeclarationRemoved() Explanation {
+	return explain("optional_content_declaration_removed", "The composition plan removes a proved-unused, always-on visibility-group declaration.")
+}
+
 // OptionalContentWrappersRemoved describes the planned wrapper removal.
 func OptionalContentWrappersRemoved() Explanation {
 	return explain("optional_content_wrappers_removed", "The composition plan removes the source’s undeclared whole-page visibility wrappers and preserves the enclosed artwork on pages retained after selection.")
@@ -915,4 +920,9 @@ func OptionalWrapperDefaultRefusal(option string) Explanation {
 // ProvedZeroOffsetDiscardHint explains the preserve refusal and the packet policy choice.
 func ProvedZeroOffsetDiscardHint() Explanation {
 	return explain("proved_zero_offset_discard_hint", `A structure index refers to an unwritten object. Use a v11 plan with "structure": "discard" only if untagged output for the whole packet is acceptable.`)
+}
+
+// SourceEmphasisNormalized identifies the role repaired during source admission.
+func SourceEmphasisNormalized(role string) Explanation {
+	return explain("source_emphasis_normalized", fmt.Sprintf("The explicit %s emphasis role becomes a generic span. Visible bold or italic painting stays the same.", role), role)
 }

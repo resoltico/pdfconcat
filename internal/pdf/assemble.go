@@ -80,15 +80,15 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 				return result, err
 			}
 			occurrence := part.Occurrence.Facts
-			if len(origins.wrapperPages) > 0 {
+			if len(origins.strictLayerPages) > 0 {
 				physical := part.FirstPage
 				for _, span := range occurrence.Selection {
-					first, _ := slices.BinarySearch(origins.wrapperPages, span.First)
-					for _, page := range origins.wrapperPages[first:] {
+					first, _ := slices.BinarySearch(origins.strictLayerPages, span.First)
+					for _, page := range origins.strictLayerPages[first:] {
 						if page > span.Last {
 							break
 						}
-						result.wrapperPages = append(result.wrapperPages, physical+int64(page-span.First))
+						result.strictLayerPages = append(result.strictLayerPages, physical+int64(page-span.First))
 					}
 					physical += int64(span.Last - span.First + 1)
 				}
@@ -381,13 +381,13 @@ func cleanCatalog(s *model.Context, version model.Version, needAppearances bool)
 }
 
 // verify owns reopening, panic classification and the serialized output checks.
-func verify(c context.Context, reader io.ReadSeeker, expected int64, a *Assembly, navigation *navigationObservation, wrapperPages []int64, signatures *signatureStage) (err error) {
+func verify(c context.Context, reader io.ReadSeeker, expected int64, a *Assembly, navigation *navigationObservation, strictLayerPages []int64, signatures *signatureStage) (err error) {
 	defer func() {
 		if value := recover(); value != nil {
 			err = pdfFailure(diag.OutputInvalid, diag.TheComposedPDFCouldNotBeVerified(), fmt.Errorf("%v", value))
 		}
 	}()
-	s, err := readSerializedOutput(c, reader, navigation, wrapperPages, signatures)
+	s, err := readSerializedOutput(c, reader, navigation, strictLayerPages, signatures)
 	if err != nil {
 		return pdfFailure(diag.OutputInvalid, diag.TheComposedPDFFailedOutputVerification(), err)
 	}

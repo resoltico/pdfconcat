@@ -5,6 +5,16 @@
   "upstream_module_sum": "h1:XW7q98xu3vNAimTSX93fIWnTDA2F0zz8mu88wiXoMjU=",
   "files": [
     {
+      "path": "go.mod",
+      "sha256": "6441dff33daf87eee687bc94ab76220c7e86de07a4e61abf4d9801ccee24d4e8",
+      "upstream_sha256": "84cafa715bb4f153155f4f6824b1dbe5bac7f4e3a915af753a7ba51b0c85e1e6"
+    },
+    {
+      "path": "go.sum",
+      "sha256": "a8da05bb22afaacc8e4d67c21b252d36347bdb6c31b41d1c5db8b902d88a0c26",
+      "upstream_sha256": "7b09d9423f9320b8ce8d38d73d21acbaa5c9ab5abffb14be3bef23b9af0c5fdd"
+    },
+    {
       "path": "pkg/pdfcpu/encrypted_input_test.go",
       "sha256": "74bfbef8e078fa2f0ab26550b296306d5f20fe96f5e772e446cc29eacabed718",
       "upstream_sha256": null

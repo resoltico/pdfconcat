@@ -19,9 +19,16 @@ type numberEntry struct {
 	value    types.Object
 	location diag.PDFLocation
 }
+type emphasisNormalization struct {
+	element types.Dict
+	role    types.Name
+	site    sourceSite
+}
+
 type structureNormalization struct {
-	stale map[int]numberEntry
-	ids   map[string]types.Object
+	emphasis []emphasisNormalization
+	stale    map[int]numberEntry
+	ids      map[string]types.Object
 }
 
 func readNumberTree(c context.Context, s *model.Context, o types.Object, location diag.PDFLocation) (map[int]numberEntry, error) {
@@ -194,6 +201,12 @@ func applyStructureNormalization(c context.Context, s *model.Context, n *structu
 		d.PDFLocation = &loc
 		diag.AttachEvidence(&d, diag.DerivedStructureIDsEvidence(int64(len(n.ids))))
 		ds = append(ds, d)
+	}
+	for _, edit := range n.emphasis {
+		edit.element["S"] = types.Name("Span")
+		finding := diag.Report(diag.SourceStructureEmphasisNormalized, diag.SourceEmphasisNormalized(string(edit.role)))
+		finding.PDFLocation = edit.site.location()
+		ds = append(ds, finding)
 	}
 	return ds, nil
 }

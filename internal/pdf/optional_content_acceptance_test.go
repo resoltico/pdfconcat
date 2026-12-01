@@ -142,9 +142,8 @@ func TestVisibleFormLayerAdmissionProfile(t *testing.T) {
 			if err := d.WriteFile(source); err != nil {
 				t.Fatal(err)
 			}
-			// The hint is conditional for a registered Form candidate. A
-			// confirmed optional operator or known visibility conflict blocks it.
-			hint := test.admit || test.name == "malformed-marked-content"
+			// The default hint requires the same drawing proof as the opt-in.
+			hint := test.admit
 			preview := runLayerRequest(t, dir, app.Check, packet.OptionalContentRefuse, &packet.SourceItem{Path: source})
 			if len(preview.Diagnostics) != 1 || preview.Diagnostics[0].Code != diag.SourceOptionalContent ||
 				strings.Contains(preview.Diagnostics[0].Message, "flatten-visible-content") != hint {
@@ -282,7 +281,7 @@ func TestPdfcpuStampFlattensWithVisibleArtworkAndRepeatedSources(t *testing.T) {
 	defaultPolicy := runLayerRequest(t, dir, app.Check, packet.OptionalContentRefuse, first)
 	if len(defaultPolicy.Diagnostics) != 1 || defaultPolicy.Diagnostics[0].Code != diag.SourceOptionalContent ||
 		!strings.Contains(defaultPolicy.Diagnostics[0].Message, `"optional_content": "flatten-visible-content"`) ||
-		!strings.Contains(defaultPolicy.Diagnostics[0].Message, "If the source qualifies") ||
+		!strings.Contains(defaultPolicy.Diagnostics[0].Message, "This source qualifies") ||
 		!strings.Contains(defaultPolicy.Diagnostics[0].Message, "Deliver the original separately") {
 		t.Fatal(defaultPolicy.Diagnostics)
 	}

@@ -118,7 +118,7 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 	if err != nil {
 		return err
 	}
-	spaces := map[int]types.Dict{}
+	spaces := map[types.IndirectRef]types.Dict{}
 	namespaces, err := s.DereferenceArray(root["Namespaces"])
 	if err != nil {
 		return err
@@ -132,7 +132,7 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 		if e != nil {
 			return e
 		}
-		spaces[ref.ObjectNumber.Value()] = d
+		spaces[ref] = d
 	}
 	check := func(a types.Dict) error {
 		headers, e := tableHeaderIDs(s, a)
@@ -148,13 +148,9 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 			if e != nil {
 				return e
 			}
-			initial := namespaceRole{name: string(name)}
-			if target["NS"] != nil {
-				ref, ok := target["NS"].(types.IndirectRef)
-				if !ok {
-					return errors.New("namespace must be indirect")
-				}
-				initial.namespace = ref.ObjectNumber.Value()
+			initial, e := elementNamespaceRole(target, name)
+			if e != nil {
+				return e
 			}
 			role, e := resolveNamespaceRole(c, s, spaces, global, initial)
 			if e != nil {
@@ -163,14 +159,12 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 			if role.name != "TH" {
 				return fmt.Errorf("table Headers identifier %q does not identify a TH element", id)
 			}
-			if role.namespace != 0 {
-				ns, e := s.DereferenceText(spaces[role.namespace]["NS"])
-				if e != nil {
-					return e
-				}
-				if ns != "http://iso.org/pdf/ssn" && ns != "http://iso.org/pdf2/ssn" {
-					return errors.New("table header role must map to a standard PDF TH role")
-				}
+			ns, e := roleNamespace(s, spaces, role.namespace)
+			if e != nil {
+				return e
+			}
+			if ns != pdf17StructureNamespace && ns != pdf20StructureNamespace {
+				return errors.New("table header role must map to a standard PDF TH role")
 			}
 		}
 		return nil

@@ -30,7 +30,7 @@ func (built Assembled) VerifyReader(c context.Context, reader io.ReadSeeker, exp
 	if built.navigation == nil {
 		return refuse(diag.OutputInvalid, diag.TheComposedPDFCouldNotBeVerified())
 	}
-	return verify(c, reader, expected, &a, built.navigation, built.wrapperPages, built.signatures)
+	return verify(c, reader, expected, &a, built.navigation, built.strictLayerPages, built.signatures)
 }
 
 func verifyDocumentFacts(c context.Context, s *model.Context, a Assembly) error {

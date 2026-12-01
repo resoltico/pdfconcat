@@ -68,7 +68,7 @@ func scanSignatures(c context.Context, s *model.Context) (signatureEvidence, err
 		// characteristic data entries even outside an ordinary field slot.
 		untypedValue := d["ByteRange"] != nil && d["Contents"] != nil && (d["Filter"] != nil || d["SubFilter"] != nil)
 		if signatureValue || untypedValue || signatureField && populated {
-			e.dicts[layerDictIdentity(d)] = signatureObject{d, loc}
+			e.dicts[dictionaryIdentity(d)] = signatureObject{d, loc}
 			e.note(loc, diag.TheSourceDeclaresASignatureOrTimestampWhoseAssuranceComposition())
 		}
 		return nil
@@ -106,7 +106,7 @@ func observeSignatureFields(s *model.Context, roots []*formFieldNode, evidence *
 			}
 			if value != nil {
 				loc := *node.site.location()
-				evidence.dicts[layerDictIdentity(node.dict)] = signatureObject{node.dict, loc}
+				evidence.dicts[dictionaryIdentity(node.dict)] = signatureObject{node.dict, loc}
 				evidence.note(loc, diag.APopulatedSignatureFieldIsUnsupportedBecauseCompositionCannotPreserve())
 			}
 		}
@@ -206,7 +206,7 @@ func (p *signatureDiscard) removeNode(s *model.Context, node *formFieldNode) err
 			}
 		}
 	}
-	p.removed[layerDictIdentity(node.dict)] = true
+	p.removed[dictionaryIdentity(node.dict)] = true
 	if node.ref != (types.IndirectRef{}) {
 		p.exclusive[node.ref] = true
 	}
@@ -225,7 +225,7 @@ func (p *signatureDiscard) value(c context.Context, s *model.Context, o types.Ob
 	if err != nil || (d["Type"] != nil && kind != "Sig" && kind != "DocTimeStamp") {
 		return signatureUnsupported(site, diag.SignatureOwnership)
 	}
-	id := layerDictIdentity(d)
+	id := dictionaryIdentity(d)
 	p.removed[id] = true
 	if ref, ok := o.(types.IndirectRef); ok {
 		p.exclusive[ref] = true
@@ -310,7 +310,7 @@ func (p *signatureDiscard) pruneFields(c context.Context, s *model.Context, node
 		if err := c.Err(); err != nil {
 			return nil, false, err
 		}
-		_, affected := p.evidence.dicts[layerDictIdentity(node.dict)]
+		_, affected := p.evidence.dicts[dictionaryIdentity(node.dict)]
 		if affected && node.kind == "Sig" {
 			if err := p.removeField(c, s, node, parent); err != nil {
 				return nil, false, err
@@ -458,7 +458,7 @@ func (p *signatureDiscard) planCatalog(c context.Context, s *model.Context, cat 
 					return signatureUnsupported(site.key(name), diag.SignaturePermissions)
 				}
 			}
-			p.removed[layerDictIdentity(d)] = true
+			p.removed[dictionaryIdentity(d)] = true
 			if ref, ok := raw.(types.IndirectRef); ok {
 				p.exclusive[ref] = true
 			}
@@ -470,7 +470,7 @@ func (p *signatureDiscard) planCatalog(c context.Context, s *model.Context, cat 
 			if err := p.ownMetadata(c, s, raw, site, 0); err != nil {
 				return err
 			}
-			p.removed[layerDictIdentity(d)] = true
+			p.removed[dictionaryIdentity(d)] = true
 			p.counts.ValidationStores++
 		}
 		p.note(site)
@@ -527,7 +527,7 @@ func (p *signatureDiscard) planForm(c context.Context, s *model.Context, cat typ
 				if err != nil || d == nil {
 					return signatureUnsupported(catalogSite(s).key("AcroForm").key("CO"), diag.SignatureOwnership)
 				}
-				if !p.removed[layerDictIdentity(d)] {
+				if !p.removed[dictionaryIdentity(d)] {
 					kept = append(kept, ref)
 				}
 			}
@@ -700,7 +700,7 @@ func (p *signatureDiscard) checkEvidenceOwners() error {
 	var conflict *diag.PDFLocation
 	for _, object := range p.evidence.dicts {
 		loc := object.location
-		if !p.removed[layerDictIdentity(object.dict)] && (conflict == nil || loc.Object < conflict.Object || loc.Object == conflict.Object && loc.Path < conflict.Path) {
+		if !p.removed[dictionaryIdentity(object.dict)] && (conflict == nil || loc.Object < conflict.Object || loc.Object == conflict.Object && loc.Path < conflict.Path) {
 			conflict = &loc
 		}
 	}

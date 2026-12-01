@@ -22,7 +22,7 @@ type sourceSite struct {
 }
 type sourceOrigins struct {
 	xfa                 sourceSite
-	wrapperPages        []int
+	strictLayerPages    []int
 	signatureArtwork    []signatureArtwork
 	undefinedReferences map[types.IndirectRef]types.IndirectRef
 	pages               map[types.IndirectRef]int

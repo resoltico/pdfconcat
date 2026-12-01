@@ -5,7 +5,7 @@ This is a modified local source distribution of `github.com/pdfcpu/pdfcpu`
 
 - Module sum: `h1:XW7q98xu3vNAimTSX93fIWnTDA2F0zz8mu88wiXoMjU=`
 - go.mod sum: `h1:zMjQF5nYZ6A0yaG2d4GAj1QrzM5U8BZYDFHpuRwPuxQ=`
-- Upstream: https://github.com/pdfcpu/pdfcpu/tree/v0.16.4
+- Upstream: https://github.com/pdfcpu/pdfcpu/tree/v0.16.4 (commit `0f5ac76def20e130ab8ffbf39d378613ff71ff91`)
 - Upstream license: [Apache-2.0](LICENSE.txt); upstream notices and source are retained.
 - PDFConcat modifications: AGPL-3.0-only under [the project terms](../../PROJECT-NOTICE.md).
 
@@ -160,3 +160,10 @@ nodes. The default backend signature cache and other operations are unchanged.
 Page resource consolidation retains the three default device color space
 bindings. Device color operators use them without a named resource operand,
 so the page resource name scan cannot prove them unused.
+
+
+The standalone module's `go.mod` and `go.sum` select the refreshed dependencies
+used for fork qualification. Their changes are recorded in the patch manifest.
+The source archive retains those files and the fork tests in the canonical
+replacement. The package vendor tree contains the linked package source and
+root-selected versions recorded by Go in `vendor/modules.txt`.

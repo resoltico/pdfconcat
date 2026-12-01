@@ -242,7 +242,7 @@ func detachProvedZeroOffsetStructure(s *model.Context) error {
 	return nil
 }
 
-func admitSourceStructure(c context.Context, s *model.Context, policy packet.StructurePolicy) ([]diag.Diagnostic, error) {
+func admitSourceStructure(c context.Context, s *model.Context, policy packet.StructurePolicy, nulls dictionaryNullEvidence) ([]diag.Diagnostic, error) {
 	cat, e := s.Catalog()
 	if e != nil {
 		return nil, e
@@ -330,11 +330,8 @@ func admitSourceStructure(c context.Context, s *model.Context, policy packet.Str
 			return nil, structureAt(errors.New("invalid ParentTreeNextKey"), rootLoc)
 		}
 	}
-	if e := validateClassMapShape(c, s, root, rootLoc); e != nil {
-		return nil, e
-	}
 	normal := &structureNormalization{}
-	if e = validateStructureGraph(c, s, normal); e != nil {
+	if e = validateStructureGraph(c, s, normal, nulls); e != nil {
 		return nil, e
 	}
 	return applyStructureNormalization(c, s, normal)
@@ -358,14 +355,11 @@ func structureOperationError(s *model.Context, path string, err error) error {
 // ClassMap values are attribute dictionaries or arrays of dictionaries, not
 // arbitrary named metadata. Validate even unused declarations before the
 // backend, retaining the exact map/entry provenance and explicit-discard remedy.
-func validateClassMapShape(c context.Context, s *model.Context, root types.Dict, location diag.PDFLocation) error {
-	location.Path = "StructTreeRoot.ClassMap"
-	if ref, ok := root["ClassMap"].(types.IndirectRef); ok {
-		location.Object = ref.ObjectNumber.Value()
-	}
+func validateClassMapShape(c context.Context, s *model.Context, root types.Dict, location diag.PDFLocation) (types.Dict, error) {
+	location = structureMapLocation(root, "ClassMap", location)
 	classes, e := s.DereferenceDict(root["ClassMap"])
 	if e != nil {
-		return structureAt(e, location)
+		return nil, structureAt(e, location)
 	}
 	names := make([]string, 0, len(classes))
 	for name := range classes {
@@ -374,13 +368,12 @@ func validateClassMapShape(c context.Context, s *model.Context, root types.Dict,
 	slices.Sort(names)
 	for _, name := range names {
 		if e := c.Err(); e != nil {
-			return e
+			return nil, e
 		}
-		loc := location
-		loc.Path += fmt.Sprintf("[%q]", name)
+		loc := mapEntryLocation(location, name)
 		value, e := s.Dereference(classes[name])
 		if e != nil {
-			return structureAt(e, loc)
+			return nil, structureAt(e, loc)
 		}
 		switch v := value.(type) {
 		case types.Dict:
@@ -389,12 +382,12 @@ func validateClassMapShape(c context.Context, s *model.Context, root types.Dict,
 				attribute, e := s.DereferenceDict(member)
 				if e != nil || attribute == nil {
 					loc.Path += fmt.Sprintf("[%d]", i)
-					return structureAt(errors.New("ClassMap array member must be an attribute dictionary"), loc)
+					return nil, structureAt(errors.New("ClassMap array member must be an attribute dictionary"), loc)
 				}
 			}
 		default:
-			return structureAt(errors.New("ClassMap value must be an attribute dictionary or an array of attribute dictionaries"), loc)
+			return nil, structureAt(errors.New("ClassMap value must be an attribute dictionary or an array of attribute dictionaries"), loc)
 		}
 	}
-	return nil
+	return classes, nil
 }

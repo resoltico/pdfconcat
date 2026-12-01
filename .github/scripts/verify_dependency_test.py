@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Ervins Strauhmanis
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -30,3 +31,23 @@ class DependencySourceTest(unittest.TestCase):
             (root / 'third_party/pdfcpu/pkg/pdfcpu/read.go').write_text('// removed patch\n')
             with self.assertRaisesRegex(RuntimeError, 'Canonical pdfcpu patch source differs'):
                 module.verify(root)
+
+    def test_inconsistent_version_and_malformed_file_declarations_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fork = root / 'third_party/pdfcpu'
+            fork.mkdir(parents=True)
+            record_path = fork / 'PDFCONCAT-PATCH.json'
+            record = json.loads((ROOT / 'third_party/pdfcpu/PDFCONCAT-PATCH.json').read_bytes())
+            record_path.write_text(json.dumps(record))
+            go_mod = (ROOT / 'go.mod').read_text()
+            (root / 'go.mod').write_text(go_mod.replace('pdfcpu v0.16.4', 'pdfcpu v0.16.3'))
+            with self.assertRaisesRegex(RuntimeError, 'provenance is inconsistent'):
+                module.verify(root)
+            (root / 'go.mod').write_text(go_mod)
+            for files, reason in (([], 'must declare changed files'),
+                                  ([{'path': 'read.go'}], 'Malformed pdfcpu changed-file declaration')):
+                with self.subTest(files=files):
+                    record_path.write_text(json.dumps({**record, 'files': files}))
+                    with self.assertRaisesRegex(RuntimeError, reason):
+                        module.verify(root)

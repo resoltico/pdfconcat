@@ -613,6 +613,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `destinations_dropped` | warning | — | named destinations whose target is not a page of the same document were omitted |
 | `source_xfa_removed` | warning | — | XFA removed; the static AcroForm remains |
 | `source_structure_orphaned` | warning | — | tree-less source semantic remnants ignored and ownership removed |
+| `source_structure_emphasis_normalized` | warning | — | unmapped default-namespace emphasis becomes a generic span |
 | `source_structure_index_normalized` | warning | — | derived structure indexes normalized without changing retained semantics |
 | `source_structure_removed` | warning | — | source structure claims or ownership discarded by explicit policy |
 | `source_page_labels_removed` | warning | — | page labels removed |
@@ -623,6 +624,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `output_inspection_failed` | error | failed | The output destination could not be inspected |
 | `report_inspection_failed` | error | failed | The report destination could not be inspected |
 | `source_optional_content_empty_removed` | warning | — | composition removes proved-empty optional-content settings |
+| `source_optional_content_declaration_removed` | warning | — | composition removes a proved-unused always-on visibility-group declaration |
 | `source_optional_content_wrappers_removed` | warning | — | composition removes proved undeclared whole-page visibility wrappers and preserves retained artwork |
 | `source_xref_structure_reference_discarded` | warning | — | a discarded structure index referenced a proved zero-offset classic xref entry |
 | `usage_unknown_command` | error | invalid | first argument is not a command |

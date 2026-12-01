@@ -162,15 +162,34 @@ func staticVisibleLayer(c context.Context, s *model.Context, raw types.Object, s
 
 // Keep the observed dictionary alive for identity comparisons until planning
 // finishes. The parser removes explicit null values from the semantic map.
-type layerNullEvidence map[uintptr]types.Dict
+type dictionaryNullEntry struct {
+	dict types.Dict // Retains the dictionary for identity comparisons.
+	keys []string
+}
 
-func (e layerNullEvidence) hasNull(d types.Dict) bool {
-	return e[layerDictIdentity(d)] != nil
+type dictionaryNullEvidence map[uintptr]dictionaryNullEntry
+
+func (e dictionaryNullEvidence) observe(d types.Dict, key string) {
+	id := dictionaryIdentity(d)
+	entry := e[id]
+	if entry.dict == nil {
+		entry.dict = d
+	}
+	entry.keys = append(entry.keys, key)
+	e[id] = entry
+}
+
+func (e dictionaryNullEvidence) keys(d types.Dict) []string {
+	return e[dictionaryIdentity(d)].keys
+}
+
+func (e dictionaryNullEvidence) hasNull(d types.Dict) bool {
+	return len(e.keys(d)) != 0
 }
 
 // emptyLayerCatalog proves the exact settings shape and records every indirect
 // identity that must be confined to the catalog edge.
-func emptyLayerCatalog(c context.Context, s *model.Context, raw types.Object, site sourceSite, nulls layerNullEvidence) (map[types.IndirectRef]bool, error) {
+func emptyLayerCatalog(c context.Context, s *model.Context, raw types.Object, site sourceSite, nulls dictionaryNullEvidence) (map[types.IndirectRef]bool, error) {
 	refs := map[types.IndirectRef]bool{}
 	resolve := func(raw types.Object, site sourceSite) (types.Object, error) {
 		if err := c.Err(); err != nil {
@@ -220,6 +239,42 @@ func emptyLayerCatalog(c context.Context, s *model.Context, raw types.Object, si
 			}
 		default:
 			return nil, layerRefusal(where, diag.OptionalContentRefused())
+		}
+	}
+	return refs, nil
+}
+
+// layerCatalogReferences records the transitive identities under the exact
+// settings edge. Static validation has already established the settings shape.
+func layerCatalogReferences(c context.Context, s *model.Context, root types.Object, site sourceSite) (map[types.IndirectRef]bool, error) {
+	refs := map[types.IndirectRef]bool{}
+	pending := []types.Object{root}
+	for len(pending) > 0 {
+		if err := c.Err(); err != nil {
+			return nil, err
+		}
+		value := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if ref, ok := value.(types.IndirectRef); ok {
+			if refs[ref] {
+				continue
+			}
+			refs[ref] = true
+			var err error
+			value, err = layerValue(s, ref, site)
+			if err != nil {
+				return nil, err
+			}
+		}
+		switch object := value.(type) {
+		case types.Dict:
+			for _, key := range slices.Sorted(maps.Keys(object)) {
+				pending = append(pending, object[key])
+			}
+		case types.Array:
+			pending = append(pending, object...)
+		case types.IndirectRef:
+			pending = append(pending, object)
 		}
 	}
 	return refs, nil

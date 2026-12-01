@@ -26,10 +26,10 @@ func numberTree(c context.Context, s *model.Context, o types.Object) (map[int]ty
 // validateStructure verifies both directions of source semantic ownership before
 // selection or fitting can discard evidence of a malformed original tree.
 func validateStructure(c context.Context, s *model.Context) error {
-	return validateStructureGraph(c, s, nil)
+	return validateStructureGraph(c, s, nil, nil)
 }
 
-func validateStructureGraph(c context.Context, s *model.Context, normal *structureNormalization) (err error) {
+func validateStructureGraph(c context.Context, s *model.Context, normal *structureNormalization, nulls dictionaryNullEvidence) (err error) {
 	loc := diag.PDFLocation{Object: s.Root.ObjectNumber.Value(), Path: "Catalog.StructTreeRoot"}
 	defer func() { err = structureAt(err, loc) }()
 	cat, err := s.Catalog()
@@ -65,17 +65,19 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 		loc.Object = ref.ObjectNumber.Value()
 	}
 	rootObject := loc.Object
-	loc.Path = "StructTreeRoot.Namespaces"
-	if err = validateNamespaces(c, s, root); err != nil {
+	roles, err := defaultRoleMap(c, s, root, loc, nulls)
+	if err != nil {
 		return err
 	}
-	loc.Path = "StructTreeRoot.RoleMap/ClassMap"
-	if err = validateStructureBindings(c, s, root); err != nil {
+	spaces, err := validateNamespaces(c, s, root, roles, loc)
+	if err != nil {
 		return err
 	}
-	if err = validateRoleMap(s, root); err != nil {
+	classes, err := validateClassMapShape(c, s, root, loc)
+	if err != nil {
 		return err
 	}
+	bindings := structureBindings{roles: roles, classes: classes, spaces: spaces}
 	loc.Path = "StructTreeRoot.IDTree"
 	idTree, err := structureIDTree(c, s, root["IDTree"])
 	if err != nil {
@@ -183,6 +185,9 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 				seen[n] = true
 				if !sameRef(d["P"], parent) {
 					return errors.New("structure parent/child references disagree")
+				}
+				if e := bindings.validateElement(c, s, d, ref, normal); e != nil {
+					return e
 				}
 				if id := d["ID"]; id != nil {
 					text, e := structureID(s, id)
@@ -403,27 +408,4 @@ func structureIDTree(c context.Context, s *model.Context, o types.Object) (map[s
 	}
 	err := walk(o, 0)
 	return out, err
-}
-
-func validateRoleMap(s *model.Context, root types.Dict) error {
-	roles, err := s.DereferenceDict(root["RoleMap"])
-	if err != nil {
-		return err
-	}
-	for key := range roles {
-		seen := map[string]bool{}
-		name := key
-		for roles[name] != nil {
-			if seen[name] {
-				return errors.New("cyclic structure role map")
-			}
-			seen[name] = true
-			value, err := nameValue(s, roles[name])
-			if err != nil {
-				return err
-			}
-			name = string(value)
-		}
-	}
-	return nil
 }

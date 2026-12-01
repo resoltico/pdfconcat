@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Preserve tags from sources with unmapped default-namespace Strong or Em by warning and converting those elements to Span. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
+- Validate role bindings against the terminal PDF 1.7 or PDF 2.0 standard namespace. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
+- Opt in to removal of a proved-unused always-on visibility group while preserving the original drawing streams. [PDF policy](docs/PDF-POLICY.md#optional-content)
+- Verify the local pdfcpu patch against the module requirement and use its verified identity in release SBOMs. Refresh reader and development dependencies.
+
 ## [0.22.0] - 2026-11-23
 
 - Update JSON clients to result v11. Signature-discard findings now include seven typed counts. Plans still use v11. [CLI output](docs/CLI.md#output)

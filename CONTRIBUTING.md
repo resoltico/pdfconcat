@@ -121,7 +121,9 @@ go mod tidy -diff
 
 Use a writable scratch executable path on Windows. Actionlint uses isolated
 `@version` execution with its version derived from the tool module: its YAML API
-is incompatible with the combined linter-tool dependency graph.
+is incompatible with the combined linter-tool dependency graph. Its parser
+relies on source locations from the earlier YAML error types.
+[Upstream YAML parser issue](https://github.com/yaml/go-yaml/issues/288)
 Actionlint uses shellcheck when it is available.
 
 The compiler confines adapters and domain packages beneath

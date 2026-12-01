@@ -457,7 +457,7 @@
     },
     "optional_content": {
       "default": "refuse",
-      "description": "Remove proved-empty visibility settings. The opt-in also removes proved always-visible Form controls or bare undeclared whole-page wrappers.",
+      "description": "Remove proved-empty visibility settings. The opt-in also removes proved-unused always-on group declarations, always-visible Form controls, or bare undeclared whole-page wrappers.",
       "enum": [
         "refuse",
         "flatten-visible-content"

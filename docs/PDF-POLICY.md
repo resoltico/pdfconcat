@@ -66,7 +66,7 @@ when the subtree has no other reachable owner. The original graph and drawing
 programs must be free of optional-content bindings, operators and state changes.
 The edit removes the catalog edge and reports `source_optional_content_empty_removed`.
 
-The plan opt-in `"optional_content": "flatten-visible-content"` admits two
+The plan opt-in `"optional_content": "flatten-visible-content"` admits three
 additional profiles:
 
 - A registered always-visible Form layer with one group and one default
@@ -76,10 +76,13 @@ additional profiles:
   must match those events and that group. The supported intent is View. The
   proof covers original Form owners and drawing programs. Composition removes
   the catalog and Form visibility bindings and warns with
-  `source_optional_content_flattened`. The default refusal gives a conditional
-  opt-in hint for a registered Form candidate when its layer settings qualify
-  and inspection finds no conflicting binding or optional marked operator.
-  The opt-in still requires full drawing-program proof.
+  `source_optional_content_flattened`.
+- A declaration-only group using the same single-group always-on settings.
+  No original page, resource, annotation, drawing program, or other retained
+  catalog or trailer entry may use the group or share any indirect value in
+  the settings subtree. The proof covers pages omitted by selection. Composition
+  removes the declaration and reports `source_optional_content_declaration_removed`
+  at the original catalog. The edit leaves drawing streams intact.
 - A PDF 1.5 or later page wrapped by one outer `/OC /Name BDC` and matching final
   `EMC`, with absent or null catalog layer settings. The only supported
   prelude is an optional exact identity `cm` followed by an optional `gs`
@@ -94,16 +97,17 @@ additional profiles:
   bytes, and ordinary marked content. Composition reports
   `source_optional_content_wrappers_removed` once per affected source.
 
-Layer state changes, membership expressions, opaque drawing mechanisms, and
-unproved bindings or sharing are refused. An empty declaration with an
+The default policy refuses those three profiles and offers the plan opt-in
+when the applicable proof passes. Layer state changes, membership expressions,
+opaque drawing mechanisms, and unproved bindings or sharing are refused. An empty declaration with an
 undeclared wrapper is refused. The warnings describe the planned edit. Artwork
 is retained when the corresponding pages are selected.
 
 PDFConcat checks encoded page streams across backend validation. It reopens
 the serialized stage to check the catalog, reachable graph, and confirmed
-optional marked operators before publication. For normalized wrappers it also
-requires lexical proof on affected physical pages and their drawing descendants,
-including fitting Forms. Work is bounded per program under the decoded-size
+optional marked operators before publication. For normalized wrappers and removed group declarations it also requires lexical
+proof on affected physical pages and their drawing descendants, including fitting
+Forms. Work is bounded per program under the decoded-size
 limits. Repeated physical pages can reuse a proof when they share the same
 serialized stream sequence, while each resource scope is still checked.
 
@@ -780,7 +784,17 @@ Form's namespace, never the invoking page's; an enclosing semantic scope can
 still cover the Form's artwork as a whole. This remains true when an untagged
 source is combined with generated/tagged content and the output has a root.
 
-A preserved declared hierarchy is validated before selection. Whole stale scalar
+A preserved declared hierarchy is validated before selection. A structure element
+that directly names `Strong` or `Em` in the default namespace and has no explicit
+mapping can become a generic `Span` if that binding is available. The edit reports
+`source_structure_emphasis_normalized` at the original element's `S` entry. It
+preserves the original content stream tags, marked-content ownership and visible
+bold or italic painting. Explicit mappings are validated as declared. Custom
+aliases must resolve without this repair. Explicit PDF 1.7 and PDF 2.0 standard
+namespaces use their respective role vocabularies at the end of each mapping.
+Explicit PDF 2.0 emphasis retains its role.
+
+Whole stale scalar
 ParentTree keys may be removed only when no source object claims them and their
 targets are valid retained elements, after all live forward/reverse ownership,
 IDs, references and header bindings pass. An absent IDTree may be rebuilt from

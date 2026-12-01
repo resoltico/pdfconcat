@@ -108,7 +108,7 @@ func (p *layerPrograms) stream(c context.Context, s *model.Context, stream types
 			if err != nil {
 				return err
 			}
-			if props[string(name)] == nil || wrappers.properties[layerDictIdentity(props)][string(name)].owner != nil {
+			if props[string(name)] == nil || wrappers.properties[dictionaryIdentity(props)][string(name)].owner != nil {
 				return bad()
 			}
 			return nil
@@ -500,7 +500,7 @@ func (e *layerProgramEvidence) checkPage(c context.Context, s *model.Context, pa
 
 // Scope strict lexical verification to affected physical pages. Their effective
 // resources also reach Forms introduced by fitting.
-func verifySerializedWrapperPages(c context.Context, s *model.Context, pages []pageRef, content pageContentSnapshot, affected []int64, evidence *layerProgramEvidence) error {
+func verifySerializedLayerPages(c context.Context, s *model.Context, pages []pageRef, content pageContentSnapshot, affected []int64, evidence *layerProgramEvidence) error {
 	var roots []layerEdge
 	for _, number := range affected {
 		if err := c.Err(); err != nil {

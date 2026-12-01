@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Ervins Strauhmanis
 """Run the pinned SBOM generator and identify the linked local reader honestly."""
-import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -12,9 +11,9 @@ import sys
 
 def stamp(document, root):
     root = Path(root)
-    runpy.run_path(str(root / '.github/scripts/verify-dependency.py'))['verify'](root)
-    record_bytes = (root / 'third_party/pdfcpu/PDFCONCAT-PATCH.json').read_bytes()
-    identity = hashlib.sha256(record_bytes).hexdigest()
+    verify = runpy.run_path(str(root / '.github/scripts/verify-dependency.py'))['verify']
+    record, identity = verify(root)
+    upstream_version = record['upstream_version']
     candidates = [c for c in document.get('components', [])
                   if 'third_party/pdfcpu' in c.get('purl', '')
                   or c.get('name') in ('./third_party/pdfcpu', 'github.com/pdfcpu/pdfcpu')
@@ -23,7 +22,7 @@ def stamp(document, root):
         raise RuntimeError('SBOM must expose exactly one linked local pdfcpu replacement.')
     component = candidates[0]
     old_ref = component['bom-ref']
-    version = 'v0.16.4-pdfconcat.' + identity[:12]
+    version = upstream_version + '-pdfconcat.' + identity[:12]
     old_purl = component.get('purl', '')
     qualifiers = '?' + old_purl.split('?', 1)[1] if '?' in old_purl else ''
     new_ref = 'pkg:golang/github.com/pdfcpu/pdfcpu@' + version + qualifiers
@@ -42,7 +41,7 @@ def stamp(document, root):
                       'purl': new_ref, 'modified': True,
                       'licenses': [{'expression': 'Apache-2.0 AND MIT AND AGPL-3.0-only'}]})
     component['properties'] = component.get('properties', []) + [
-        {'name': 'pdfconcat:upstream-version', 'value': 'v0.16.4'},
+        {'name': 'pdfconcat:upstream-version', 'value': upstream_version},
         {'name': 'pdfconcat:source-path', 'value': 'third_party/pdfcpu'},
         {'name': 'pdfconcat:patch-manifest-sha256', 'value': identity},
         {'name': 'pdfconcat:source-delivery', 'value': 'SOURCE.tar.gz; canonical replacement and verified patched vendor source'},

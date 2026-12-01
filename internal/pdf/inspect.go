@@ -255,7 +255,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	for _, owner := range layers.nullVisibility {
 		delete(owner, "OC")
 	}
-	findings, e := admitSourceStructure(c, s, policies.Structure, nulls)
+	findings, e := admitSourceStructure(c, s, policies.Structure)
 	ds = append(ds, findings...)
 	if e != nil {
 		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard(), e)

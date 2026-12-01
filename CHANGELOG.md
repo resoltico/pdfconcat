@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Refuse explicit null role-map targets in source PDFs and reopened output. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
+- Treat null role-map targets as absent and accept PDF 2.0 namespace dictionaries with optional Type. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Preserve tags from sources with unmapped default-namespace Strong or Em by warning and converting those elements to Span. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Validate role bindings against the terminal PDF 1.7 or PDF 2.0 standard namespace. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Opt in to removal of a proved-unused always-on visibility group while preserving the original drawing streams. [PDF policy](docs/PDF-POLICY.md#optional-content)

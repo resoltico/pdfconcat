@@ -789,11 +789,12 @@ that directly names `Strong` or `Em` in the default namespace and has no explici
 mapping can become a generic `Span` if that binding is available. The edit reports
 `source_structure_emphasis_normalized` at the original element's `S` entry. It
 preserves the original content stream tags, marked-content ownership and visible
-bold or italic painting. Explicit mappings are validated as declared. A role-map entry with a literal or
-indirect null target refuses both source admission and output verification. Custom
-aliases must resolve without this repair. Explicit PDF 1.7 and PDF 2.0 standard
+bold or italic painting. A literal or live-indirect null target is equivalent to
+an omitted role-map entry. Custom aliases must resolve without this repair. Explicit PDF 1.7 and PDF 2.0 standard
 namespaces use their respective role vocabularies at the end of each mapping.
-Explicit PDF 2.0 emphasis retains its role.
+Explicit PDF 2.0 emphasis retains its role. A namespace dictionary requires its
+`NS` name. Its optional `Type` entry must be `Namespace` when it has a non-null
+value.
 
 Whole stale scalar
 ParentTree keys may be removed only when no source object claims them and their

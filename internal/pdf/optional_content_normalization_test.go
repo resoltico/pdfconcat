@@ -486,3 +486,44 @@ func TestOptionalContentWrapperAdmitsOnlyProvedPrelude(t *testing.T) {
 		})
 	}
 }
+
+func TestUnusedLayerDeclarationChecksProgramsReachedThroughOriginalTrailer(t *testing.T) {
+	for _, tc := range []struct {
+		name, form, program, path, owner string
+	}{
+		{name: "independent Form", form: "/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << >>", program: testRectangle},
+		{name: "Form binding", form: "/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << >> /OC 5 0 R", program: testRectangle, path: "OC"},
+		{name: "Form visibility operator", form: "/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << >>", program: "/OC /Hidden BDC " + testRectangle + " EMC", path: "Stream"},
+		{name: "unregistered page program", program: "/OC /Hidden BDC " + testRectangle + " EMC", path: "Stream", owner: "/Contents 6 0 R"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := layerTestPDF("/OCProperties << /OCGs [5 0 R] /D << /ON [5 0 R] >> >>", "", testRectangle, testBareGroup)
+			doc.Objs = append(doc.Objs, layerTestStream(tc.form, []byte(tc.program)))
+			// A private trailer entry can reach a Form through an XObject
+			// resource dictionary without adding a source page to the page tree.
+			owner := tc.owner
+			if owner == "" {
+				owner = "/Resources << /XObject << /F 6 0 R >> >>"
+			}
+			raw := bytes.Replace(doc.Bytes(), []byte("trailer\n<<"), []byte("trailer\n<< /Private << /Type /Page "+owner+" >>"), 1)
+			_, _, findings, err := readSourceReader(t.Context(), bytes.NewReader(raw), SourcePolicies{OptionalContent: packet.OptionalContentFlattenVisibleContent})
+			if tc.path == "" {
+				if err != nil || len(findings) != 1 || findings[0].Code != diag.SourceOptionalContentDeclarationRemoved {
+					t.Fatalf("independent Form: %v, %v", err, findings)
+				}
+				return
+			}
+			if !optionalContentRefusal(err) || len(findings) != 0 {
+				t.Fatalf("expected refusal before any layer edit, got %v, %v", err, findings)
+			}
+			location := Diagnostic(err).PDFLocation
+			if location == nil || location.Object != 6 || location.Path != tc.path {
+				t.Fatalf("unexpected refusal location: %+v", location)
+			}
+			_, _, _, err = readSourceReader(t.Context(), bytes.NewReader(raw), SourcePolicies{})
+			if !optionalContentRefusal(err) || strings.Contains(Diagnostic(err).Message, "flatten-visible-content") {
+				t.Fatalf("default policy gave an unproved opt-in hint: %v", err)
+			}
+		})
+	}
+}

@@ -100,6 +100,22 @@ func planOptionalContent(c context.Context, s *model.Context, policy packet.Opti
 		}
 	}
 	registered := plan.group != (types.IndirectRef{})
+	if registered {
+		// Classify ordinary Form bindings without decoding drawing programs.
+		// A declaration candidate requires a fresh proof over all original
+		// roots with no Form exemptions.
+		classification := plan
+		if err = scanLayerGraph(c, s, pages, &classification, layerGraphOnly, nil); err != nil {
+			return plan, err
+		}
+		if len(classification.forms) == 0 {
+			plan.catalogRemoval = cat["OCProperties"]
+			plan.detachedRefs, err = layerCatalogReferences(c, s, plan.catalogRemoval, site)
+			if err != nil {
+				return plan, err
+			}
+		}
+	}
 	mode := layerVerify
 	var evidence *layerProgramEvidence
 	if !registered && plan.catalogRemoval == nil && plan.wrappers == nil {
@@ -115,18 +131,6 @@ func planOptionalContent(c context.Context, s *model.Context, policy packet.Opti
 		}
 	} else if plan.wrappers == nil {
 		if err := verifyLayerPrograms(c, s, pages, content); err != nil {
-			return plan, err
-		}
-	}
-	if registered && len(plan.forms) == 0 {
-		// Form owners classify the candidate. A separate inbound-edge audit
-		// must prove every detached identity is absent from retained roots.
-		plan.catalogRemoval = cat["OCProperties"]
-		plan.detachedRefs, err = layerCatalogReferences(c, s, plan.catalogRemoval, site)
-		if err != nil {
-			return plan, err
-		}
-		if err = scanLayerGraph(c, s, pages, &plan, layerGraphOnly, nil); err != nil {
 			return plan, err
 		}
 	}
@@ -258,7 +262,8 @@ func scanLayerGraph(c context.Context, s *model.Context, pages []pageRef, plan *
 }
 
 func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, pending []layerEdge, plan *optionalContentPlan, mode layerProgramMode, stage bool, evidence *layerProgramEvidence) error {
-	proving := plan.catalogRemoval != nil || plan.group != (types.IndirectRef{}) || plan.wrappers != nil
+	formProfile := plan.group != (types.IndirectRef{}) && plan.catalogRemoval == nil
+	proving := plan.catalogRemoval != nil || formProfile || plan.wrappers != nil
 	seen := map[layerVisit]bool{}
 	forms := map[types.IndirectRef]bool{}
 	var structuredForms []types.IndirectRef
@@ -373,7 +378,7 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 					plan.nullVisibility = append(plan.nullVisibility, d)
 				} else {
 					group, bound := raw.(types.IndirectRef)
-					if !proving || !stream || !indirect || !bound || group != plan.group ||
+					if !formProfile || !stream || !indirect || !bound || group != plan.group ||
 						subtype != "Form" || (kind != "XObject" && d["Type"] != nil) ||
 						work.role != layerXObject && work.role != layerStructureStream {
 						return layerRefusal(site.key("OC"), diag.OptionalContentRefused())
@@ -421,6 +426,12 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 				}
 				if layerContainer(d[key]) {
 					role := layerChildRole(work.role, kind, subtype, key, stream, ref == *s.Root)
+					// Only original page programs are checked by the separate
+					// page pass. A retained private dictionary claiming Type
+					// Page cannot exempt its streams from graph verification.
+					if proving && role == layerPageContent && origins.pages[ref] == 0 {
+						role = layerOther
+					}
 					if plan.wrappers != nil {
 						pageOwner := plan.wrappers.pageOwners[dictionaryIdentity(d)]
 						if key == "Resources" && pageOwner {

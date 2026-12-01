@@ -56,13 +56,16 @@ jobs:
             echo "::endgroup::"
           done
       - name: Install verified ShellCheck
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          version=v0.11.0
           archive="$RUNNER_TEMP/shellcheck.tar.xz"
-          curl --fail --location --retry 3 --output "$archive" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          gh release download "$version" --repo koalaman/shellcheck --pattern "shellcheck-${version}.linux.x86_64.tar.xz" --output "$archive"
           echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $archive" | sha256sum --check --strict
           tar -xJf "$archive" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" --version
-          echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/shellcheck-$version/shellcheck" --version
+          echo "$RUNNER_TEMP/shellcheck-$version" >> "$GITHUB_PATH"
       - name: Workflow lint
         run: |
           actionlint_version=$(go list -modfile=tools/go.mod -m -f '{{.Version}}' github.com/rhysd/actionlint)
@@ -111,13 +114,15 @@ jobs:
           go-version-file: go.mod
       - name: Install independent PDF tools (qpdf, Poppler)
         if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y poppler-utils default-jre-headless
           pdftoppm -v
           java -version
           qpdf_version=$(cat internal/oracle/qpdf.version)
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/qpdf.zip" "https://github.com/qpdf/qpdf/releases/download/v${qpdf_version}/qpdf-${qpdf_version}-bin-linux-x86_64.zip"
+          gh release download "v$qpdf_version" --repo qpdf/qpdf --pattern "qpdf-${qpdf_version}-bin-linux-x86_64.zip" --output "$RUNNER_TEMP/qpdf.zip"
           echo "db367d897829f22c4198ce1094143c9d467bd6ee7dfabc44ba6f02056b24f8b1  $RUNNER_TEMP/qpdf.zip" | sha256sum --check --strict
           unzip -q "$RUNNER_TEMP/qpdf.zip" -d "$RUNNER_TEMP/qpdf"
           chmod +x "$RUNNER_TEMP/qpdf/bin/qpdf"

@@ -173,10 +173,10 @@ func (e dictionaryNullEvidence) observe(d types.Dict, key string) {
 	id := dictionaryIdentity(d)
 	entry := e[id]
 	if entry.dict == nil {
-		entry = dictionaryNullEntry{dict: d}
-		e[id] = entry
+		entry.dict = d
 	}
 	entry.keys = append(entry.keys, key)
+	e[id] = entry
 }
 
 func (e dictionaryNullEvidence) keys(d types.Dict) []string {

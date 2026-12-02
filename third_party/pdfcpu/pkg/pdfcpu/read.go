@@ -213,13 +213,16 @@ func Read(c context.Context, rs io.ReadSeeker, conf *model.Configuration) (*mode
 	if ctx.Conf.ZeroOffsetPolicy == model.AdmitDiscardedStructureZeroOffsets && len(ctx.ZeroOffsetEntries) > 0 {
 		zeroAudit := newZeroOffsetStructureAudit(ctx)
 		c = context.WithValue(c, zeroOffsetStructureAuditKey{}, zeroAudit)
-		if err := guardZeroOffsetReferences(c, ctx, ctx.OriginalTrailer, 0); err != nil {
+		if err := guardZeroOffsetReferences(c, ctx, originalTrailerSyntax(ctx), 0); err != nil {
 			return nil, err
 		}
 	}
 
 	// Make all objects explicitly available (load into memory) in corresponding xRefTable entries.
 	// Also decode any involved object streams.
+	if conf := ctx.Configuration; conf.AllowRedundantExtGStateType && conf.ValidationMode == model.ValidationStrict {
+		c = context.WithValue(c, ordinarySourceObjectSyntaxKey{}, true)
+	}
 	if err = dereferenceXRefTable(c, ctx); err != nil {
 		return nil, err
 	}
@@ -335,6 +338,7 @@ func offsetLastXRefSection(ctx *model.Context, skip int64) (*int64, error) {
 			if posEOF < 0 {
 				return nil, errMissingXRefEOF
 			}
+			ctx.Read.RecoveredXRef = true
 		}
 
 		p = p[:posEOF]
@@ -346,6 +350,9 @@ func offsetLastXRefSection(ctx *model.Context, skip int64) (*int64, error) {
 		}
 		if offset >= ctx.Read.FileSize {
 			offset = 0
+		}
+		if offset == 0 {
+			ctx.Read.RecoveredXRef = true
 		}
 	}
 
@@ -519,7 +526,7 @@ func xRefTableObjectNumber(startObjNumber, index, entryCount int, limits model.R
 }
 
 // Process xRef table subsection and create corresponding xRef table entries.
-func parseXRefTableSubSection(xRefTable *model.XRefTable, limits model.ResourceLimits, s *bufio.Scanner, fields []string, offExtra int64, incr int) (string, error) {
+func parseXRefTableSubSection(xRefTable *model.XRefTable, limits model.ResourceLimits, s *bufio.Scanner, fields []string, offExtra int64, incr int, recovered *bool) (string, error) {
 	var line string
 	trailer := false
 	entryCount := 0
@@ -557,7 +564,16 @@ func parseXRefTableSubSection(xRefTable *model.XRefTable, limits model.ResourceL
 			}
 			entryCount++
 
-			if xRefTable.Exists(objNr) {
+			if recovered != nil && !*recovered && (i >= objCount || len(fields[0]) == 1 ||
+				fields[0][0] < '0' || fields[0][0] > '9' || len(fields[1]) > 5) {
+				*recovered = true
+			}
+			if prior, exists := xRefTable.Table[objNr]; exists {
+				// Precedence between revisions is normal. Overlap within
+				// the same revision discards an ambiguous row.
+				if recovered != nil && (incr == 1 || prior != nil && prior.Incr == incr) {
+					*recovered = true
+				}
 				if log.ReadEnabled() {
 					log.Read.Printf("parseXRefTableEntry: end - Skip entry %d - already assigned\n", objNr)
 				}
@@ -575,6 +591,9 @@ func parseXRefTableSubSection(xRefTable *model.XRefTable, limits model.ResourceL
 			if err = parseXRefTableEntry(xRefTable, fields, objNr, offExtra, incr); err != nil {
 				return "", err
 			}
+			if recovered != nil && !*recovered && !xRefTable.Exists(objNr) {
+				*recovered = true
+			}
 		}
 	}
 
@@ -582,39 +601,34 @@ func parseXRefTableSubSection(xRefTable *model.XRefTable, limits model.ResourceL
 }
 
 // Parse compressed object.
-func compressedObject(c context.Context, s string, validationMode int) (types.Object, error) {
+func compressedObject(c context.Context, s string, validationMode int, report func([]int)) (types.Object, error) {
 	if log.ReadEnabled() {
 		log.Read.Println("compressedObject: begin")
 	}
 
-	result, err := model.ParseObjectWithPolicy(c, &s, 0, validationMode)
+	var result model.ParseObjectResult
+	var offsets []int
+	var err error
+	if report != nil {
+		result, offsets, err = model.ParseSourceObjectWithRedundantExtGStateType(c, &s)
+	} else {
+		result, err = model.ParseObjectWithPolicy(c, &s, 0, validationMode)
+	}
 	if err != nil {
 		return nil, err
 	}
-	o := result.Object
-
-	d, ok := o.(types.Dict)
-	if !ok {
-		// return trivial Object: Integer, Array, etc.
-		if log.ReadEnabled() {
-			log.Read.Println("compressedObject: end, any other than dict")
+	if d, ok := result.Object.(types.Dict); ok {
+		if length, ref := d.Length(); length != nil || ref != nil {
+			return nil, errObjectStreamContainsStream
 		}
-		return o, nil
 	}
-
-	streamLength, streamLengthRef := d.Length()
-	if streamLength == nil && streamLengthRef == nil {
-		// return Dict
-		if log.ReadEnabled() {
-			log.Read.Println("compressedObject: end, dict")
-		}
-		return d, nil
+	if report != nil {
+		report(offsets)
 	}
-
-	return nil, errObjectStreamContainsStream
+	return result.Object, nil
 }
 
-func buildObjectArrayForObjectStream(c context.Context, osd *types.ObjectStreamDict, objs []string, fullContent bool, decodedContent []byte, decode types.DecodeLazyObjectStreamObjectFunc, decodeStream types.DecodeStreamFunc) (types.Array, error) {
+func buildObjectArrayForObjectStream(c context.Context, osd *types.ObjectStreamDict, objs []string, fullContent bool, decodedContent []byte, decoder func(int) types.DecodeLazyObjectStreamObjectFunc, decodeStream types.DecodeStreamFunc) (types.Array, error) {
 	var objArray types.Array
 	var offsetOld int
 
@@ -641,12 +655,12 @@ func buildObjectArrayForObjectStream(c context.Context, osd *types.ObjectStreamD
 		}
 
 		if i > 0 {
-			o := types.NewLazyObjectStreamObjectWithDecoder(osd, offsetOld, offset, decode, decodeStream)
+			o := types.NewLazyObjectStreamObjectWithDecoder(osd, offsetOld, offset, decoder(i/2-1), decodeStream)
 			objArray = append(objArray, o)
 		}
 
 		if i == len(objs)-2 {
-			o := types.NewLazyObjectStreamObjectWithDecoder(osd, offset, -1, decode, decodeStream)
+			o := types.NewLazyObjectStreamObjectWithDecoder(osd, offset, -1, decoder(i/2), decodeStream)
 			objArray = append(objArray, o)
 		}
 
@@ -658,7 +672,7 @@ func buildObjectArrayForObjectStream(c context.Context, osd *types.ObjectStreamD
 
 // Parse all objects of an object stream and save them into objectStreamDict.ObjArray.
 func parseObjectStream(c context.Context, osd *types.ObjectStreamDict, limits model.ResourceLimits, validationMode int) error {
-	return parseObjectStreamWithBudget(c, osd, limits, validationMode, nil)
+	return parseObjectStreamWithBudget(c, osd, limits, validationMode, nil, nil)
 }
 
 // objectStreamDecodeBudget tracks decoded buffer capacity retained by lazily materialized object streams.
@@ -766,7 +780,7 @@ func objectStreamDecodeFunc(budget *objectStreamDecodeBudget, decodeLimit int64)
 	}
 }
 
-func parseObjectStreamWithBudget(c context.Context, osd *types.ObjectStreamDict, limits model.ResourceLimits, validationMode int, budget *objectStreamDecodeBudget) error {
+func parseObjectStreamWithBudget(c context.Context, osd *types.ObjectStreamDict, limits model.ResourceLimits, validationMode int, budget *objectStreamDecodeBudget, redundantTypeReporter func(int, int) func([]int)) error {
 	if log.ReadEnabled() {
 		log.Read.Printf("parseObjectStream begin: decoding %d objects.\n", osd.ObjCount)
 	}
@@ -819,17 +833,6 @@ func parseObjectStreamWithBudget(c context.Context, osd *types.ObjectStreamDict,
 
 	// e.g., 10 0 11 25 = 2 Objects: #10 @ offset 0, #11 @ offset 25
 
-	observeNull := model.DictionaryNullObserver(c)
-	decode := func(c context.Context, s string) (types.Object, error) {
-		return compressedObject(model.WithDictionaryNullObserver(c, observeNull), s, validationMode)
-	}
-	decodeStream := objectStreamDecodeFunc(budget, osd.MaxDecodeBytes)
-	objArray, err := buildObjectArrayForObjectStream(c, osd, objs, fullContent, decodedContent, decode, decodeStream)
-	if err != nil {
-		return fmt.Errorf("build object stream object array: %w", err)
-	}
-
-	osd.ObjArray = objArray
 	if validationMode == model.ValidationStrict {
 		osd.ObjectNumbers = make([]int, entryCount)
 		for i := range osd.ObjectNumbers {
@@ -838,6 +841,28 @@ func parseObjectStreamWithBudget(c context.Context, osd *types.ObjectStreamDict,
 			}
 		}
 	}
+	observeNull := model.DictionaryNullObserver(c)
+	decode := func(c context.Context, s string) (types.Object, error) {
+		return compressedObject(model.WithDictionaryNullObserver(c, observeNull), s, validationMode, nil)
+	}
+	decoder := func(index int) types.DecodeLazyObjectStreamObjectFunc {
+		if redundantTypeReporter == nil {
+			return decode
+		}
+		report := redundantTypeReporter(index, osd.ObjectNumbers[index])
+		if report == nil {
+			return decode
+		}
+		return func(c context.Context, s string) (types.Object, error) {
+			return compressedObject(model.WithDictionaryNullObserver(c, observeNull), s, validationMode, report)
+		}
+	}
+	decodeStream := objectStreamDecodeFunc(budget, osd.MaxDecodeBytes)
+	objArray, err := buildObjectArrayForObjectStream(c, osd, objs, fullContent, decodedContent, decoder, decodeStream)
+	if err != nil {
+		return fmt.Errorf("build object stream object array: %w", err)
+	}
+	osd.ObjArray = objArray
 
 	if log.ReadEnabled() {
 		log.Read.Println("parseObjectStream end")
@@ -1084,7 +1109,7 @@ func xRefStreamDict(c context.Context, ctx *model.Context, o types.Object, objNr
 	return xsd, nil
 }
 
-func processXRefStream(ctx *model.Context, xsd *types.XRefStreamDict, objNr, genNr int, offset *int64, offExtra int64, incr int) (prevOffset *int64, err error) {
+func processXRefStream(ctx *model.Context, xsd *types.XRefStreamDict, objNr, genNr int, offset *int64, physicalOffset, offExtra int64, incr int) (prevOffset *int64, err error) {
 	if log.ReadEnabled() {
 		log.Read.Println("processXRefStream: begin")
 	}
@@ -1102,9 +1127,13 @@ func processXRefStream(ctx *model.Context, xsd *types.XRefStreamDict, objNr, gen
 		if ctx.Read.XRefStreamHeaders == nil {
 			ctx.Read.XRefStreamHeaders = make(map[int64]types.IndirectRef)
 		}
-		ctx.Read.XRefStreamHeaders[*offset] = *types.NewIndirectRef(objNr, genNr)
+		header := *types.NewIndirectRef(objNr, genNr)
+		ctx.Read.XRefStreamHeaders[physicalOffset] = header
+		// Rows at the tolerated seek offset must also name the stream
+		// just parsed from there.
+		ctx.Read.XRefStreamHeaders[*offset] = header
 	}
-	if entry := ctx.Table[objNr]; uncompressedXRefEntry(entry) && *entry.Offset == *offset {
+	if entry := ctx.Table[objNr]; uncompressedXRefEntry(entry) && (*entry.Offset == physicalOffset || *entry.Offset == *offset) {
 		entry.Object = *xsd
 	}
 	*offset += offExtra
@@ -1144,9 +1173,13 @@ func parseXRefStream(c context.Context, ctx *model.Context, rd io.Reader, offset
 	// Init object parse buf.
 	l := line[:streamInd]
 
-	objNr, genNr, err := model.ParseObjectAttributes(&l)
+	objNr, genNr, header, err := model.ParseObjectAttributesWithEvidence(&l)
 	if err != nil {
 		return nil, err
+	}
+	physicalOffset := *offset + int64(header.Offset)
+	if !header.LiteralAtOffset() {
+		ctx.Read.RecoveredXRef = true
 	}
 
 	// parse this object
@@ -1155,7 +1188,7 @@ func parseXRefStream(c context.Context, ctx *model.Context, rd io.Reader, offset
 		log.Read.Printf("parseXRefStream: dereferencing object %d\n", *objNr)
 	}
 
-	o, err := parseObjectWithValidationPolicy(c, ctx, &l, *objNr)
+	o, err := parseObjectWithValidationPolicy(c, ctx, &l, *objNr, nil)
 	if err != nil {
 		return nil, fmt.Errorf("parseXRefStream: no object: %w", err)
 	}
@@ -1170,7 +1203,7 @@ func parseXRefStream(c context.Context, ctx *model.Context, rd io.Reader, offset
 		return nil, err
 	}
 
-	return processXRefStream(ctx, xsd, *objNr, *genNr, offset, offExtra, incr)
+	return processXRefStream(ctx, xsd, *objNr, *genNr, offset, physicalOffset, offExtra, incr)
 }
 
 func uncompressedXRefEntry(entry *model.XRefTableEntry) bool {
@@ -1523,6 +1556,7 @@ func offsetPrev(ctx *model.Context, trailerDict types.Dict, offCurXRef *int64) (
 		if *offset == 0 {
 			offset = nil
 			if offCurXRef != nil {
+				ctx.Read.RecoveredXRef = true
 				if off := scanForPreviousXref(ctx, offCurXRef); off != nil {
 					offset = off
 				}
@@ -1688,7 +1722,7 @@ func scanTrailer(s *bufio.Scanner, line string) (string, error) {
 	return scanTrailerDictRemainder(s, line, buf)
 }
 
-func processTrailer(c context.Context, ctx *model.Context, s *bufio.Scanner, line string, offCurXRef *int64, offExtra int64, incr int, repairing bool) (*int64, error) {
+func processTrailer(c context.Context, ctx *model.Context, s *bufio.Scanner, line string, offCurXRef *int64, offExtra int64, incr int, repairing, allowRepeatedInfo bool) (*int64, error) {
 	var trailerString string
 
 	if line != "trailer" {
@@ -1711,7 +1745,18 @@ func processTrailer(c context.Context, ctx *model.Context, s *bufio.Scanner, lin
 		log.Read.Printf("processTrailer: trailerString: (len:%d) <%s>\n", len(trailerString), trailerString)
 	}
 
-	o, err := parseObjectWithValidationPolicy(c, ctx, &trailerString, 0)
+	var o types.Object
+	var discardedInfo types.Array
+	if allowRepeatedInfo {
+		var parsed model.ParseObjectResult
+		parsed, discardedInfo, err = model.ParseClassicSourceTrailerWithRepeatedInfo(c, &trailerString, recursionLimit(ctx))
+		o = parsed.Object
+		if err == nil && len(discardedInfo) == 0 {
+			err = guardZeroOffsetReferences(c, ctx, o, 0)
+		}
+	} else {
+		o, err = parseObjectWithValidationPolicy(c, ctx, &trailerString, 0, nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1725,7 +1770,17 @@ func processTrailer(c context.Context, ctx *model.Context, s *bufio.Scanner, lin
 		log.Read.Printf("processTrailer: trailerDict:\n%s\n", trailerDict)
 	}
 
-	return parseTrailerDict(c, ctx, trailerDict, offCurXRef, offExtra, incr, repairing)
+	previous, err := parseTrailerDict(c, ctx, trailerDict, offCurXRef, offExtra, incr, repairing)
+	if err != nil {
+		return nil, err
+	}
+	if len(discardedInfo) != 0 {
+		if previous != nil || ctx.Read.Hybrid || ctx.Read.UsingXRefStreams || ctx.Read.RecoveredXRef {
+			return nil, fmt.Errorf("repeated trailer Info requires a single classic xref revision")
+		}
+		ctx.Read.DiscardedTrailerInfo = discardedInfo
+	}
+	return previous, nil
 }
 
 // Parse xRef section into corresponding number of xRef table entries.
@@ -1757,7 +1812,7 @@ func parseXRefSection(c context.Context, ctx *model.Context, s *bufio.Scanner, f
 	if !strings.HasPrefix(line, "trailer") {
 		// Process all sub sections of this xRef section.
 		ctx.XRefTable.CurrentXRefOffset = *offCurXRef
-		if line, err = parseXRefTableSubSection(ctx.XRefTable, ctx.Configuration.Limits, s, fields, offExtra, incr); err != nil {
+		if line, err = parseXRefTableSubSection(ctx.XRefTable, ctx.Configuration.Limits, s, fields, offExtra, incr, &ctx.Read.RecoveredXRef); err != nil {
 			return nil, err
 		}
 		*ssCount++
@@ -1776,7 +1831,10 @@ func parseXRefSection(c context.Context, ctx *model.Context, s *bufio.Scanner, f
 		log.Read.Println("parseXRefSection: parsing trailer dict..")
 	}
 
-	return processTrailer(c, ctx, s, line, offCurXRef, offExtra, incr, false)
+	head := ctx.Table[0]
+	allowRepeatedInfo := ctx.Configuration.AllowRepeatedClassicTrailerInfo && ctx.XRefTable.ValidationMode == model.ValidationStrict &&
+		incr == 1 && !ctx.Read.RecoveredXRef && head != nil && head.Free
+	return processTrailer(c, ctx, s, line, offCurXRef, offExtra, incr, false, allowRepeatedInfo)
 }
 
 // scanForVersion finds the first prefix and returns at least 18 bytes from its start, plus its file offset.
@@ -1899,7 +1957,7 @@ func parseAndLoad(c context.Context, ctx *model.Context, line string, offset *in
 
 	off := *offset
 
-	obj, endInd, streamInd, streamOffset, err := object(c, ctx, off, *objNr, *generation)
+	obj, endInd, streamInd, streamOffset, err := object(c, ctx, off, *objNr, *generation, nil)
 	if err != nil {
 		return endInd, err
 	}
@@ -2094,7 +2152,7 @@ func processXRefRepairLine(c context.Context, ctx *model.Context, state *xrefRep
 		return true, nil
 	}
 
-	offsetPrev, err := processTrailer(c, ctx, state.scanner, string(state.bb), nil, offExtra, incr, true)
+	offsetPrev, err := processTrailer(c, ctx, state.scanner, string(state.bb), nil, offExtra, incr, true, false)
 	if err != nil {
 		return false, err
 	}
@@ -2128,6 +2186,11 @@ func bypassXrefSection(c context.Context, ctx *model.Context, offExtra int64, wa
 	if errors.Is(wasErr, filter.ErrDecodeLimitExceeded) {
 		return wasErr
 	}
+	if len(ctx.Read.DiscardedTrailerInfo) != 0 {
+		return fmt.Errorf("repeated trailer Info cannot be omitted during xref recovery: %w", wasErr)
+	}
+	ctx.Read.RecoveredXRef = true
+	ctx.Read.RedundantExtGStateTypes = nil
 	ctx.Table = make(map[int]*model.XRefTableEntry)
 
 	var z int64
@@ -2208,6 +2271,7 @@ func postProcess(ctx *model.Context, xrefSectionCount int) {
 		// Fix for #250
 		e := ctx.Table[1]
 		if e != nil && e.Free {
+			ctx.Read.RecoveredXRef = true
 			// Create free object 0 by shifting down parsed objects by one.
 			for _, objNr := range slices.Sorted(maps.Keys(ctx.Table)) {
 				if objNr == 0 {
@@ -2239,7 +2303,13 @@ func tryXRefSection(c context.Context, ctx *model.Context, rs io.ReadSeeker, off
 	s.Buffer(buf, 1024*1024)
 	s.Split(scan.Lines)
 
-	line, err := scanLine(s)
+	line, err := scanLineRaw(s)
+	atKeyword := strings.HasPrefix(line, "xref")
+	if err == nil && line == "" {
+		// Preserve the ordinary reader's one blank-line retry while
+		// distinguishing it from an offset into the keyword itself.
+		line, err = scanLineRaw(s)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -2252,6 +2322,9 @@ func tryXRefSection(c context.Context, ctx *model.Context, rs io.ReadSeeker, off
 		if log.ReadEnabled() {
 			log.Read.Println("tryXRefSection: found xref section")
 		}
+		if !atKeyword {
+			ctx.Read.RecoveredXRef = true
+		}
 		return parseXRefSection(c, ctx, s, nil, xrefSectionCount, offset, offExtra, incr)
 	}
 
@@ -2259,6 +2332,7 @@ func tryXRefSection(c context.Context, ctx *model.Context, rs io.ReadSeeker, off
 	if strings.HasPrefix(line, "xref") {
 		fields := strings.Fields(line)
 		if len(fields) == 3 {
+			ctx.Read.RecoveredXRef = true
 			return parseXRefSection(c, ctx, s, fields[1:], xrefSectionCount, offset, offExtra, incr)
 		}
 	}
@@ -2281,6 +2355,7 @@ func tryXRefSection(c context.Context, ctx *model.Context, rs io.ReadSeeker, off
 			log.Read.Printf("Repair offset: %d\n", repairOff)
 		}
 		ctx.Read.RepairOffset = int64(repairOff)
+		ctx.Read.RecoveredXRef = true
 		return parseXRefSection(c, ctx, s, nil, xrefSectionCount, offset, offExtra, incr)
 	}
 
@@ -2328,6 +2403,9 @@ func buildXRefTableStartingAt(c context.Context, ctx *model.Context, offset *int
 		return err
 	}
 	*offset += offExtra
+	if offExtra != 0 {
+		ctx.Read.RecoveredXRef = true
+	}
 
 	ctx.HeaderVersion = hv
 	ctx.Read.EolCount = eolCount
@@ -2345,6 +2423,7 @@ func buildXRefTableStartingAt(c context.Context, ctx *model.Context, offset *int
 		}
 
 		if offs[*offset] {
+			ctx.Read.RecoveredXRef = true
 			if offset, err = offsetLastXRefSection(ctx, ctx.Read.FileSize-*offset); err != nil {
 				return err
 			}
@@ -2399,6 +2478,7 @@ func readXRefTable(c context.Context, ctx *model.Context) (err error) {
 		if !repairableLastXRefSection(ctx, err) {
 			return err
 		}
+		ctx.Read.RecoveredXRef = true
 		zero := int64(0)
 		offset = &zero
 	}
@@ -2910,11 +2990,40 @@ func dict(c context.Context, ctx *model.Context, d1 types.Dict, objNr, genNr, en
 	return d2, nil
 }
 
-func parseObjectWithValidationPolicy(c context.Context, ctx *model.Context, line *string, objNr int) (types.Object, error) {
-	result, err := model.ParseObjectWithPolicy(c, line, 0, ctx.XRefTable.ValidationMode, recursionLimit(ctx))
+type ordinarySourceObjectSyntaxKey struct{}
+
+func sourceObjectSyntaxEnabled(c context.Context, ctx *model.Context) bool {
+	enabled, _ := c.Value(ordinarySourceObjectSyntaxKey{}).(bool)
+	return enabled && !ctx.Read.RecoveredXRef
+}
+
+func recordRedundantExtGStateTypes(read *model.ReadContext, ref types.IndirectRef, offsets []int) {
+	if len(offsets) == 0 || read.RecoveredXRef {
+		return
+	}
+	if read.RedundantExtGStateTypes == nil {
+		read.RedundantExtGStateTypes = map[model.RedundantExtGStateType]struct{}{}
+	}
+	for _, offset := range offsets {
+		read.RedundantExtGStateTypes[model.RedundantExtGStateType{Object: ref, DictionaryOffset: offset}] = struct{}{}
+	}
+}
+
+func parseObjectWithValidationPolicy(c context.Context, ctx *model.Context, line *string, objNr int, ordinary *types.IndirectRef) (types.Object, error) {
+	var result model.ParseObjectResult
+	var offsets []int
+	var err error
+	if ordinary != nil {
+		result, offsets, err = model.ParseSourceObjectWithRedundantExtGStateType(c, line, recursionLimit(ctx))
+	} else {
+		result, err = model.ParseObjectWithPolicy(c, line, 0, ctx.XRefTable.ValidationMode, recursionLimit(ctx))
+	}
 	if err == nil {
 		if guardErr := guardZeroOffsetReferences(c, ctx, result.Object, objNr); guardErr != nil {
 			return nil, guardErr
+		}
+		if ordinary != nil {
+			recordRedundantExtGStateTypes(ctx.Read, *ordinary, offsets)
 		}
 	}
 	if result.StrictFailure == nil {
@@ -3026,7 +3135,7 @@ func recordObjectHeader(read *model.ReadContext, number, generation, actualNumbe
 	read.MismatchedObjectHeaders[expected] = *types.NewIndirectRef(actualNumber, actualGeneration)
 }
 
-func object(c context.Context, ctx *model.Context, offset int64, objNr, genNr int) (o types.Object, endInd, streamInd int, streamOffset int64, err error) {
+func object(c context.Context, ctx *model.Context, offset int64, objNr, genNr int, literalHeader *bool) (o types.Object, endInd, streamInd int, streamOffset int64, err error) {
 	var rd io.Reader
 
 	if rd, err = newPositionedReader(ctx.Read.RS, &offset); err != nil {
@@ -3084,9 +3193,13 @@ func object(c context.Context, ctx *model.Context, offset int64, objNr, genNr in
 	}
 
 	// Parse object number and object generation.
-	var objectNr, generationNr *int
-	if objectNr, generationNr, err = model.ParseObjectAttributes(&l); err != nil {
+	objectNr, generationNr, header, err := model.ParseObjectAttributesWithEvidence(&l)
+	if err != nil {
 		return nil, 0, 0, 0, err
+	}
+	literal := header.LiteralAtOffset()
+	if literalHeader != nil {
+		*literalHeader = literal
 	}
 	recordObjectHeader(ctx.Read, objNr, genNr, *objectNr, *generationNr)
 
@@ -3106,7 +3219,11 @@ func object(c context.Context, ctx *model.Context, offset int64, objNr, genNr in
 		return nil, endInd, streamInd, streamOffset, err
 	}
 
-	o, err = parseObjectWithValidationPolicy(c, ctx, &l, objNr)
+	var ordinary *types.IndirectRef
+	if literal && sourceObjectSyntaxEnabled(c, ctx) && objNr == *objectNr && genNr == *generationNr && endInd >= 0 && (streamInd < 0 || streamInd > endInd) {
+		ordinary = types.NewIndirectRef(objNr, genNr)
+	}
+	o, err = parseObjectWithValidationPolicy(c, ctx, &l, objNr, ordinary)
 
 	return o, endInd, streamInd, streamOffset, err
 }
@@ -3139,6 +3256,10 @@ type objectParseKey struct{}
 
 // ParseObject parses an object at offset using c for cancellation.
 func ParseObject(c context.Context, ctx *model.Context, offset int64, objNr, genNr int) (types.Object, error) {
+	return parseObjectAtOffset(c, ctx, offset, objNr, genNr, nil)
+}
+
+func parseObjectAtOffset(c context.Context, ctx *model.Context, offset int64, objNr, genNr int, literalHeader *bool) (types.Object, error) {
 	if log.ReadEnabled() {
 		log.Read.Printf("ParseObject: begin, obj#%d, offset:%d\n", objNr, offset)
 	}
@@ -3156,7 +3277,7 @@ func ParseObject(c context.Context, ctx *model.Context, offset int64, objNr, gen
 	inParse[objNr] = true
 	defer delete(inParse, objNr)
 
-	obj, endInd, streamInd, streamOffset, err := object(c, ctx, offset, objNr, genNr)
+	obj, endInd, streamInd, streamOffset, err := object(c, ctx, offset, objNr, genNr, literalHeader)
 	if err != nil {
 		if ctx.XRefTable.ValidationMode == model.ValidationRelaxed {
 			if errors.Is(err, io.EOF) {
@@ -3204,7 +3325,7 @@ func dereferencedObject(c context.Context, ctx *model.Context, objNr int) (types
 	} else if l, ok := entry.Object.(types.LazyObjectStreamObject); ok {
 		o, err := l.DecodedObject(c)
 		if err != nil {
-			return nil, fmt.Errorf("problem dereferencing object %d: %w", objNr, err)
+			return nil, fmt.Errorf("problem dereferencing object %d: %w", objNr, model.WithValidationErrorObject(err, objNr))
 		}
 
 		if err := model.ProcessRefCountsWithError(ctx.XRefTable, o); err != nil {
@@ -3808,7 +3929,7 @@ func logStream(o types.Object) {
 
 }
 
-func decodeObjectStreamObjects(c context.Context, ctx *model.Context, sd *types.StreamDict, objNr int, budget *objectStreamDecodeBudget) (*types.ObjectStreamDict, error) {
+func decodeObjectStreamObjects(c context.Context, ctx *model.Context, sd *types.StreamDict, objNr int, budget *objectStreamDecodeBudget, literalCarrier bool) (*types.ObjectStreamDict, error) {
 	first, _, err := bootstrapIntegerEntry(c, ctx, sd.Dict, "First")
 	if err != nil {
 		return nil, fmt.Errorf("object stream obj#%d: parse dictionary: object stream entry First: %w", objNr, err)
@@ -3828,7 +3949,20 @@ func decodeObjectStreamObjects(c context.Context, ctx *model.Context, sd *types.
 	}
 
 	// Parse all objects of this object stream and save them to ObjectStreamDict.ObjArray.
-	err = parseObjectStreamWithBudget(c, osd, ctx.Configuration.Limits, ctx.XRefTable.ValidationMode, budget)
+	var reporter func(int, int) func([]int)
+	if literalCarrier && sourceObjectSyntaxEnabled(c, ctx) {
+		reporter = func(index, number int) func([]int) {
+			entry := ctx.Table[number]
+			if entry == nil || entry.Free || !entry.Compressed || entry.ObjectStream == nil ||
+				entry.ObjectStreamInd == nil || *entry.ObjectStream != objNr || *entry.ObjectStreamInd != index {
+				return nil
+			}
+			return func(offsets []int) {
+				recordRedundantExtGStateTypes(ctx.Read, *types.NewIndirectRef(number, 0), offsets)
+			}
+		}
+	}
+	err = parseObjectStreamWithBudget(c, osd, ctx.Configuration.Limits, ctx.XRefTable.ValidationMode, budget, reporter)
 	if err != nil {
 		return nil, fmt.Errorf("object stream obj#%d: parse objects: %w", objNr, err)
 	}
@@ -3856,7 +3990,8 @@ func decodeObjectStream(c context.Context, ctx *model.Context, objNr int, budget
 	}
 
 	// Parse object stream from file.
-	o, err := ParseObject(c, ctx, *entry.Offset, objNr, *entry.Generation)
+	var literalCarrier bool
+	o, err := parseObjectAtOffset(c, ctx, *entry.Offset, objNr, *entry.Generation, &literalCarrier)
 	if err != nil {
 		return fmt.Errorf("object stream obj#%d: parse object: %w", objNr, err)
 	}
@@ -3896,7 +4031,7 @@ func decodeObjectStream(c context.Context, ctx *model.Context, objNr int, budget
 
 	ctx.Read.UsingObjectStreams = true
 
-	osd, err := decodeObjectStreamObjects(c, ctx, &sd, objNr, budget)
+	osd, err := decodeObjectStreamObjects(c, ctx, &sd, objNr, budget, literalCarrier)
 	if err != nil {
 		return err
 	}

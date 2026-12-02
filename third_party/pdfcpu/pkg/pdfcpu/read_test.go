@@ -267,7 +267,7 @@ func TestParseXRefTableSubSectionClassifiesIncompleteSubsection(t *testing.T) {
 	xRefTable := &model.XRefTable{Table: map[int]*model.XRefTableEntry{}}
 	s := bufio.NewScanner(strings.NewReader("trailer\n"))
 
-	_, err := parseXRefTableSubSection(xRefTable, model.DefaultResourceLimits(), s, []string{"0", "1"}, 0, 0)
+	_, err := parseXRefTableSubSection(xRefTable, model.DefaultResourceLimits(), s, []string{"0", "1"}, 0, 0, nil)
 	if !errors.Is(err, errIncompleteXRefSubsection) {
 		t.Fatalf("got %v, want %v", err, errIncompleteXRefSubsection)
 	}
@@ -420,7 +420,7 @@ func TestDereferencedObjectKeepsEndobjAfterLiteral(t *testing.T) {
 	if got, ok := obj.(types.StringLiteral); !ok || got != "abc" {
 		t.Fatalf("got %T %v, want string literal abc", obj, obj)
 	}
-	_, end, _, _, err := object(t.Context(), ctx, offset, 4, generation)
+	_, end, _, _, err := object(t.Context(), ctx, offset, 4, generation, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,7 +626,7 @@ func TestDecompressXRefTableEntryClassifiesObjectStreamErrors(t *testing.T) {
 }
 
 func TestCompressedObjectRejectsStreamObjects(t *testing.T) {
-	_, err := compressedObject(t.Context(), "<< /Length 1 >>", model.ValidationRelaxed)
+	_, err := compressedObject(t.Context(), "<< /Length 1 >>", model.ValidationRelaxed, nil)
 	if !errors.Is(err, errObjectStreamContainsStream) {
 		t.Fatalf("got %v, want %v", err, errObjectStreamContainsStream)
 	}

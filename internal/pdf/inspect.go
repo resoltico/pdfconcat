@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 
@@ -158,6 +159,8 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		return s, origins, ds, pdfFailure(diag.SourceProcessingFailed, diag.ThePDFBackendCouldNotBeInitialized(), err)
 	}
 	conf.ValidationMode = model.ValidationStrict
+	conf.AllowRedundantExtGStateType = true
+	conf.AllowRepeatedClassicTrailerInfo = true
 	conf.SkipSignatureCache = policies.Signatures == packet.SignaturesDiscard
 	conf.ZeroOffsetPolicy = model.AdmitUnreferencedZeroOffsets
 	if policies.Structure == packet.StructureDiscard {
@@ -168,6 +171,9 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		return s, origins, ds, refuse(diag.SourceEncrypted, diag.EncryptedSourcesAreUnsupportedIncludingPDFsThatOpenWithoutA())
 	}
 	if err != nil {
+		return s, origins, ds, err
+	}
+	if err := checkDiscardedTrailerInfoReferences(c, s); err != nil {
 		return s, origins, ds, err
 	}
 	if len(s.Read.MismatchedObjectHeaders) != 0 {
@@ -383,6 +389,25 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	}
 	if layers.wrappers != nil {
 		ds = append(ds, sourceWarning(diag.SourceOptionalContentWrappersRemoved, diag.OptionalContentWrappersRemoved(), diag.Explanation{}, layers.wrappers.firstContentsSite()))
+	}
+	for _, entry := range slices.SortedFunc(maps.Keys(s.Read.RedundantExtGStateTypes), func(a, b model.RedundantExtGStateType) int {
+		if a.Object.ObjectNumber != b.Object.ObjectNumber {
+			return a.Object.ObjectNumber.Value() - b.Object.ObjectNumber.Value()
+		}
+		return a.DictionaryOffset - b.DictionaryOffset
+	}) {
+		site := sourceSite{ref: entry.Object, page: origins.pages[entry.Object], path: "Object"}
+		if entry.DictionaryOffset != 0 {
+			site.path = fmt.Sprintf("Object@%d", entry.DictionaryOffset)
+		}
+		d := diag.Report(diag.SourceRedundantExtGStateType, diag.RedundantExtGStateType())
+		d.PDFLocation = site.key("Type").location()
+		ds = append(ds, d)
+	}
+	if len(s.Read.DiscardedTrailerInfo) != 0 {
+		d := diag.Report(diag.SourceRepeatedTrailerInfoRemoved, diag.RepeatedTrailerInfoRemoved())
+		d.PDFLocation = &diag.PDFLocation{Path: "Trailer.Info"}
+		ds = append(ds, d)
 	}
 	return s, origins, ds, nil
 }

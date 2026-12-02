@@ -106,7 +106,7 @@ func TestObjectHonorsBufferLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _, _, _, err = object(t.Context(), ctx, 0, 1, 0)
+		_, _, _, _, err = object(t.Context(), ctx, 0, 1, 0, nil)
 		if limit == 16 || limit < 0 {
 			if !errors.Is(err, errObjectBufferLimit) {
 				t.Fatalf("limit %d: got %v, want object buffer limit", limit, err)

@@ -288,6 +288,10 @@ func resourcesForConfigurationDir(mode configurationResourceMode, dir string) co
 type Configuration struct {
 	// ZeroOffsetPolicy is an explicit per-read classic-xref admission policy.
 	ZeroOffsetPolicy ZeroOffsetPolicy
+	// AllowRedundantExtGStateType enables strict source-object admission of redundant Type names.
+	AllowRedundantExtGStateType bool
+	// AllowRepeatedClassicTrailerInfo enables omission of repeated indirect Info entries in a single classic trailer.
+	AllowRepeatedClassicTrailerInfo bool
 	// RejectEncryptedInput refuses recognized encrypted input before key setup.
 	// This is a per-read runtime option and is not read from config.yml.
 	RejectEncryptedInput bool

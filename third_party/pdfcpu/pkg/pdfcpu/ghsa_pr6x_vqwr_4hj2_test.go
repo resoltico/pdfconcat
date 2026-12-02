@@ -408,7 +408,7 @@ func TestGHSA_pr6x_vqwr_4hj2_LazyObjectStreamsUseCumulativeBudget(t *testing.T) 
 		}
 		sd.Content = nil
 
-		osd, err := decodeObjectStreamObjects(context.Background(), ctx, &sd, 4, budget)
+		osd, err := decodeObjectStreamObjects(context.Background(), ctx, &sd, 4, budget, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -460,7 +460,7 @@ func ghsaPr6xTwoObjectStream(t *testing.T, budget *objectStreamDecodeBudget) (*t
 	}
 	sd.Content = nil
 
-	osd, err := decodeObjectStreamObjects(context.Background(), ctx, &sd, 4, budget)
+	osd, err := decodeObjectStreamObjects(context.Background(), ctx, &sd, 4, budget, true)
 	if err != nil {
 		t.Fatal(err)
 	}

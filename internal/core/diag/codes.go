@@ -260,6 +260,14 @@ var (
 var SourceXRefStructureReferenceDiscarded = define("source_xref_structure_reference_discarded", Warning, NoClass,
 	"a discarded structure index referenced a proved zero-offset classic xref entry")
 
+// SourceRedundantExtGStateType reports a collapsed Type entry in a source dictionary.
+var SourceRedundantExtGStateType = define("source_redundant_extgstate_type", Warning, NoClass,
+	"identical ExtGState Type entries collapsed in a source dictionary")
+
+// SourceRepeatedTrailerInfoRemoved reports removal of a repeated trailer slot.
+var SourceRepeatedTrailerInfoRemoved = define("source_repeated_trailer_info_removed", Warning, NoClass,
+	"all repeated Info entries omitted from a single classic source trailer")
+
 // New constructs a diagnostic using its fixed registry severity.
 func New(code Code, message string, items ...string) Diagnostic {
 	definition := code.definition

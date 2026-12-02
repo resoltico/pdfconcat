@@ -714,7 +714,7 @@ func (p *signatureDiscard) checkChangedFieldOwners(c context.Context, s *model.C
 	if len(p.changedFields) == 0 {
 		return nil
 	}
-	roots := originalReferenceRoots(s)
+	roots := withDiscardedTrailerInfo(s, originalReferenceRoots(s))
 	trailer := maps.Clone(s.OriginalTrailer)
 	delete(trailer, "Root")
 	roots = append(roots, referenceRoot{trailer, sourceSite{path: "Trailer"}})
@@ -731,7 +731,7 @@ func (p *signatureDiscard) checkChangedFieldOwners(c context.Context, s *model.C
 }
 
 func (p *signatureDiscard) checkRemainingOwners(c context.Context, s *model.Context) error {
-	roots := originalReferenceRoots(s)
+	roots := withDiscardedTrailerInfo(s, originalReferenceRoots(s))
 	if s.OriginalTrailer != nil {
 		roots = append(roots, referenceRoot{s.OriginalTrailer, sourceSite{path: "Trailer"}})
 	}

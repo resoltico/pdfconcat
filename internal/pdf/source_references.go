@@ -113,6 +113,33 @@ func originalReferenceRoots(s *model.Context) []referenceRoot {
 	return roots
 }
 
+func withDiscardedTrailerInfo(s *model.Context, roots []referenceRoot) []referenceRoot {
+	if s.Read == nil || len(s.Read.DiscardedTrailerInfo) == 0 {
+		return roots
+	}
+	// A container makes each occurrence an edge, including repeated references
+	// to the same target. Bare reference roots bypass the edge callbacks.
+	return append(roots, referenceRoot{s.Read.DiscardedTrailerInfo, sourceSite{path: "Trailer.Info"}})
+}
+
+func checkDiscardedTrailerInfoReferences(c context.Context, s *model.Context) error {
+	roots := withDiscardedTrailerInfo(s, nil)
+	if len(roots) == 0 {
+		return nil
+	}
+	_, err := walkReferences(c, s, sourceOrigins{}, roots,
+		func(ref types.IndirectRef, site sourceSite) (types.IndirectRef, error) {
+			return types.IndirectRef{}, site.wrap(refuse(diag.SourceInvalid, diag.UndefinedDiscardedTrailerInfoReference(
+				int64(ref.ObjectNumber), int64(ref.GenerationNumber))))
+		}, func(ref types.IndirectRef, site sourceSite) error {
+			if actual, mismatched := s.Read.MismatchedObjectHeaders[ref]; mismatched {
+				return site.wrap(&pdfcpu.ObjectIdentityError{Expected: ref, Actual: actual})
+			}
+			return nil
+		})
+	return err
+}
+
 // Walk the effective serialized trailer before semantic validation. It
 // provides the catalog, metadata and extension roots without following
 // unused objects from the xref table.

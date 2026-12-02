@@ -271,6 +271,9 @@ func scanLayerGraph(c context.Context, s *model.Context, pages []pageRef, plan *
 	} else if s.DirectInfoDict != nil {
 		pending = append(pending, layerEdge{object: s.DirectInfoDict, site: sourceSite{path: "Trailer.Info"}})
 	}
+	if s.Read != nil && len(s.Read.DiscardedTrailerInfo) != 0 {
+		pending = append(pending, layerEdge{object: s.Read.DiscardedTrailerInfo, site: sourceSite{path: "Trailer.Info"}})
+	}
 	if plan.catalogRemoval != nil || plan.wrappers != nil {
 		for _, key := range slices.Sorted(maps.Keys(s.OriginalTrailer)) {
 			if key != "Root" {

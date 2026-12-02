@@ -20,6 +20,16 @@
       "upstream_sha256": null
     },
     {
+      "path": "pkg/pdfcpu/ghsa_fjh6_rrhv_4g63_test.go",
+      "sha256": "31fe3521bf76e3adb0a8a80d14898fee46ee2e9a1b1e29a1303672d2ca6b562d",
+      "upstream_sha256": "84165bb8bb8605b430ae1ca0ea0eca006ddc26ee257eb929262fb8bf256902f9"
+    },
+    {
+      "path": "pkg/pdfcpu/ghsa_pr6x_vqwr_4hj2_test.go",
+      "sha256": "deccf719f104ca64dc127bd6ded4946d99ea72409bc3fd0887b33f58cc8ab063",
+      "upstream_sha256": "94b370e7e2eb7056277f0e5cad35d9ef52dc346a60f4b7d9c893599294f7d803"
+    },
+    {
       "path": "pkg/pdfcpu/model/annotation.go",
       "sha256": "82ed833b4ef79ac249ad9067a0c466695f8d60a72c76a50481ef15575c27041e",
       "upstream_sha256": "d5e0d7a0c95834046c6766f36186a849847a83a0d5b06bb40d0b76a8c7d83ff9"
@@ -31,13 +41,18 @@
     },
     {
       "path": "pkg/pdfcpu/model/configuration.go",
-      "sha256": "ba2884c917f28425538ac19523f752c5620b3e1fc961c48c80ffc634da312cf1",
+      "sha256": "391f92a40dbbf3b698e6bd1d01be9cd1b461c4bc0e3b71cba4e057a49f5c7fab",
       "upstream_sha256": "920db67316d4480ec627c6a71a97aa89c3d05a92a48019bbca48edd1cd3e487f"
     },
     {
       "path": "pkg/pdfcpu/model/context.go",
-      "sha256": "cfbc5b0d29947aee600c45500ca89dea709ffc39e4606f3e10db6a910711ded0",
+      "sha256": "3da4ec0a1a46e35a13140290da0676c33f7b859df42145cd4e8b1d9ca94ff527",
       "upstream_sha256": "281f461ce95d6a67f4c532eaaead4aebcd06d521f45d18f183ea4892d52aec0e"
+    },
+    {
+      "path": "pkg/pdfcpu/model/dereference.go",
+      "sha256": "0dc451187c60c0bf0b50fd4db798754312eecfca3f70cd28b4c0562a489c0eb5",
+      "upstream_sha256": "b54ff00f18fe007ee5047afd455e2d72967f34f32453f87f948e158d755253aa"
     },
     {
       "path": "pkg/pdfcpu/model/inline_image_exact.go",
@@ -51,7 +66,7 @@
     },
     {
       "path": "pkg/pdfcpu/model/parse.go",
-      "sha256": "2c2731b884f6792ac59e69c72a348b1b54e96dc2eaa43d19b06826316b5d408a",
+      "sha256": "03dac1c4d73f84a4e42e757a10969d4295bb960463fbce9961711966d3b737e8",
       "upstream_sha256": "b053ed6bce569fb71ce6ce43edddd53481f2e5709a2a92d578c2cd2dca24b130"
     },
     {
@@ -75,6 +90,11 @@
       "upstream_sha256": "1cc20241d7eb3c946a79db19632ed3610d8935eb5f784e0056c7f5ea636f81be"
     },
     {
+      "path": "pkg/pdfcpu/model/source_duplicate_dictionary_test.go",
+      "sha256": "4fd09fb8fbd132701bd4088b4509cbf4c7bc89c023b88c95e472f093ad46de8b",
+      "upstream_sha256": null
+    },
+    {
       "path": "pkg/pdfcpu/model/xreftable.go",
       "sha256": "79b3ecc4a296f40637a76517243ae0daa8eb25cc10b0bb8b0c926bc435247659",
       "upstream_sha256": "05433cb1782d3b88efe95b5e66669b6a84026aae944470b1b27742623904413d"
@@ -86,8 +106,18 @@
     },
     {
       "path": "pkg/pdfcpu/read.go",
-      "sha256": "f280f7ad9b8abf0e759412295f292e4c3e3dcb30bb8828ce981c904ba09e45b3",
+      "sha256": "702912c57bc2cd4f9286d3dc9327a2ff6e780f119e4ea0c31bb1819402eda22e",
       "upstream_sha256": "2677cca296d7d63f603bc141de938f99cabe466b73d5d279fd434f23e00ca64c"
+    },
+    {
+      "path": "pkg/pdfcpu/read_stream_offset_test.go",
+      "sha256": "b0fbba0dfd949b250dca53f87972a2e6146a6f4587ea5cbb7c2876493e5bd9aa",
+      "upstream_sha256": "21a3166352027139c9332b48e687e68464c274f73e88cef7ffbd921bbb4a6200"
+    },
+    {
+      "path": "pkg/pdfcpu/read_test.go",
+      "sha256": "96ff9b3cf43852c01205725b60624e49409e7931913f1299c46c23343a8354ef",
+      "upstream_sha256": "df89fd075e1cecb50c46e0db2e1881a068b57f8cb5ed6a7acb52a62ec2a6aebd"
     },
     {
       "path": "pkg/pdfcpu/types/float_pdf_test.go",
@@ -116,7 +146,7 @@
     },
     {
       "path": "pkg/pdfcpu/zero_offset.go",
-      "sha256": "b67b601e738d32c643a2e3e38fc8364e1ef364d12f6d1b68f21cb5baa53b0aca",
+      "sha256": "913e03910a9de6e944252cdfe859f7b4477067cc06406cf931aa1f55491a146d",
       "upstream_sha256": null
     },
     {

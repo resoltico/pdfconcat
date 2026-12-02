@@ -277,13 +277,21 @@ jobs:
       - name: Shells for startup-file checks
         if: runner.os == 'Linux'
         run: |
-          if ! sudo apt-get update; then
+          if ! sudo apt-get update --error-on=any; then
             [[ "$RUNNER_ARCH" == ARM64 ]] || exit 1
             # The Ubuntu Ports mirror can serve an index from a different sync.
             # Retain the suites, components and Ubuntu archive signing key.
+            ports_sources=/etc/apt/sources.list.d/ubuntu.sources
+            mirror_sources=$(mktemp)
+            trap 'rm -f -- "$mirror_sources"' EXIT
+            sed -E '/^URIs:[[:blank:]]/ s#([[:blank:]])https?://ports\.ubuntu\.com/ubuntu-ports(/?)([[:blank:]]|$)#\1https://mirrors.mit.edu/ubuntu-ports\2\3#g' "$ports_sources" > "$mirror_sources"
+            if cmp -s "$ports_sources" "$mirror_sources"; then
+              echo "The ARM mirror fallback requires a configured Ubuntu Ports URI." >&2
+              exit 1
+            fi
+            sudo cp -- "$mirror_sources" "$ports_sources"
             echo "Retrying Ubuntu ARM package indexes on the MIT Ports mirror."
-            sudo sed -i -E 's#https?://ports\.ubuntu\.com/ubuntu-ports#https://mirrors.mit.edu/ubuntu-ports#g' /etc/apt/sources.list.d/ubuntu.sources
-            sudo apt-get update
+            sudo apt-get update --error-on=any
           fi
           sudo apt-get install --no-install-recommends -y zsh fish
           zsh --version

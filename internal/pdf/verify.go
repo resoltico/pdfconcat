@@ -25,7 +25,7 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 		return nil, err
 	}
 	conf.ValidationMode = model.ValidationStrict
-	s, err := readPDFContext(c, reader, conf)
+	s, nulls, err := readPDFContextWithNulls(c, reader, conf)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func readSerializedOutput(c context.Context, reader io.ReadSeeker, navigation *n
 	}
 	if root != nil {
 		loc := structureMapLocation(cat, "StructTreeRoot", diag.PDFLocation{Object: s.Root.ObjectNumber.Value()})
-		if err = normalizeStructureDictionaryNulls(c, s, root, loc); err != nil {
+		if err = normalizeStructureDictionaryNulls(c, s, root, loc, nulls); err != nil {
 			return nil, err
 		}
 	}

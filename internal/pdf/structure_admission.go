@@ -242,7 +242,7 @@ func detachProvedZeroOffsetStructure(s *model.Context) error {
 	return nil
 }
 
-func admitSourceStructure(c context.Context, s *model.Context, policy packet.StructurePolicy) ([]diag.Diagnostic, error) {
+func admitSourceStructure(c context.Context, s *model.Context, policy packet.StructurePolicy, nulls dictionaryNullEvidence) ([]diag.Diagnostic, error) {
 	cat, e := s.Catalog()
 	if e != nil {
 		return nil, e
@@ -324,7 +324,7 @@ func admitSourceStructure(c context.Context, s *model.Context, policy packet.Str
 			}
 		}
 	}
-	if e := normalizeStructureDictionaryNulls(c, s, root, rootLoc); e != nil {
+	if e := normalizeStructureDictionaryNulls(c, s, root, rootLoc, nulls); e != nil {
 		return nil, e
 	}
 	if root["ParentTreeNextKey"] != nil {

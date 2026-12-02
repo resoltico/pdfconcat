@@ -801,6 +801,8 @@ can point to live namespace dictionaries through indirect references alone.
 A null optional structure dictionary value or class-map entry is treated as
 absent. Required page and class bindings still have to resolve. Null members
 are refused in structure child, reference, attribute, and class arrays.
+In effective PDF 2.0, a structure root or element may omit `K`. A declared `K`
+must resolve to a non-null value. Unused ParentTree MCID slots can still be null.
 
 Whole stale scalar ParentTree keys may be removed only when no source object claims them and their
 targets are valid retained elements, after all live forward/reverse ownership,

@@ -17,7 +17,7 @@ import (
 
 // Normalize effective dictionary absence before the backend or semantic
 // consumers interpret the graph. The original source and staged bytes stay intact.
-func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) error {
+func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation, nulls dictionaryNullEvidence) error {
 	if err := omitNullStructureFields(s, root, "StructTreeRoot", loc, "ClassMap", "IDTree", "Namespaces", "ParentTree", "ParentTreeNextKey", "RoleMap"); err != nil {
 		return err
 	}
@@ -36,8 +36,18 @@ func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root
 	}
 	loc.Path = "StructTreeRoot.K"
 	seen := map[types.IndirectRef]bool{}
-	var walk func(types.Object, diag.PDFLocation, int, bool) error
-	walk = func(raw types.Object, where diag.PDFLocation, depth int, arrayMember bool) error {
+	pdf20 := s.PDF20()
+	errNullSlot := errors.New("declared structure K is null in PDF 2.0")
+	errNullArrayChild := errors.New("structure array child is null")
+	var walk func(types.Object, diag.PDFLocation, int, error) error
+	walkK := func(d types.Dict, where diag.PDFLocation, depth int) error {
+		raw, present := d["K"]
+		if pdf20 && (present || slices.Contains(nulls.keys(d), "K")) {
+			return walk(raw, where, depth, errNullSlot)
+		}
+		return walk(raw, where, depth, nil)
+	}
+	walk = func(raw types.Object, where diag.PDFLocation, depth int, nullErr error) error {
 		if err := c.Err(); err != nil {
 			return err
 		}
@@ -48,8 +58,8 @@ func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root
 		if err != nil {
 			return structureAt(err, where)
 		}
-		if value == nil && arrayMember {
-			return structureAt(errors.New("structure array child is null"), where)
+		if value == nil && nullErr != nil {
+			return structureAt(nullErr, where)
 		}
 		if ref, ok := raw.(types.IndirectRef); ok {
 			if seen[ref] {
@@ -64,7 +74,7 @@ func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root
 			for i, child := range object {
 				member := where
 				member.Path += fmt.Sprintf("[%d]", i)
-				if err := walk(child, member, depth+1, true); err != nil {
+				if err := walk(child, member, depth+1, errNullArrayChild); err != nil {
 					return err
 				}
 			}
@@ -75,7 +85,7 @@ func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root
 				}
 				child := where
 				child.Path += ".K"
-				return walk(object["K"], child, depth+1, false)
+				return walkK(object, child, depth+1)
 			}
 			kind, err := nameValue(s, object["Type"])
 			if err != nil {
@@ -90,7 +100,7 @@ func normalizeStructureDictionaryNulls(c context.Context, s *model.Context, root
 		}
 		return nil
 	}
-	return walk(root["K"], loc, 0, false)
+	return walkK(root, loc, 0)
 }
 
 func omitNullStructureFields(s *model.Context, d types.Dict, path string, loc diag.PDFLocation, keys ...string) error {

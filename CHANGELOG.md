@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Refuse a declared null structure root or element K in effective PDF 2.0. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Treat null optional structure fields and unused class-map entries as omitted, including during fitting and strict reopening. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Resolve live PDF 2.0 role-map target namespaces without requiring list membership unless a structure element names them. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Treat null role-map targets as absent and accept PDF 2.0 namespace dictionaries with optional Type. [PDF policy](docs/PDF-POLICY.md#structure-ownership)

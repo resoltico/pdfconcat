@@ -188,7 +188,7 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 				if !sameRef(d["P"], parent) {
 					return errors.New("structure parent/child references disagree")
 				}
-				if e := bindings.validateElement(c, s, d, ref, normal); e != nil {
+				if e := bindings.validateElement(c, s, d, ref, parent, normal); e != nil {
 					return e
 				}
 				if id := d["ID"]; id != nil {
@@ -352,7 +352,17 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 		}
 	}
 	loc.Path = "StructTreeRoot.K.Headers"
-	return validateTableHeaders(c, s, root)
+	if err = validateTableHeaders(c, s, root); err != nil {
+		return err
+	}
+	if normal != nil {
+		for _, aside := range normal.asides {
+			if err = bindings.validateAsideGrouping(c, s, aside); err != nil {
+				return structureAt(err, *aside.site.location())
+			}
+		}
+	}
+	return nil
 }
 
 func structureIDTree(c context.Context, s *model.Context, o types.Object) (map[string]types.Object, error) {

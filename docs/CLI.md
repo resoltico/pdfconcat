@@ -614,6 +614,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_xfa_removed` | warning | — | XFA removed; the static AcroForm remains |
 | `source_structure_orphaned` | warning | — | tree-less source semantic remnants ignored and ownership removed |
 | `source_structure_emphasis_normalized` | warning | — | unmapped default-namespace emphasis becomes a generic span |
+| `source_structure_aside_normalized` | warning | — | unmapped PDF 1.4 block aside becomes a generic group and loses its aside role |
 | `source_structure_index_normalized` | warning | — | derived structure indexes normalized without changing retained semantics |
 | `source_structure_removed` | warning | — | source structure claims or ownership discarded by explicit policy |
 | `source_page_labels_removed` | warning | — | page labels removed |

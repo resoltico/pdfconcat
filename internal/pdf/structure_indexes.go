@@ -25,8 +25,15 @@ type emphasisNormalization struct {
 	site    sourceSite
 }
 
+type asideNormalization struct {
+	element types.Dict
+	parent  types.Object
+	site    sourceSite
+}
+
 type structureNormalization struct {
 	emphasis []emphasisNormalization
+	asides   []asideNormalization
 	stale    map[int]numberEntry
 	ids      map[string]types.Object
 }
@@ -205,6 +212,12 @@ func applyStructureNormalization(c context.Context, s *model.Context, n *structu
 	for _, edit := range n.emphasis {
 		edit.element["S"] = types.Name("Span")
 		finding := diag.Report(diag.SourceStructureEmphasisNormalized, diag.SourceEmphasisNormalized(string(edit.role)))
+		finding.PDFLocation = edit.site.location()
+		ds = append(ds, finding)
+	}
+	for _, edit := range n.asides {
+		edit.element["S"] = types.Name("Div")
+		finding := diag.Report(diag.SourceStructureAsideNormalized, diag.SourceAsideNormalized())
 		finding.PDFLocation = edit.site.location()
 		ds = append(ds, finding)
 	}

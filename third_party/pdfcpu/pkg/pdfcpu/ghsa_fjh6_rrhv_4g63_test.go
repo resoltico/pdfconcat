@@ -43,7 +43,7 @@ func TestGHSA_fjh6_rrhv_4g63_ParseXRefTableSubSectionRejectsLimits(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			xRefTable := &model.XRefTable{Table: map[int]*model.XRefTableEntry{}}
 			s := bufio.NewScanner(strings.NewReader("trailer\n"))
-			if _, err := parseXRefTableSubSection(xRefTable, tt.limits, s, tt.fields, 0, 0); err == nil {
+			if _, err := parseXRefTableSubSection(xRefTable, tt.limits, s, tt.fields, 0, 0, nil); err == nil {
 				t.Fatal("expected xref subsection limit error")
 			}
 		})
@@ -55,7 +55,7 @@ func TestGHSA_fjh6_rrhv_4g63_ParseXRefTableSubSectionBoundsExtraEntries(t *testi
 	s := bufio.NewScanner(strings.NewReader("0000000000 65535 f\n0000000000 65535 f\ntrailer\n"))
 	limits := model.ResourceLimits{MaxObjectCount: 2, MaxXRefEntries: 1}
 
-	_, err := parseXRefTableSubSection(xRefTable, limits, s, []string{"0", "1"}, 0, 0)
+	_, err := parseXRefTableSubSection(xRefTable, limits, s, []string{"0", "1"}, 0, 0, nil)
 	if err == nil || !strings.Contains(err.Error(), "xref entry count exceeds limit 1") {
 		t.Fatalf("got %v, want xref entry count limit error", err)
 	}
@@ -69,7 +69,7 @@ func TestGHSA_fjh6_rrhv_4g63_ParseXRefTableSubSectionRepairsBoundedExtraEntry(t 
 	s := bufio.NewScanner(strings.NewReader("0000000000 65535 f\n0000000000 65535 f\ntrailer\n"))
 	limits := model.ResourceLimits{MaxObjectCount: 2, MaxXRefEntries: 2}
 
-	line, err := parseXRefTableSubSection(xRefTable, limits, s, []string{"0", "1"}, 0, 0)
+	line, err := parseXRefTableSubSection(xRefTable, limits, s, []string{"0", "1"}, 0, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

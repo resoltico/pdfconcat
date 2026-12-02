@@ -29,7 +29,18 @@ func prepareZeroOffsetGate(c context.Context, ctx *model.Context) error {
 			return fmt.Errorf("zero-offset exception cannot establish original compressed-object references")
 		}
 	}
-	return guardZeroOffsetReferences(c, ctx, ctx.OriginalTrailer, 0)
+	return guardZeroOffsetReferences(c, ctx, originalTrailerSyntax(ctx), 0)
+}
+
+// Use the original Info edges for the syntax audit without adding them to
+// the effective trailer or changing the depth of any other trailer entry.
+func originalTrailerSyntax(ctx *model.Context) types.Dict {
+	if len(ctx.Read.DiscardedTrailerInfo) == 0 {
+		return ctx.OriginalTrailer
+	}
+	original := maps.Clone(ctx.OriginalTrailer)
+	original["Info"] = ctx.Read.DiscardedTrailerInfo
+	return original
 }
 
 // guardZeroOffsetReferences observes parsed syntax BEFORE resolveObject can
@@ -291,7 +302,7 @@ func proveExclusiveZeroOffsetOwners(c context.Context, ctx *model.Context, root 
 			return refusal
 		})
 	}
-	if err := check(ctx.OriginalTrailer, 0); err != nil {
+	if err := check(originalTrailerSyntax(ctx), 0); err != nil {
 		return err
 	}
 	for _, number := range slices.Sorted(maps.Keys(ctx.Table)) {
@@ -305,7 +316,7 @@ func proveExclusiveZeroOffsetOwners(c context.Context, ctx *model.Context, root 
 		if entry.Offset == nil || entry.Generation == nil {
 			return refusal
 		}
-		raw, _, _, _, err := object(c, ctx, *entry.Offset, number, *entry.Generation)
+		raw, _, _, _, err := object(c, ctx, *entry.Offset, number, *entry.Generation, nil)
 		if err != nil {
 			return err
 		}

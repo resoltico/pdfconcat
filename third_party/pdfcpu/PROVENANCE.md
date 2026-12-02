@@ -15,6 +15,30 @@ scanners must retain that identity. `PDFCONCAT-PATCH.json` records the exact cha
 source hashes and upstream hashes. This source tree is the canonical patch owner;
 there is no second patch file or cache patching step.
 
+The strict source-object option collapses repeated direct `Type /ExtGState`
+entries when all parsed names agree. The reader records each affected dictionary
+offset against the effective object identity, including lazy compressed entries
+with matching xref and prolog identities. The option excludes bootstrap, stream
+dictionaries, recovery, drawing operands, and ordinary strict output reads.
+The enclosing object's header must be literal at the xref offset. For
+compressed objects the reader passes this fact from the containing object
+stream to its lazy decoder. Ordinary carrier repairs do not change the
+file-wide xref recovery evidence.
+
+A separate strict source-trailer option omits repeated top-level indirect Info
+entries on the normal single-revision classic path. It records the original
+occurrences in order outside the effective trailer and includes them in the
+zero-offset audit. Parser and xref recovery do not publish partial findings.
+Both duplicate exceptions use the same recovery evidence, including classic
+offset correction, recovered subsection headers and row counts. Xref stream
+header displacement and repaired token syntax independently record the same
+recovery evidence. Shared indirect-object header parsing consumes complete
+comments as separators before interpreting number, generation and keyword.
+The tolerant parser handles unsuccessful lexical recognition. Strict identity
+checks use both the physical stream header and its tolerated seek offset.
+Recomputing a valid trailer Size from the effective table remains ordinary
+bookkeeping.
+
 The patch adds a typed, per-read `ZeroOffsetPolicy`, disabled by default. The
 opt-in policy reserves effective zero-offset classic-xref entries as free
 `tombstones`, retaining generation, revision and xref offset. The original typed

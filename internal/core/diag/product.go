@@ -773,6 +773,23 @@ func OptionalContentDecodeLimit() Explanation {
 	return explain("optional_content_decode_limit", "Optional-content proof reached a byte limit while processing drawing data.")
 }
 
+// RedundantExtGStateType explains the source dictionary normalization.
+func RedundantExtGStateType() Explanation {
+	return explain("redundant_extgstate_type", "PDFConcat kept one Type entry because every occurrence in this dictionary named ExtGState.")
+}
+
+// RepeatedTrailerInfoRemoved explains omission of the repeated trailer slot.
+func RepeatedTrailerInfoRemoved() Explanation {
+	return explain("repeated_trailer_info_removed", "PDFConcat omitted all repeated entries in the source trailer's Info slot.")
+}
+
+// UndefinedDiscardedTrailerInfoReference identifies an unbound original Info edge.
+func UndefinedDiscardedTrailerInfoReference(object, generation int64) Explanation {
+	return explain("undefined_discarded_trailer_info_reference",
+		fmt.Sprintf("A reference reached from the repeated trailer Info entries points to undefined PDF object %d %d.", object, generation),
+		strconv.FormatInt(object, 10), strconv.FormatInt(generation, 10))
+}
+
 // OptionalContentFlattened explains the deliberate removal of layer controls.
 func OptionalContentFlattened() Explanation {
 	return explain("optional_content_flattened", "The layer qualifies for flattening. The composition plan removes its visibility controls and preserves the appearance of Form artwork retained after page selection.")

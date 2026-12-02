@@ -895,9 +895,9 @@ fitting and overlays create their own content. See
 ### Parsing and numeric precision
 
 Strict object reading rejects covered syntax defects, including duplicate keys
-and non-name dictionary keys. It does not certify complete PDF conformance or
-prove that no lower-level reader recovery occurred; malformed cross-reference
-bookkeeping can still be normalized. Compatibility validation remains relaxed,
+outside the source exceptions below and non-name dictionary keys. Parsing does
+not certify complete PDF conformance or exclude lower-level reader recovery.
+Malformed cross-reference bookkeeping can still be normalized. Compatibility validation remains relaxed,
 so ancillary producer differences do not become blanket source refusals. Some
 legal comment-separated indirect-reference spellings remain unsupported and
 return `source_invalid`. Successful parsing or validation does not establish that
@@ -905,6 +905,43 @@ arbitrary malformed input retains its meaning. The
 [drawing-program checks](#drawing-programs-and-resource-bindings) cover specific
 resource-binding rules. Review the rendered result when the source's behavior
 varies across readers.
+
+In ordinary source objects, including nested and xref-identified compressed
+dictionaries, the strict reader keeps one `Type` entry when every occurrence
+is the direct PDF name `ExtGState`. Escaped spellings are compared as parsed
+names. PDFConcat reports one `source_redundant_extgstate_type` finding per
+dictionary. The location can include the dictionary byte offset within its enclosing
+parsed object body. Conflicting or unrelated repeated keys are refused. This rule
+applies after xref bootstrap and excludes stream dictionaries, xref recovery,
+drawing operands, and reopened output.
+
+The enclosing indirect object, or the containing object stream for a compressed
+dictionary, must have a literal header at its xref offset. PDF whitespace and
+complete separator comments within the header are valid. A repaired or
+displaced carrier header leaves its dictionary under the ordinary strict
+duplicate check. A repaired header on an unrelated object does not itself
+affect eligibility.
+
+On the normal read path for a single classic source revision, PDFConcat can
+omit a repeated top-level trailer `Info` slot when every occurrence is an
+indirect reference. It checks all original edges and their targets before
+composition, even when several occurrences name the same object. A successful
+admission reports `source_repeated_trailer_info_removed` at `Trailer.Info`.
+The discarded values supply no output metadata. The rule excludes trailers
+with `Prev` or `XRefStm`, xref stream trailers, recovery, nested dictionaries,
+and reopened output.
+
+Both exceptions require an unrecovered xref. For a classic table, an offset
+that lands before the `xref` keyword, a subsection header on the same line as
+`xref`, or extra rows absorbed beyond a subsection's declared count are
+recovery. For an xref stream, a seek before the parsed indirect-object header
+or a repair to the header's literal token syntax also counts as recovery,
+including streams reached through `XRefStm`. The reader recognizes PDF
+whitespace and complete comments as separators in indirect-object headers.
+It checks effective row identities at the actual stream header. Recomputing
+a positive, in-range trailer `Size` from the already read table is ordinary
+bookkeeping and leaves the original live lookup intact. Repairing the header
+of an ordinary object does not itself count as xref recovery.
 
 Decoded finite float64 model reals serialize as non-exponent round-trip decimals,
 with a decimal marker for nonzero integral-valued reals and canonical numeric zero.

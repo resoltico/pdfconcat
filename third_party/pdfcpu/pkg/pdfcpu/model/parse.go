@@ -246,6 +246,7 @@ func delimiter(b byte) bool {
 	return false
 }
 
+// detectObj is the legacy repair search. Literal headers use the lexer below.
 func detectObj(s string) (string, string, error) {
 	i := strings.Index(s, "obj")
 	if i > 0 {
@@ -260,27 +261,115 @@ func detectObj(s string) (string, string, error) {
 	return "", "", errors.New("parseObjectAttributes: can't find \"obj\"")
 }
 
-func cleanObjProlog(s string) (string, error) {
+// objectHeaderSeparators consumes PDF whitespace and complete comments.
+// A comment without its line ending cannot separate tokens in a header.
+func objectHeaderSeparators(s string) int {
+	pos := 0
+	for pos < len(s) {
+		switch {
+		case pdfWhitespace(s[pos]):
+			pos++
+		case s[pos] == '%':
+			end := strings.IndexAny(s[pos:], "\r\n")
+			if end < 0 {
+				return pos
+			}
+			pos += end + 1
+		default:
+			return pos
+		}
+	}
+	return pos
+}
+
+func objectHeaderNumber(line *string) (int, bool) {
+	s := *line
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	number, err := strconv.Atoi(s[:end])
+	if err != nil {
+		return 0, false
+	}
+	separators := objectHeaderSeparators(s[end:])
+	if separators == 0 {
+		return 0, false
+	}
+	*line = s[end+separators:]
+	return number, true
+}
+
+func literalObjectHeader(line *string) (int, int, bool) {
+	s := *line
+	number, ok := objectHeaderNumber(&s)
+	if !ok {
+		return 0, 0, false
+	}
+	generation, ok := objectHeaderNumber(&s)
+	if !ok || !strings.HasPrefix(s, "obj") {
+		return 0, 0, false
+	}
+	s = s[len("obj"):]
+	if len(s) != 0 && !pdfWhitespace(s[0]) && !delimiter(s[0]) && s[0] != '%' {
+		return 0, 0, false
+	}
+	*line = s
+	return number, generation, true
+}
+
+func cleanObjProlog(s string) (string, int, error) {
+	size := len(s)
 	s, _ = trimLeftSpace(s, false)
 	if len(s) == 0 {
-		return "", errors.New("parseObjectAttributes: can't find object number")
+		return "", 0, errors.New("parseObjectAttributes: can't find object number")
 	}
 
 	var b strings.Builder
-	for _, r := range s {
+	firstDigit := -1
+	for i, r := range s {
 		switch {
-		case r >= '0' && r <= '9' || r == ' ':
+		case r >= '0' && r <= '9':
+			if firstDigit < 0 {
+				firstDigit = i
+			}
+			b.WriteRune(r)
+		case r == ' ':
 			b.WriteRune(r)
 		case r == 0x00 || r == '\t' || r == '\n' || r == '\f' || r == '\r':
 			// Preserve PDF whitespace as a separator between numbers (7.2.3).
 			b.WriteRune(' ')
 		}
 	}
-	return b.String(), nil
+	return b.String(), size - len(s) + max(firstDigit, 0), nil
 }
 
 // ParseObjectAttributes parses object number and generation of the next object for given string buffer.
 func ParseObjectAttributes(line *string) (*int, *int, error) {
+	return parseObjectAttributes(line, nil)
+}
+
+// ObjectHeaderEvidence records the physical start and literal syntax of a
+// parsed indirect object header.
+type ObjectHeaderEvidence struct {
+	Offset          int
+	RecoveredSyntax bool
+}
+
+// LiteralAtOffset reports whether the header was read as written at the seek position.
+func (e ObjectHeaderEvidence) LiteralAtOffset() bool {
+	return e.Offset == 0 && !e.RecoveredSyntax
+}
+
+// ParseObjectAttributesWithEvidence applies the ordinary tolerant parser
+// and reports displacement and syntax recovery independently.
+func ParseObjectAttributesWithEvidence(line *string) (*int, *int, ObjectHeaderEvidence, error) {
+	var evidence ObjectHeaderEvidence
+	number, generation, err := parseObjectAttributes(line, &evidence)
+	return number, generation, evidence, err
+}
+
+func parseObjectAttributes(line *string, evidence *ObjectHeaderEvidence) (*int, *int, error) {
 	// TODO always called twice ?
 	if line == nil || len(*line) == 0 {
 		return nil, nil, errors.New("buf not available")
@@ -290,14 +379,24 @@ func ParseObjectAttributes(line *string) (*int, *int, error) {
 		log.Parse.Printf("ParseObjectAttributes: buf=<%s>\n", *line)
 	}
 
-	l, remainder, err := detectObj(*line)
+	headerOffset := objectHeaderSeparators(*line)
+	literal := (*line)[headerOffset:]
+	if number, generation, ok := literalObjectHeader(&literal); ok {
+		*line = literal
+		if evidence != nil {
+			*evidence = ObjectHeaderEvidence{Offset: headerOffset}
+		}
+		return &number, &generation, nil
+	}
+
+	prolog, remainder, err := detectObj(*line)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	// object number
 
-	l, err = cleanObjProlog(l)
+	l, headerOffset, err := cleanObjProlog(prolog)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -338,6 +437,9 @@ func ParseObjectAttributes(line *string) (*int, *int, error) {
 
 	*line = remainder
 
+	if evidence != nil {
+		*evidence = ObjectHeaderEvidence{Offset: headerOffset, RecoveredSyntax: true}
+	}
 	return &objNr, &genNr, nil
 }
 
@@ -581,9 +683,22 @@ func dictString(l string) bool {
 	return len(l) > 0 && !strings.HasPrefix(l, ">>")
 }
 
-func processDictKeys(c context.Context, line *string, level, maxDepth, validationMode int, repair bool) (types.Dict, error) {
+type duplicateDictionarySyntax struct {
+	size               int
+	redundantExtGState []int
+	classicTrailer     bool
+	repeatedInfo       types.Array
+}
+
+type duplicateDictionarySyntaxKey struct{}
+
+func processDictKeys(c context.Context, line *string, level, maxDepth, validationMode int, repair bool, dictionarySize int) (types.Dict, error) {
 	l := *line
 	var eol bool
+	redundantType := false
+	syntax, _ := c.Value(duplicateDictionarySyntaxKey{}).(*duplicateDictionarySyntax)
+	allowRedundantType := syntax != nil && validationMode == ValidationStrict && !repair && !syntax.classicTrailer
+	allowRepeatedInfo := syntax != nil && validationMode == ValidationStrict && !repair && syntax.classicTrailer && level == 0
 	d := types.NewDict()
 
 	for dictString(l) {
@@ -632,8 +747,32 @@ func processDictKeys(c context.Context, line *string, level, maxDepth, validatio
 		// Specifying the null object as the value of a dictionary entry (7.3.7, "Dictionary Objects")
 		// shall be equivalent to omitting the entry entirely.
 		// Retain null entries until duplicate keys have been checked.
-		if err := insertKey(d, string(*keyName), val, validationMode); err != nil {
-			return nil, err
+		key := string(*keyName)
+		skip := false
+		if allowRedundantType && key == "Type" {
+			previous, previousName := d[key].(types.Name)
+			current, currentName := val.(types.Name)
+			if previousName && currentName && previous == "ExtGState" && current == previous {
+				redundantType = true
+				skip = true
+			}
+		}
+		if first, present := d[key]; allowRepeatedInfo && key == "Info" && present {
+			previous, priorRef := first.(types.IndirectRef)
+			current, currentRef := val.(types.IndirectRef)
+			if !priorRef || !currentRef {
+				return nil, fmt.Errorf("%w: %q requires an indirect reference at every occurrence", errDictionaryDuplicateKey, key)
+			}
+			if len(syntax.repeatedInfo) == 0 {
+				syntax.repeatedInfo = append(syntax.repeatedInfo, previous)
+			}
+			syntax.repeatedInfo = append(syntax.repeatedInfo, current)
+			skip = true
+		}
+		if !skip {
+			if err := insertKey(d, key, val, validationMode); err != nil {
+				return nil, err
+			}
 		}
 
 		// We are positioned on the char behind the last parsed dict value.
@@ -647,6 +786,17 @@ func processDictKeys(c context.Context, line *string, level, maxDepth, validatio
 			return nil, errDictionaryNotTerminated
 		}
 
+	}
+	if redundantType {
+		syntax.redundantExtGState = append(syntax.redundantExtGState, syntax.size-dictionarySize)
+	}
+	if allowRepeatedInfo && len(syntax.repeatedInfo) != 0 {
+		_, prev := d["Prev"]
+		_, stream := d["XRefStm"]
+		if prev || stream {
+			return nil, fmt.Errorf("%w: %q requires a classic trailer without Prev or XRefStm", errDictionaryDuplicateKey, "Info")
+		}
+		delete(d, "Info")
 	}
 	*line = l
 	return d, nil
@@ -684,6 +834,7 @@ func parseDict(c context.Context, line *string, level, maxDepth, validationMode 
 	if len(l) < 4 || !strings.HasPrefix(l, "<<") {
 		return nil, ErrDictionaryCorrupt
 	}
+	dictionarySize := len(l)
 
 	// position behind '<<'
 	l = forwardParseBuf(l, 2)
@@ -696,7 +847,7 @@ func parseDict(c context.Context, line *string, level, maxDepth, validationMode 
 		return nil, errDictionaryNotTerminated
 	}
 
-	d, err := processDictKeys(c, &l, level, maxDepth, validationMode, repair)
+	d, err := processDictKeys(c, &l, level, maxDepth, validationMode, repair, dictionarySize)
 	if err != nil {
 		return nil, err
 	}
@@ -1093,6 +1244,37 @@ type ParseObjectResult struct {
 	StrictFailure error
 }
 
+// ParseSourceObjectWithRedundantExtGStateType accepts only repeated direct
+// Type names that all decode to ExtGState. The offsets are local to this parse.
+func ParseSourceObjectWithRedundantExtGStateType(c context.Context, line *string, maxDepth ...int) (ParseObjectResult, []int, error) {
+	if c == nil || line == nil {
+		result, err := ParseObjectWithPolicy(c, line, 0, ValidationStrict, maxDepth...)
+		return result, nil, err
+	}
+	syntax := &duplicateDictionarySyntax{size: len(*line)}
+	result, err := ParseObjectWithPolicy(context.WithValue(c, duplicateDictionarySyntaxKey{}, syntax), line, 0, ValidationStrict, maxDepth...)
+	if err != nil || result.StrictFailure != nil {
+		return result, nil, err
+	}
+	return result, syntax.redundantExtGState, nil
+}
+
+// ParseClassicSourceTrailerWithRepeatedInfo retains the original Info edges
+// separately from the parsed dictionary when every occurrence is indirect.
+// The reader must establish the single-revision, normal classic xref path.
+func ParseClassicSourceTrailerWithRepeatedInfo(c context.Context, line *string, maxDepth ...int) (ParseObjectResult, types.Array, error) {
+	if c == nil {
+		result, err := ParseObjectWithPolicy(c, line, 0, ValidationStrict, maxDepth...)
+		return result, nil, err
+	}
+	syntax := &duplicateDictionarySyntax{classicTrailer: true}
+	result, err := ParseObjectWithPolicy(context.WithValue(c, duplicateDictionarySyntaxKey{}, syntax), line, 0, ValidationStrict, maxDepth...)
+	if err != nil || result.StrictFailure != nil {
+		return result, nil, err
+	}
+	return result, syntax.repeatedInfo, nil
+}
+
 func policyManagedParseError(err error) bool {
 	var keyErr *dictionaryKeyError
 	return errors.As(err, &keyErr)
@@ -1112,6 +1294,10 @@ func ParseObjectWithPolicy(c context.Context, line *string, level, validationMod
 	value, err := parseObject(c, line, level, depthLimit, validationMode, false)
 	if err == nil {
 		return ParseObjectResult{Object: value}, nil
+	}
+	if syntax, _ := c.Value(duplicateDictionarySyntaxKey{}).(*duplicateDictionarySyntax); syntax != nil {
+		syntax.redundantExtGState = nil
+		syntax.repeatedInfo = nil
 	}
 	if errors.Is(err, ErrMaxRecursionDepthExceeded) || c.Err() != nil {
 		return ParseObjectResult{}, err

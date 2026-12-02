@@ -112,7 +112,7 @@ func (xRefTable *XRefTable) indRefToObject(ir *types.IndirectRef, decodeLazy boo
 	if l, ok := entry.Object.(types.LazyObjectStreamObject); ok && decodeLazy {
 		ob, err := l.DecodedObject(context.TODO())
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, WithValidationErrorObject(err, ir.ObjectNumber.Value())
 		}
 
 		if err := ProcessRefCountsWithError(xRefTable, ob); err != nil {

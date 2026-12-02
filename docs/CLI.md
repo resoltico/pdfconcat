@@ -628,6 +628,8 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_optional_content_declaration_removed` | warning | — | composition removes a proved-unused always-on visibility-group declaration |
 | `source_optional_content_wrappers_removed` | warning | — | composition removes proved undeclared whole-page visibility wrappers and preserves retained artwork |
 | `source_xref_structure_reference_discarded` | warning | — | a discarded structure index referenced a proved zero-offset classic xref entry |
+| `source_redundant_extgstate_type` | warning | — | identical ExtGState Type entries collapsed in a source dictionary |
+| `source_repeated_trailer_info_removed` | warning | — | all repeated Info entries omitted from a single classic source trailer |
 | `usage_unknown_command` | error | invalid | first argument is not a command |
 | `usage_unknown_option` | error | invalid | option not defined for the command |
 | `usage_missing_value` | error | invalid | option needs a value |

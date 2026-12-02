@@ -222,15 +222,29 @@ type ReadContext struct {
 	XRefStreams         types.IntSet // All object numbers of any xref streams found.
 
 	// XRefStreamHeaders indexes parsed section headers by physical offset
-	// until the effective xref table is complete.
+	// and any tolerated seek offset until the effective xref table is complete.
 	XRefStreamHeaders map[int64]types.IndirectRef
 
 	// MismatchedObjectHeaders records effective xref identities whose body
 	// header names a different object. Unused alias rows can be tolerated.
 	MismatchedObjectHeaders map[types.IndirectRef]types.IndirectRef
+	// RecoveredXRef records structural xref repairs and excludes both
+	// source duplicate-key exceptions. Free-list and Size bookkeeping alone
+	// do not change the live object lookup.
+	RecoveredXRef           bool
+	RedundantExtGStateTypes map[RedundantExtGStateType]struct{}
+	// DiscardedTrailerInfo retains the ordered original indirect edges outside the effective trailer.
+	DiscardedTrailerInfo types.Array
 
 	// DiscardedZeroOffsetReferences holds at most the two proved root slots.
 	DiscardedZeroOffsetReferences []ZeroOffsetStructureReference
+}
+
+// RedundantExtGStateType locates a redundant Type entry at the dictionary's
+// byte offset relative to the containing object's body.
+type RedundantExtGStateType struct {
+	Object           types.IndirectRef
+	DictionaryOffset int
 }
 
 func newReadContext(rs io.ReadSeeker) (*ReadContext, error) {

@@ -26,6 +26,7 @@ func TestChromeAsideAdmission(t *testing.T) {
 		{"minimal", 11, 0, true},
 		{"block", 17, 2, true},
 		{"inline", 11, 0, false},
+		{"inline-shadow-map", 18, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source, err := filepath.Abs(filepath.Join("testdata", "chrome-aside", tc.name+".pdf"))

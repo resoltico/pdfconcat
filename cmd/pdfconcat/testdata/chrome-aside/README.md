@@ -13,3 +13,9 @@ directory. From that directory, print each HTML file with Chrome using
 `--headless --disable-gpu --no-pdf-header-footer --export-tagged-pdf`
 and a fresh `--user-data-dir`, with the destination set by `--print-to-pdf`.
 Use a file URL for the HTML input.
+
+
+`inline-shadow-map.pdf` is the derived adversarial control. Decode
+`inline.pdf` with `qpdf --qdf --object-streams=disable`, insert
+`/RoleMap << /P /Art /NonStruct /H2 >>` in its structure root, and repair the
+offsets with `fix-qdf`. The two entries do not remap standard roles in PDF 1.4.

@@ -798,13 +798,20 @@ must be `Namespace` when it has a non-null value. Each namespace named by a
 structure element must appear in the root `Namespaces` array. Role-map targets
 can point to live namespace dictionaries through indirect references alone.
 
+In effective PDF versions earlier than 1.5, the standard roles in the earlier
+Tagged PDF vocabulary keep their meaning even if the global role map names
+them. Custom aliases can resolve to those roles. PDF 1.5 and later apply
+standard-name bindings. Composition imports the active bindings of each source,
+including when the output version is higher.
+
 Under preserve, an effective PDF 1.4 source may also receive the located
 `source_structure_aside_normalized` warning. PDFConcat changes a direct
 unmapped default-namespace `Aside` to an unremapped `Div` after validating
 original ownership and bindings. The aside must sit beneath a resolved
 `Document`, `Part`, `Art`, `Sect`, or `Div`, with one or more immediate
 paragraph or heading elements as its children. The grouping and its content
-remain intact. The distinct aside role is lost.
+remain intact. The distinct aside role is lost. A declared non-null global
+`Div` mapping makes the fallback unavailable.
 
 A null optional structure dictionary value or class-map entry is treated as
 absent. Required page and class bindings still have to resolve. Null members

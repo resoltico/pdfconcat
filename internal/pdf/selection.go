@@ -223,7 +223,7 @@ func analyzeSelection(c context.Context, s *model.Context, origins sourceOrigins
 		root, e = structureRoot(view)
 		if e == nil {
 			var part structurePart
-			part, e = captureStructurePart(view, root)
+			part, e = captureStructurePart(c, view, root)
 			if e == nil {
 				e = combineStructure(c, view, []structurePart{part})
 			}

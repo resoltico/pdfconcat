@@ -208,7 +208,7 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 			if e != nil {
 				return result, e
 			}
-			structure, e := captureStructurePart(s, root)
+			structure, e := captureStructurePart(c, s, root)
 			if e != nil {
 				return result, e
 			}

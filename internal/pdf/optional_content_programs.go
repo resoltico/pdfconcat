@@ -7,9 +7,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 
+	"github.com/pdfcpu/pdfcpu/pkg/filter"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 	"github.com/resoltico/pdfconcat/internal/core/diag"
@@ -39,6 +42,21 @@ func (p *layerPrograms) decode(c context.Context, s *model.Context, stream types
 	return decoder.decodeWithBudget(c, s, stream, p.decodeBudget)
 }
 
+func layerDecodeRefusal(site sourceSite, err error) error {
+	var message diag.Explanation
+	switch {
+	case errors.Is(err, filter.ErrUnsupportedFilter):
+		message = diag.OptionalContentDecodeUnsupported()
+	case errors.Is(err, filter.ErrDecodeLimitExceeded):
+		message = diag.OptionalContentDecodeLimit()
+	case errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF):
+		message = diag.OptionalContentDecodeTruncated()
+	default:
+		message = diag.OptionalContentDecodeFailed()
+	}
+	return site.wrap(&policyError{finding: diag.Report(diag.SourceOptionalContent, message), err: err})
+}
+
 func (p *layerPrograms) stream(c context.Context, s *model.Context, stream types.StreamDict, role layerRole, kind, subtype types.Name, site sourceSite, wrappers *pageWrappers, mode layerProgramMode, stage bool, ref types.IndirectRef, verified map[types.IndirectRef]bool) error {
 	if verified[ref] {
 		return nil
@@ -64,7 +82,7 @@ func (p *layerPrograms) stream(c context.Context, s *model.Context, stream types
 			if mode == layerDetect {
 				return nil
 			}
-			return bad()
+			return layerDecodeRefusal(site.key("Stream"), e)
 		}
 		properties := func() (types.Dict, error) {
 			return drawingLayerProperties(s, stream.Dict["Resources"], site)
@@ -146,7 +164,7 @@ func verifyLayerPrograms(c context.Context, s *model.Context, pages []pageRef, c
 // lexical unit is contained in one stream, including comments and inline images.
 func (p *layerPrograms) page(c context.Context, s *model.Context, page pageContent, site sourceSite) ([]byte, []int, error) {
 	if p.remaining <= 0 {
-		return nil, nil, layerRefusal(site, diag.OptionalContentProgramUnproved())
+		return nil, nil, layerDecodeRefusal(site, filter.ErrDecodeLimitExceeded)
 	}
 	var data []byte
 	ends := make([]int, 0, len(page.streams))
@@ -160,15 +178,23 @@ func (p *layerPrograms) page(c context.Context, s *model.Context, page pageConte
 			return nil, nil, layerRefusal(site, diag.OptionalContentProgramUnproved())
 		}
 		part, err := p.decode(c, s, stream)
+		if err != nil {
+			if c.Err() != nil {
+				return nil, nil, c.Err()
+			}
+			streamSite := site
+			streamSite.ref = entry.ref
+			return nil, nil, layerDecodeRefusal(streamSite, err)
+		}
 		length := int64(len(data)) + int64(len(part))
 		if length >= p.remaining {
 			p.remaining = 0
 		}
-		if err != nil || p.remaining == 0 || checkContentLength(length, s.DecodeLimit()) != nil {
+		if p.remaining == 0 || checkContentLength(length, s.DecodeLimit()) != nil {
 			if c.Err() != nil {
 				return nil, nil, c.Err()
 			}
-			return nil, nil, layerRefusal(site, diag.OptionalContentProgramUnproved())
+			return nil, nil, layerDecodeRefusal(site, filter.ErrDecodeLimitExceeded)
 		}
 		data = append(data, part...)
 		ends = append(ends, len(data))

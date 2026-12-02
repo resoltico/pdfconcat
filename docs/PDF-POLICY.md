@@ -59,8 +59,8 @@ null count as absent in optional visibility slots. Required configuration values
 must resolve to the types specified below.
 
 Under either plan policy and with direct CLI operands, PDFConcat removes
-proved-empty `OCProperties` from PDF 1.5 and later. The catalog must explicitly
-supply an empty `OCGs` array and a `D` dictionary whose only entries, if any,
+proved-empty `OCProperties` at any supported source version. The catalog must
+explicitly supply an empty `OCGs` array and a `D` dictionary whose only entries, if any,
 are empty `ON`, `Order` or `RBGroups` arrays. Live indirect values are supported
 when the subtree has no other reachable owner. The original graph and drawing
 programs must be free of optional-content bindings, operators and state changes.
@@ -83,7 +83,7 @@ additional profiles:
   the settings subtree. The proof covers pages omitted by selection. Composition
   removes the declaration and reports `source_optional_content_declaration_removed`
   at the original catalog. The edit leaves drawing streams intact.
-- A PDF 1.5 or later page wrapped by one outer `/OC /Name BDC` and matching final
+- A page wrapped by one outer `/OC /Name BDC` and matching final
   `EMC`, with absent or null catalog layer settings. The only supported
   prelude is an optional exact identity `cm` followed by an optional `gs`
   whose effective ExtGState contains only a valid `RI` rendering intent and
@@ -97,11 +97,25 @@ additional profiles:
   bytes, and ordinary marked content. Composition reports
   `source_optional_content_wrappers_removed` once per affected source.
 
+Registered Form controls and whole-page wrappers require effective PDF 1.5
+or later. A valid newer catalog `/Version` takes precedence over the header.
+When the applicable proof succeeds below that minimum, the version refusal
+identifies the original PDF location and both versions. Proved-empty settings
+and proved-unused declarations can be removed below PDF 1.5 because the proof
+establishes that removing the catalog entry leaves the drawing programs intact
+and independent of it.
+PDFConcat keeps the effective source version for other source checks and
+determines the output version independently.
+
 The default policy refuses those three profiles and offers the plan opt-in
 when the applicable proof passes. Layer state changes, membership expressions,
 opaque drawing mechanisms, and unproved bindings or sharing are refused. An empty declaration with an
 undeclared wrapper is refused. The warnings describe the planned edit. Artwork
 is retained when the corresponding pages are selected.
+
+When a strict layer proof cannot decode a drawing stream, the refusal identifies
+the original stream and can distinguish premature end of data, unsupported
+encoding, and decoded-size limits.
 
 PDFConcat checks encoded page streams across backend validation. It reopens
 the serialized stage to check the catalog, reachable graph, and confirmed

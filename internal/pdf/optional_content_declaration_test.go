@@ -5,10 +5,12 @@ package pdf_test
 
 import (
 	"bytes"
+	"compress/zlib"
 	"crypto/sha256"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,19 +36,20 @@ func TestUnusedLayerDeclarationAcrossOperationsAndFitting(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "source.pdf")
 	doc := unusedLayerFixture(true)
+	doc.Version = "1.4"
 	if err := doc.WriteFile(path); err != nil {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(readPDF(t, path))
-	source := func() *packet.SourceItem {
-		return &packet.SourceItem{Path: path, Selection: []packet.PageRange{{First: 1, Last: 1}}}
+	source := func(ref packet.Ref) *packet.SourceItem {
+		return &packet.SourceItem{Ref: ref, Path: path, Selection: []packet.PageRange{{First: 1, Last: 1}}}
 	}
 	out := filepath.Join(dir, "packet.pdf")
 	if err := os.WriteFile(out, []byte("sentinel"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, op := range []app.Operation{app.Check, app.Build} {
-		result := runLayerRequest(t, dir, op, packet.OptionalContentRefuse, source())
+		result := runLayerRequest(t, dir, op, packet.OptionalContentRefuse, source("first"))
 		if result.Status != "invalid" || result.Output.Published || len(result.Diagnostics) != 1 ||
 			result.Diagnostics[0].Code != diag.SourceOptionalContent ||
 			!strings.Contains(result.Diagnostics[0].Message, "flatten-visible-content") ||
@@ -59,7 +62,7 @@ func TestUnusedLayerDeclarationAcrossOperationsAndFitting(t *testing.T) {
 		result := app.Execute(t.Context(), app.Request{Operation: op, WorkingDir: dir, Output: out,
 			InspectionWorkers: 1, Overwrite: true, Fitting: fit,
 			Input: app.Declared{Declaration: packet.Declaration{OptionalContent: packet.OptionalContentFlattenVisibleContent,
-				Items: []packet.Item{source(), source()}}}})
+				Items: []packet.Item{source("first"), source("repeat")}}}})
 		if result.Status != "ok" || result.Output.Published != (op == app.Build) {
 			t.Fatal(result.Diagnostics)
 		}
@@ -73,7 +76,7 @@ func TestUnusedLayerDeclarationAcrossOperationsAndFitting(t *testing.T) {
 			t.Fatal(result.Diagnostics)
 		}
 		warning := warnings[0]
-		if warning.Code != diag.SourceOptionalContentDeclarationRemoved || len(warning.Items) != 2 ||
+		if warning.File != path || !slices.Equal(warning.Items, []string{"first", "repeat"}) ||
 			warning.PDFLocation == nil || warning.PDFLocation.Object != 1 || warning.PDFLocation.Path != "Catalog.OCProperties" {
 			t.Fatalf("declaration warning: %+v", warning)
 		}
@@ -86,7 +89,9 @@ func TestUnusedLayerDeclarationAcrossOperationsAndFitting(t *testing.T) {
 	}
 	qpdfCheck(t, out)
 	control := filepath.Join(dir, "control.pdf")
-	if err := unusedLayerFixture(false).WriteFile(control); err != nil {
+	controlDoc := unusedLayerFixture(false)
+	controlDoc.Version = doc.Version
+	if err := controlDoc.WriteFile(control); err != nil {
 		t.Fatal(err)
 	}
 	controlOut := filepath.Join(dir, "control-packet.pdf")
@@ -147,9 +152,6 @@ func TestUnusedLayerDeclarationRefusesSurvivingUses(t *testing.T) {
 		{"visibility operator", "Contents", func(d *pdffixture.Doc) {
 			d.Objs[3] = layerStream("", "/OC /Hidden BDC "+layerColor+" EMC")
 		}},
-		{"invalid encoding", "Contents", func(d *pdffixture.Doc) {
-			d.Objs[3] = layerStream("/Filter /FlateDecode", "not compressed")
-		}},
 		{"omitted page resource", "Type", func(d *pdffixture.Doc) {
 			d.Objs[1] = []byte("<< /Type /Pages /Kids [3 0 R 7 0 R] /Count 2 >>")
 			d.Objs = append(d.Objs, []byte("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Properties << /Hidden 6 0 R >> >> >>"))
@@ -158,6 +160,7 @@ func TestUnusedLayerDeclarationRefusesSurvivingUses(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
 			doc := unusedLayerFixture(true)
+			doc.Version = "1.4"
 			test.edit(doc)
 			source := filepath.Join(dir, "source.pdf")
 			if err := doc.WriteFile(source); err != nil {
@@ -167,16 +170,90 @@ func TestUnusedLayerDeclarationRefusesSurvivingUses(t *testing.T) {
 			if err := os.WriteFile(out, []byte("sentinel"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			for _, op := range []app.Operation{app.Check, app.Build} {
-				result := runLayerRequest(t, dir, op, packet.OptionalContentFlattenVisibleContent,
-					&packet.SourceItem{Path: source, Selection: []packet.PageRange{{First: 1, Last: 1}}})
-				if result.Status != "invalid" || result.Output.Published || len(result.Diagnostics) != 1 || string(readPDF(t, out)) != "sentinel" {
-					t.Fatal(result.Diagnostics)
+			digest := sha256.Sum256(readPDF(t, source))
+			for _, policy := range []packet.OptionalContentPolicy{packet.OptionalContentRefuse, packet.OptionalContentFlattenVisibleContent} {
+				for _, op := range []app.Operation{app.Check, app.Build} {
+					result := runLayerRequest(t, dir, op, policy,
+						&packet.SourceItem{Path: source, Selection: []packet.PageRange{{First: 1, Last: 1}}})
+					if result.Status != "invalid" || result.Output.Published || len(result.Diagnostics) != 1 || string(readPDF(t, out)) != "sentinel" {
+						t.Fatal(result.Diagnostics)
+					}
+					finding := result.Diagnostics[0]
+					wantPath := test.path
+					if policy == packet.OptionalContentRefuse && test.name == "hidden group" {
+						wantPath = "Catalog.OCProperties"
+					}
+					if finding.Severity != diag.Error || finding.PDFLocation == nil || !strings.Contains(finding.PDFLocation.Path, wantPath) ||
+						strings.Contains(finding.Message, "flatten-visible-content") || strings.Contains(finding.Message, "effective PDF version") {
+						t.Fatalf("unexpected refusal at %+v: %s (%s)", finding.PDFLocation, finding.Message, finding.Detail)
+					}
 				}
-				finding := result.Diagnostics[0]
-				if finding.PDFLocation == nil || !strings.Contains(finding.PDFLocation.Path, test.path) ||
-					strings.Contains(finding.Message, "flatten-visible-content") {
-					t.Fatalf("unexpected refusal at %+v: %s (%s)", finding.PDFLocation, finding.Message, finding.Detail)
+			}
+			if digest != sha256.Sum256(readPDF(t, source)) {
+				t.Fatal("source bytes changed")
+			}
+		})
+	}
+}
+
+func TestUnusedLayerDeclarationExplainsUndecodablePrograms(t *testing.T) {
+	var encoded bytes.Buffer
+	compressor := zlib.NewWriter(&encoded)
+	if _, err := compressor.Write([]byte(layerColor)); err != nil {
+		t.Fatal(err)
+	}
+	if err := compressor.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Keep the full drawing program but truncate the zlib checksum.
+	truncated := string(encoded.Bytes()[:encoded.Len()-2])
+	for _, tc := range []struct {
+		name, reason string
+		location     diag.PDFLocation
+		edit         func(*pdffixture.Doc)
+	}{
+		{"truncated Contents", "encoded data ended before decoding completed", diag.PDFLocation{Object: 4, Page: 1, Path: "Contents"}, func(d *pdffixture.Doc) {
+			d.Objs[3] = layerStream("/Filter /FlateDecode", truncated)
+		}},
+		{"truncated Form", "encoded data ended before decoding completed", diag.PDFLocation{Object: 7, Page: 1, Path: "Stream"}, func(d *pdffixture.Doc) {
+			d.Objs[2] = bytes.Replace(d.Objs[2], []byte("/Font"), []byte("/XObject << /Independent 7 0 R >> /Font"), 1)
+			d.Objs = append(d.Objs, layerStream("/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << >> /Filter /FlateDecode", truncated))
+		}},
+		{"unsupported filter", "uses an unsupported encoding", diag.PDFLocation{Object: 4, Page: 1, Path: "Contents"}, func(d *pdffixture.Doc) {
+			d.Objs[3] = layerStream("/Filter /DCTDecode", "opaque")
+		}},
+		{"invalid encoding", "could not be decoded completely", diag.PDFLocation{Object: 4, Page: 1, Path: "Contents"}, func(d *pdffixture.Doc) {
+			d.Objs[3] = layerStream("/Filter /FlateDecode", "not compressed")
+		}},
+		{"opaque retained stream", "could not be proved independent", diag.PDFLocation{Object: 7, Path: "Stream"}, func(d *pdffixture.Doc) {
+			insertEntry(d, 1, "/Private 7 0 R")
+			d.Objs = append(d.Objs, layerStream("", "opaque"))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			source := filepath.Join(dir, "source.pdf")
+			doc := unusedLayerFixture(true)
+			doc.Version = "1.4"
+			tc.edit(doc)
+			if err := doc.WriteFile(source); err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(dir, "packet.pdf")
+			if err := os.WriteFile(out, []byte("sentinel"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, policy := range []packet.OptionalContentPolicy{packet.OptionalContentRefuse, packet.OptionalContentFlattenVisibleContent} {
+				for _, op := range []app.Operation{app.Check, app.Build} {
+					result := runLayerRequest(t, dir, op, policy, &packet.SourceItem{Path: source})
+					if result.Status != diag.StatusInvalid || result.Output.Published || len(result.Diagnostics) != 1 || string(readPDF(t, out)) != "sentinel" {
+						t.Fatalf("%s %s: unexpected result %+v", op, policy, result)
+					}
+					finding := result.Diagnostics[0]
+					if finding.Code != diag.SourceOptionalContent || finding.PDFLocation == nil || *finding.PDFLocation != tc.location ||
+						!strings.Contains(finding.Message, tc.reason) || strings.Contains(finding.Message, "flatten-visible-content") {
+						t.Fatalf("%s %s: unexpected refusal at %+v: %s (%s)", op, policy, finding.PDFLocation, finding.Message, finding.Detail)
+					}
 				}
 			}
 		})

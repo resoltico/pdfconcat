@@ -35,6 +35,11 @@ type wrapperPage struct {
 	decoded [sha256.Size]byte
 }
 
+func (p *pageWrappers) firstContentsSite() sourceSite {
+	page := p.pages[0]
+	return sourceSite{ref: page.content.ref, page: page.number}.key("Contents")
+}
+
 type wrapperBinding struct {
 	owner types.Dict
 	value types.Object
@@ -263,10 +268,6 @@ func planPageWrappers(c context.Context, s *model.Context, pages []pageRef, cont
 	}
 	if firstUnproved != nil {
 		return nil, firstUnproved
-	}
-	if s.XRefTable.Version() < model.V15 {
-		page := plan.pages[0]
-		return nil, layerRefusal(sourceSite{ref: page.content.ref, page: page.number}.key("Contents"), diag.OptionalContentRefused())
 	}
 	if err := plan.provePageResourceOwners(c, s, pages); err != nil {
 		return nil, err

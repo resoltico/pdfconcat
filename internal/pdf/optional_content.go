@@ -26,8 +26,17 @@ type optionalContentPlan struct {
 	nullVisibility []types.Dict
 }
 
+const minimumActiveLayerVersion = model.V15
+
 func layerRefusal(site sourceSite, message diag.Explanation) error {
 	return site.wrap(refuse(diag.SourceOptionalContent, message))
+}
+
+func checkActiveLayerVersion(s *model.Context, site sourceSite) error {
+	if version := s.XRefTable.Version(); version < minimumActiveLayerVersion {
+		return layerRefusal(site, diag.OptionalContentVersionRefused(version.String(), minimumActiveLayerVersion.String()))
+	}
+	return nil
 }
 
 // A live reference can resolve to PDF null. Check its identity before
@@ -60,9 +69,6 @@ func planOptionalContent(c context.Context, s *model.Context, policy packet.Opti
 	}
 	switch {
 	case o != nil:
-		if s.XRefTable.Version() < model.V15 {
-			return plan, layerRefusal(site, diag.OptionalContentRefused())
-		}
 		if d, ok := o.(types.Dict); ok {
 			groups, e := layerValue(s, d["OCGs"], site.key("OCGs"))
 			if e != nil {
@@ -125,12 +131,24 @@ func planOptionalContent(c context.Context, s *model.Context, policy packet.Opti
 	if err := scanLayerGraph(c, s, pages, &plan, mode, evidence); err != nil {
 		return plan, err
 	}
-	if mode == layerDetect {
+	switch {
+	case mode == layerDetect:
 		if err := detectLayerPagePrograms(c, s, pages, content, evidence); err != nil {
 			return plan, err
 		}
-	} else if plan.wrappers == nil {
+	case plan.wrappers != nil:
+		if err := checkActiveLayerVersion(s, plan.wrappers.firstContentsSite()); err != nil {
+			return plan, err
+		}
+	default:
 		if err := verifyLayerPrograms(c, s, pages, content); err != nil {
+			return plan, err
+		}
+	}
+	// Catalog-only removal leaves drawing programs intact. A registered
+	// Form binding requires a PDF version that defines its visibility control.
+	if len(plan.forms) > 0 {
+		if err := checkActiveLayerVersion(s, site); err != nil {
 			return plan, err
 		}
 	}
@@ -156,9 +174,11 @@ func inspectCatalogFreeDefault(c context.Context, s *model.Context, pages []page
 	wrappers, proof := planPageWrappers(c, s, pages, content, nulls)
 	if proof == nil && len(wrappers.pages) > 0 {
 		proof = scanLayerGraph(c, s, pages, &optionalContentPlan{wrappers: wrappers}, layerVerify, nil)
+		site := wrappers.firstContentsSite()
 		if proof == nil {
-			page := wrappers.pages[0]
-			site := sourceSite{ref: page.content.ref, page: page.number}.key("Contents")
+			proof = checkActiveLayerVersion(s, site)
+		}
+		if proof == nil {
 			return plan, layerRefusal(site, diag.OptionalWrapperDefaultRefusal(string(packet.OptionalContentFlattenVisibleContent)))
 		}
 	}

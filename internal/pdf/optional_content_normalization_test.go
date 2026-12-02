@@ -68,6 +68,7 @@ func TestEmptyOptionalContentNormalization(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			d := layerTestPDF(tc.catalog, "", tc.program, tc.extra...)
+			d.Version = "1.4"
 			for _, policy := range []packet.OptionalContentPolicy{packet.OptionalContentRefuse, packet.OptionalContentFlattenVisibleContent} {
 				s, _, findings, err := readSourceReader(t.Context(), bytes.NewReader(d.Bytes()), SourcePolicies{OptionalContent: policy})
 				if !tc.accept {
@@ -79,6 +80,9 @@ func TestEmptyOptionalContentNormalization(t *testing.T) {
 				if err != nil || len(findings) != 1 || findings[0].Code != diag.SourceOptionalContentEmptyRemoved ||
 					findings[0].PDFLocation.Path != "Catalog.OCProperties" {
 					t.Fatalf("expected an original catalog finding, got %v, %v", err, findings)
+				}
+				if s.VersionString() != d.Version {
+					t.Fatalf("effective source version = %s, want %s", s.VersionString(), d.Version)
 				}
 				cat, err := s.Catalog()
 				if _, present := cat["OCProperties"]; err != nil || present {
@@ -369,6 +373,39 @@ func TestOptionalContentSerializedBudgetIsPerProgram(t *testing.T) {
 	if len(evidence.pages) != 3 {
 		t.Fatalf("distinct serialized programs proved = %d, want 3", len(evidence.pages))
 	}
+	for _, tc := range []struct {
+		name        string
+		allowance   int
+		refusedPage int
+	}{
+		{"individual limit", len(program), 1},
+		{"shared allowance", 2 * len(program), 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			limited := layerPrograms{remaining: int64(tc.allowance)}
+			index := tc.refusedPage - 1
+			for i := range index {
+				site := sourceSite{ref: content[i].ref, page: i + 1}.key("Contents")
+				data, ends, err := limited.page(t.Context(), s, content[i], site)
+				if err != nil {
+					t.Fatalf("page %d should fit the starting allowance: %v", i+1, err)
+				}
+				if _, err := limited.markedNames(t.Context(), data, ends, site, layerVerify); err != nil {
+					t.Fatalf("page %d should pass the program proof: %v", i+1, err)
+				}
+			}
+			site := sourceSite{ref: content[index].ref, page: tc.refusedPage}.key("Contents")
+			_, _, err := limited.page(t.Context(), s, content[index], site)
+			if !optionalContentRefusal(err) {
+				t.Fatalf("expected byte-limit refusal, got %v", err)
+			}
+			finding := Diagnostic(err)
+			if finding.Message != "Optional-content proof reached a byte limit while processing drawing data." ||
+				finding.PDFLocation == nil || *finding.PDFLocation != *site.location() {
+				t.Fatalf("unexpected limit refusal: %s at %+v", finding.Message, finding.PDFLocation)
+			}
+		})
+	}
 }
 
 func TestOptionalContentDetectionDistinguishesOperatorsFromPayload(t *testing.T) {
@@ -498,6 +535,7 @@ func TestUnusedLayerDeclarationChecksProgramsReachedThroughOriginalTrailer(t *te
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc := layerTestPDF("/OCProperties << /OCGs [5 0 R] /D << /ON [5 0 R] >> >>", "", testRectangle, testBareGroup)
+			doc.Version = "1.4"
 			doc.Objs = append(doc.Objs, layerTestStream(tc.form, []byte(tc.program)))
 			// A private trailer entry can reach a Form through an XObject
 			// resource dictionary without adding a source page to the page tree.
@@ -506,10 +544,13 @@ func TestUnusedLayerDeclarationChecksProgramsReachedThroughOriginalTrailer(t *te
 				owner = "/Resources << /XObject << /F 6 0 R >> >>"
 			}
 			raw := bytes.Replace(doc.Bytes(), []byte("trailer\n<<"), []byte("trailer\n<< /Private << /Type /Page "+owner+" >>"), 1)
-			_, _, findings, err := readSourceReader(t.Context(), bytes.NewReader(raw), SourcePolicies{OptionalContent: packet.OptionalContentFlattenVisibleContent})
+			s, _, findings, err := readSourceReader(t.Context(), bytes.NewReader(raw), SourcePolicies{OptionalContent: packet.OptionalContentFlattenVisibleContent})
 			if tc.path == "" {
 				if err != nil || len(findings) != 1 || findings[0].Code != diag.SourceOptionalContentDeclarationRemoved {
 					t.Fatalf("independent Form: %v, %v", err, findings)
+				}
+				if s.VersionString() != doc.Version {
+					t.Fatalf("effective source version = %s, want %s", s.VersionString(), doc.Version)
 				}
 				return
 			}

@@ -287,15 +287,16 @@ bytes before publication.
 
 The PDF adapter checks reachable visibility bindings and observes drawing
 programs. It proves the [admitted profiles](PDF-POLICY.md#optional-content) against
-the original source before selection. Source admission applies empty-settings
-and page-wrapper edits before semantic validation and removes proved Form layer
-bindings after validation. The page-content witness includes the approved
-wrapper edits.
+the original source before selection. Source admission removes proved-empty
+settings and proved-unused declarations and edits page wrappers before
+semantic validation. It removes proved Form layer bindings after validation.
+The page-content witness includes the approved wrapper edits.
 
 Fresh assembly admission repeats the proof against the inspected source digest.
-Staged verification checks the reopened graph and drawing programs. For a
-normalized wrapper, it also checks the selected physical output pages and their
-drawing descendants in their effective resource scopes.
+Staged verification checks the reopened graph and drawing programs. For
+normalized wrappers and removed group declarations, it also requires lexical
+proof for affected physical output pages and their drawing descendants in
+their effective resource scopes.
 
 See [fitting policy](PDF-POLICY.md#fitting), [forward accuracy](PDF-POLICY.md#forward-fitting-accuracy)
 and [text execution](PDF-POLICY.md#text-execution-context) for the supported

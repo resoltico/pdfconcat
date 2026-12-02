@@ -728,6 +728,11 @@ func OptionalContentRefused() Explanation {
 	return explain("optional_content", "The source has optional-content settings or bindings outside the composition policy for visibility layers. Deliver the original separately.")
 }
 
+// OptionalContentVersionRefused explains the effective-version floor for active layer controls.
+func OptionalContentVersionRefused(effective, minimum string) Explanation {
+	return explain("optional_content_version", fmt.Sprintf("The source has effective PDF version %s. These visibility controls require PDF %s or later for composition. Deliver the original separately.", effective, minimum), effective, minimum)
+}
+
 // OptionalContentDefaultRefusal describes the guarded plan option after proof.
 func OptionalContentDefaultRefusal(option string) Explanation {
 	return explain("optional_content_default", fmt.Sprintf("The default policy refuses visibility layers. This source qualifies for the plan setting \"optional_content\": %q. Deliver the original separately if its visibility controls must be preserved.", option), option)
@@ -746,6 +751,26 @@ func OptionalContentOperatorFound() Explanation {
 // OptionalContentProgramUnproved identifies drawing programs that cannot be proved independent.
 func OptionalContentProgramUnproved() Explanation {
 	return explain("optional_content_program", "The drawing stream could not be proved independent of optional content.")
+}
+
+// OptionalContentDecodeTruncated identifies an encoded stream that ended prematurely.
+func OptionalContentDecodeTruncated() Explanation {
+	return explain("optional_content_decode_truncated", "The drawing stream's encoded data ended before decoding completed.")
+}
+
+// OptionalContentDecodeFailed identifies a drawing stream whose encoding could not be read completely.
+func OptionalContentDecodeFailed() Explanation {
+	return explain("optional_content_decode_failed", "The drawing stream could not be decoded completely for optional-content proof.")
+}
+
+// OptionalContentDecodeUnsupported identifies an encoding outside the drawing proof.
+func OptionalContentDecodeUnsupported() Explanation {
+	return explain("optional_content_decode_unsupported", "The drawing stream uses an unsupported encoding for optional-content proof.")
+}
+
+// OptionalContentDecodeLimit identifies the byte limit for proving drawing programs.
+func OptionalContentDecodeLimit() Explanation {
+	return explain("optional_content_decode_limit", "Optional-content proof reached a byte limit while processing drawing data.")
 }
 
 // OptionalContentFlattened explains the deliberate removal of layer controls.

@@ -382,9 +382,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		}
 	}
 	if layers.wrappers != nil {
-		page := layers.wrappers.pages[0]
-		site := sourceSite{ref: page.content.ref, page: page.number}.key("Contents")
-		ds = append(ds, sourceWarning(diag.SourceOptionalContentWrappersRemoved, diag.OptionalContentWrappersRemoved(), diag.Explanation{}, site))
+		ds = append(ds, sourceWarning(diag.SourceOptionalContentWrappersRemoved, diag.OptionalContentWrappersRemoved(), diag.Explanation{}, layers.wrappers.firstContentsSite()))
 	}
 	return s, origins, ds, nil
 }

@@ -440,7 +440,7 @@ func TestLayerPolicyKeepsSignatureAndDamageRefusals(t *testing.T) {
 		code diag.Code
 	}{
 		{"signature", func(d *pdffixture.Doc) {
-			insertEntry(d, 1, "/Perms << /DocMDP 8 0 R >>")
+			insertEntry(d, 1, "/Perms << /DocMDP 7 0 R >>")
 			d.Objs = append(d.Objs, []byte("<< /Type /Sig >>"))
 		}, diag.SourceSigned},
 		{"wrong-content-generation", func(d *pdffixture.Doc) {
@@ -448,17 +448,25 @@ func TestLayerPolicyKeepsSignatureAndDamageRefusals(t *testing.T) {
 		}, diag.SourceDamaged},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			d := layerFixture(layerCatalog, layerGroup, layerColor)
+			d := unusedLayerFixture(true)
+			d.Version = "1.4"
 			test.edit(d)
 			dir := t.TempDir()
 			src := filepath.Join(dir, "source.pdf")
 			if err := d.WriteFile(src); err != nil {
 				t.Fatal(err)
 			}
+			out := filepath.Join(dir, "packet.pdf")
+			if err := os.WriteFile(out, []byte("sentinel"), 0600); err != nil {
+				t.Fatal(err)
+			}
 			for _, policy := range []packet.OptionalContentPolicy{packet.OptionalContentRefuse, packet.OptionalContentFlattenVisibleContent} {
-				result := runLayerRequest(t, dir, app.Build, policy, &packet.SourceItem{Path: src})
-				if result.Status != "invalid" || result.Output.Published || !codePresent(result.Diagnostics, test.code) {
-					t.Fatal(result.Diagnostics)
+				for _, op := range []app.Operation{app.Check, app.Build} {
+					result := runLayerRequest(t, dir, op, policy, &packet.SourceItem{Path: src})
+					if result.Status != "invalid" || result.Output.Published || len(result.Diagnostics) != 1 ||
+						result.Diagnostics[0].Code != test.code || string(readPDF(t, out)) != "sentinel" {
+						t.Fatal(result.Diagnostics)
+					}
 				}
 			}
 		})

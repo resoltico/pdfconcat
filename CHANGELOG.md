@@ -10,7 +10,9 @@
 - Treat null role-map targets as absent and accept PDF 2.0 namespace dictionaries with optional Type. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Preserve tags from sources with unmapped default-namespace Strong or Em by warning and converting those elements to Span. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Validate role bindings against the terminal PDF 1.7 or PDF 2.0 standard namespace. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
-- Opt in to removal of a proved-unused always-on visibility group while preserving the original drawing streams. [PDF policy](docs/PDF-POLICY.md#optional-content)
+- Opt in to remove a proved-unused always-on visibility group at any supported source version while preserving drawing streams. [PDF policy](docs/PDF-POLICY.md#optional-content)
+- Remove proved-empty visibility settings below effective PDF 1.5. Locate version refusals for otherwise eligible Form controls and page wrappers. [PDF policy](docs/PDF-POLICY.md#optional-content)
+- Identify the original drawing stream and decoding reason when optional-content proof encounters damaged data or an unsupported encoding. [PDF policy](docs/PDF-POLICY.md#optional-content)
 - Verify the local pdfcpu patch against the module requirement and use its verified identity in release SBOMs. Refresh reader and development dependencies.
 
 ## [0.22.0] - 2026-11-23

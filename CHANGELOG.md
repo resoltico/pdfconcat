@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Treat null optional structure fields and unused class-map entries as omitted, including during fitting and strict reopening. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
+- Resolve live PDF 2.0 role-map target namespaces without requiring list membership unless a structure element names them. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Treat null role-map targets as absent and accept PDF 2.0 namespace dictionaries with optional Type. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Preserve tags from sources with unmapped default-namespace Strong or Em by warning and converting those elements to Span. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Validate role bindings against the terminal PDF 1.7 or PDF 2.0 standard namespace. [PDF policy](docs/PDF-POLICY.md#structure-ownership)

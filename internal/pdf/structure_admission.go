@@ -324,6 +324,9 @@ func admitSourceStructure(c context.Context, s *model.Context, policy packet.Str
 			}
 		}
 	}
+	if e := normalizeStructureDictionaryNulls(c, s, root, rootLoc); e != nil {
+		return nil, e
+	}
 	if root["ParentTreeNextKey"] != nil {
 		if key, e := s.DereferenceInteger(root["ParentTreeNextKey"]); e != nil || key != nil && key.Value() < 0 {
 			rootLoc.Path += ".ParentTreeNextKey"

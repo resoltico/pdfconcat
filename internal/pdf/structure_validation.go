@@ -106,10 +106,10 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 	if err != nil {
 		return err
 	}
-	pageIDs := map[int]bool{}
+	pageIDs := map[types.IndirectRef]bool{}
 	annotationPages := map[types.IndirectRef]map[types.IndirectRef]bool{}
 	for _, p := range pages {
-		pageIDs[p.ref.ObjectNumber.Value()] = true
+		pageIDs[p.ref] = true
 		annotations, e := s.DereferenceArray(p.dict["Annots"])
 		if e != nil {
 			return e
@@ -163,8 +163,14 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 			owner = page
 		case types.Dict:
 			d = x
-			if d["Pg"] != nil {
-				page = d["Pg"]
+			if raw := d["Pg"]; raw != nil {
+				pg, ok := raw.(types.IndirectRef)
+				if !ok || !pageIDs[pg] {
+					where := loc
+					where.Path += ".Pg"
+					return structureAt(errors.New("structure content references an absent page"), where)
+				}
+				page = pg
 			}
 			if d["S"] != nil {
 				if kind, e := nameValue(s, d["Type"]); e != nil || (kind != "" && kind != "StructElem") {
@@ -220,7 +226,7 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 			return fmt.Errorf("invalid structure child %T", v)
 		}
 		pg, ok := page.(types.IndirectRef)
-		if !ok || !pageIDs[pg.ObjectNumber.Value()] {
+		if !ok || !pageIDs[pg] {
 			return errors.New("structure content references an absent page")
 		}
 		ref, ok := owner.(types.IndirectRef)

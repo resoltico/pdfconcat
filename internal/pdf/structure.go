@@ -249,11 +249,8 @@ func combineStructure(c context.Context, s *model.Context, parts []structurePart
 			}
 			classes[prefix+key] = renamed
 		}
-		ns, e := s.DereferenceArray(part.root["Namespaces"])
+		ns, e := renameNamespaceDefaultRoles(c, s, part.root, prefix, rm)
 		if e != nil {
-			return e
-		}
-		if e = renameNamespaceDefaultRoles(c, s, ns, prefix, rm); e != nil {
 			return e
 		}
 		namespaces = append(namespaces, ns...)
@@ -644,6 +641,9 @@ func fitStructureAttributes(c context.Context, s *model.Context, root types.Dict
 				return o, nil
 			}
 			attrs = clonedDirectDict(attrs)
+			if err := omitNullStructureEntry(s, attrs, "BBox"); err != nil {
+				return nil, err
+			}
 			if attrs["BBox"] != nil {
 				a, e := s.DereferenceArray(attrs["BBox"])
 				if e != nil || len(a) != 4 {
@@ -733,7 +733,8 @@ func hasStructureBBox(s *model.Context, o types.Object, classes types.Dict, dept
 	}
 	switch v := value.(type) {
 	case types.Dict:
-		return v["BBox"] != nil, nil
+		box, err := structureBindingValue(s, v["BBox"])
+		return box != nil, err
 	case types.Array:
 		for _, child := range v {
 			found, e := hasStructureBBox(s, child, classes, depth+1)

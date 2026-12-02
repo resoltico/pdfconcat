@@ -133,7 +133,7 @@ type structureBindings struct {
 	spaces         namespaceSet
 }
 
-func (b structureBindings) validateElement(c context.Context, s *model.Context, d types.Dict, ref types.IndirectRef, normal *structureNormalization) error {
+func (b structureBindings) validateElement(c context.Context, s *model.Context, d types.Dict, ref types.IndirectRef, parent types.Object, normal *structureNormalization) error {
 	site := sourceSite{ref: ref, path: "StructTreeRoot.K"}
 	role, err := nameValue(s, d["S"])
 	if err != nil {
@@ -143,17 +143,27 @@ func (b structureBindings) validateElement(c context.Context, s *model.Context, 
 	if err != nil {
 		return structureAt(err, *site.key("NS").location())
 	}
-	if normal != nil && d["S"] == role && d["NS"] == nil && (role == "Strong" || role == "Em") && b.roles[string(role)] == nil {
+	unmappedSourceRole := normal != nil && d["S"] == role && d["NS"] == nil && b.roles[string(role)] == nil
+	roleSite := site.key("S")
+	switch {
+	case unmappedSourceRole && (role == "Strong" || role == "Em"):
 		span, err := resolveNamespaceRole(c, s, b.spaces, b.roles, namespaceRole{name: "Span"})
 		if err != nil {
-			return structureAt(err, *site.key("S").location())
+			return structureAt(err, *roleSite.location())
 		}
 		if span.name != "Span" {
-			return structureAt(errors.New("emphasis cannot be normalized because Span is remapped"), *site.key("S").location())
+			return structureAt(errors.New("emphasis cannot be normalized because Span is remapped"), *roleSite.location())
 		}
-		normal.emphasis = append(normal.emphasis, emphasisNormalization{element: d, role: role, site: site.key("S")})
-	} else if _, err := resolveNamespaceRole(c, s, b.spaces, b.roles, initial); err != nil {
-		return structureAt(err, *site.key("S").location())
+		normal.emphasis = append(normal.emphasis, emphasisNormalization{element: d, role: role, site: roleSite})
+	case unmappedSourceRole && role == "Aside" && s.XRefTable.Version() == model.V14:
+		if b.roles["Div"] != nil {
+			return structureAt(errors.New("aside cannot be normalized because Div is remapped"), *roleSite.location())
+		}
+		normal.asides = append(normal.asides, asideNormalization{element: d, parent: parent, site: roleSite})
+	default:
+		if _, err := resolveNamespaceRole(c, s, b.spaces, b.roles, initial); err != nil {
+			return structureAt(err, *roleSite.location())
+		}
 	}
 	if d["C"] == nil {
 		return nil

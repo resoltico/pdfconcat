@@ -234,15 +234,17 @@ var (
 	SourceStructureOrphaned             = define("source_structure_orphaned", Warning, NoClass, "tree-less source semantic remnants ignored and ownership removed")
 	// SourceStructureEmphasisNormalized reports a source role replaced by a generic span.
 	SourceStructureEmphasisNormalized = define("source_structure_emphasis_normalized", Warning, NoClass, "unmapped default-namespace emphasis becomes a generic span")
-	SourceStructureIndexNormalized    = define("source_structure_index_normalized", Warning, NoClass, "derived structure indexes normalized without changing retained semantics")
-	SourceStructureRemoved            = define("source_structure_removed", Warning, NoClass, "source structure claims or ownership discarded by explicit policy")
-	SourcePageLabelsRemoved           = define("source_page_labels_removed", Warning, NoClass, "page labels removed")
-	SourceOutputIntentsRemoved        = define("source_output_intents_removed", Warning, NoClass, "output intents removed; output makes no PDF/A or PDF/X claim")
-	SourceDocumentActionsRemoved      = define("source_document_actions_removed", Warning, NoClass, "`/OpenAction`, catalog `/AA` or document JavaScript removed")
-	SourceAttachmentsRemoved          = define("source_attachments_removed", Warning, NoClass, "embedded-files name tree or catalog `/AF` removed (page attachments remain)")
-	WorkingDirectoryUnavailable       = define("working_directory_unavailable", Error, Failed, "The process working directory could not be determined")
-	OutputInspectionFailed            = define("output_inspection_failed", Error, Failed, "The output destination could not be inspected")
-	ReportInspectionFailed            = define("report_inspection_failed", Error, Failed, "The report destination could not be inspected")
+	// SourceStructureAsideNormalized reports a block aside replaced by generic grouping.
+	SourceStructureAsideNormalized = define("source_structure_aside_normalized", Warning, NoClass, "unmapped PDF 1.4 block aside becomes a generic group and loses its aside role")
+	SourceStructureIndexNormalized = define("source_structure_index_normalized", Warning, NoClass, "derived structure indexes normalized without changing retained semantics")
+	SourceStructureRemoved         = define("source_structure_removed", Warning, NoClass, "source structure claims or ownership discarded by explicit policy")
+	SourcePageLabelsRemoved        = define("source_page_labels_removed", Warning, NoClass, "page labels removed")
+	SourceOutputIntentsRemoved     = define("source_output_intents_removed", Warning, NoClass, "output intents removed; output makes no PDF/A or PDF/X claim")
+	SourceDocumentActionsRemoved   = define("source_document_actions_removed", Warning, NoClass, "`/OpenAction`, catalog `/AA` or document JavaScript removed")
+	SourceAttachmentsRemoved       = define("source_attachments_removed", Warning, NoClass, "embedded-files name tree or catalog `/AF` removed (page attachments remain)")
+	WorkingDirectoryUnavailable    = define("working_directory_unavailable", Error, Failed, "The process working directory could not be determined")
+	OutputInspectionFailed         = define("output_inspection_failed", Error, Failed, "The output destination could not be inspected")
+	ReportInspectionFailed         = define("report_inspection_failed", Error, Failed, "The report destination could not be inspected")
 )
 
 var (

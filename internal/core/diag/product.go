@@ -926,3 +926,8 @@ func ProvedZeroOffsetDiscardHint() Explanation {
 func SourceEmphasisNormalized(role string) Explanation {
 	return explain("source_emphasis_normalized", fmt.Sprintf("The explicit %s emphasis role becomes a generic span. Visible bold or italic painting stays the same.", role), role)
 }
+
+// SourceAsideNormalized reports the semantic effect of the source-only fallback.
+func SourceAsideNormalized() Explanation {
+	return explain("source_aside_normalized", "The block Aside became a generic Div grouping. Its distinct aside role was lost.")
+}

@@ -798,6 +798,14 @@ must be `Namespace` when it has a non-null value. Each namespace named by a
 structure element must appear in the root `Namespaces` array. Role-map targets
 can point to live namespace dictionaries through indirect references alone.
 
+Under preserve, an effective PDF 1.4 source may also receive the located
+`source_structure_aside_normalized` warning. PDFConcat changes a direct
+unmapped default-namespace `Aside` to an unremapped `Div` after validating
+original ownership and bindings. The aside must sit beneath a resolved
+`Document`, `Part`, `Art`, `Sect`, or `Div`, with one or more immediate
+paragraph or heading elements as its children. The grouping and its content
+remain intact. The distinct aside role is lost.
+
 A null optional structure dictionary value or class-map entry is treated as
 absent. Required page and class bindings still have to resolve. Null members
 are refused in structure child, reference, attribute, and class arrays.

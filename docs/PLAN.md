@@ -271,14 +271,12 @@ and report a source warning. Direct CLI operands use the default `refuse` policy
 
 Set `"optional_content": "flatten-visible-content"` to opt in to removal of
 proved-unused always-on group declarations, always-visible Form controls, or bare
-undeclared whole-page wrappers.
-The [PDF policy](PDF-POLICY.md#optional-content) defines the effective-version
-requirements and the supported identity-matrix and rendering-intent wrapper
-prelude. PDFConcat checks the entire original source, including pages outside
-an item's selection. Check and Build identify the original PDF location and
-affected items. The packet
-preserves the artwork on retained pages and removes the admitted visibility
-controls.
+undeclared whole-page wrappers. PDFConcat checks the entire original source,
+including pages outside an item's selection. Check and Build identify the original
+PDF location and affected items. The packet preserves the artwork on retained
+pages and removes the admitted visibility controls.
+See the [PDF policy](PDF-POLICY.md#optional-content) for eligibility, effective
+versions and the supported wrapper prelude.
 
 ## Document identity, time and structure
 

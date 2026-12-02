@@ -32,8 +32,9 @@ Source pages keep their geometry unless you request fitting. Fitting transforms
 pages outside the selected tolerance and remaps supported local destinations.
 The source policy governs which links, bookmarks, tags and other PDF structures
 can be carried into the output. PDFConcat removes proved-empty optional-content
-settings by default. Plans can opt in to removing proved-unused always-on group declarations, always-visible Form
-controls or bare undeclared whole-page wrappers while retaining the artwork.
+settings by default. Plans can opt in to removing proved-unused always-on group
+declarations, always-visible Form controls or bare undeclared whole-page wrappers
+while retaining the artwork on selected pages.
 [PDF policy](docs/PDF-POLICY.md)
 
 Check and Build warn when a retained relative URI or remote GoTo action can
@@ -311,14 +312,14 @@ commands. A dash indicates no dedicated built-in workflow.
 
 | Task | pdfcpu CLI v0.16.4 | PDFConcat |
 | --- | --- | --- |
-| Compose source PDFs in a chosen order | [`merge`](https://pdfcpu.io/core/merge/) with two or more inputs | Direct operands or plan with one or more sources |
+| Compose source PDFs in a chosen order | [`merge`](https://pdfcpu.io/core/merge/) with one or more inputs in create mode | Direct operands or plan with one or more sources |
 | Rewrite an existing output PDF with appended pages | `merge --mode append` | — |
 | Automatically alternate pages from two PDFs | `merge --mode zip` [1] | — |
 | Read a PDF from stdin while merging | One `-` input in `merge` create mode [1] | — |
 | Write the merged PDF to stdout | `merge` create or zip mode [1] | — |
 | Select, repeat or reorder source pages | [`collect`](https://pdfcpu.io/core/collect/), then `merge` for multiple inputs | Source ranges and separate occurrences in a plan [1] |
 | Keep source pages at their original sizes | `merge` | Default assembly |
-| Insert blank pages | [`pages insert`](https://pdfcpu.io/getting_started/usage/#page) or `merge --divider` | `--blank` or a plan page |
+| Insert blank pages | [`pages insert`](https://pdfcpu.io/getting_started/usage/#page) or blank dividers between merged inputs with `merge --divider` | `--blank` or a plan page |
 | Preserve imported source bookmarks | `merge` with bookmarks enabled [2] | Retains supported bookmarks in each occurrence [2] |
 | Create bookmarks | `merge` or [`bookmarks import`](https://pdfcpu.io/bookmarks/bookmarks_import/) [2] | Titled plan sections [2] |
 | Preserve supported source structure tags when merging | — [2] | Default structure policy [2] |
@@ -331,7 +332,7 @@ commands. A dash indicates no dedicated built-in workflow.
 | Define nested sections and title dividers in a plan | — | Plan groups and dividers |
 | Automatically pad sections to start on odd pages | — | Plan odd starts |
 | Generate linked contents from sections and resolved page numbers | — | Plan contents item |
-| Validate source PDFs without writing PDF output | [`validate`](https://pdfcpu.io/getting_started/usage/#document) | `check` within the assembly policy [5] |
+| Check PDFs without writing PDF output | [`validate`](https://pdfcpu.io/getting_started/usage/#document) with strict or relaxed validation | `check` within the assembly policy [5] |
 | Check a packet plan's text layout without writing PDF output | — | `check` |
 | Report input SHA-256 hashes and source-to-output page ranges | — | `--report` [5] |
 | Split a PDF into multiple output files in one command | [`split`](https://pdfcpu.io/core/split/) | — |
@@ -371,15 +372,17 @@ commands. A dash indicates no dedicated built-in workflow.
    `Roboto-Regular` when it is available in that store. PDFConcat embeds
    Noto Sans directly.
    [pdfcpu configuration](https://pdfcpu.io/getting_started/config_dir/#user-fonts)
-5. **Checks and reports.** pdfcpu `info --json` reports document properties.
-   PDFConcat `check` inspects a planned assembly, including generated-text
-   layout, and can save the full assembly report. Results distinguish the check
-   from successful publication. [pdfcpu piping and outputs](https://pdfcpu.io/getting_started/piping/) ·
+5. **Checks and reports.** pdfcpu `validate` checks input files independently,
+   and `info --json` reports document properties. PDFConcat `check` evaluates
+   the complete packet plan, including source admission and generated-text
+   layout. The report can record original inputs, source-to-output mappings and
+   the publication outcome. [pdfcpu piping and outputs](https://pdfcpu.io/getting_started/piping/) ·
    [PDFConcat results and reports](docs/CLI.md#reports-and-committed-state)
 6. **Visibility layers.** Both PDFConcat plan policies remove proved-empty
    optional-content settings and report a warning. The `flatten-visible-content`
-   opt-in also admits the proved profiles listed in the table, including
-   page wrappers with the supported graphics-state prelude.
+   opt-in also admits proved profiles listed in the table. Registered Form
+   controls and page wrappers require effective PDF 1.5 or later. Proved-empty
+   settings and proved-unused declarations are eligible below PDF 1.5.
    [PDFConcat visibility policy](docs/PDF-POLICY.md#optional-content)
 7. **Signature discard.** The PDFConcat plan policy retains supported visible
    marks as static artwork in the packet. Its report identifies affected inputs

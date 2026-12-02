@@ -205,11 +205,12 @@ The counts record PDF state removed during admission. Authentication and
 certificate validation require the original.
 
 Text diagnostics include the source or font file, plan line/column and JSON
-pointer when known, plus consuming item pointers. Paths and pointers are quoted;
-control characters in paths and messages are escaped while printable Unicode
-stays readable. The same 20-diagnostic and 20-consumer limits apply, with omission
-counts and report guidance based on actual report availability. JSON and full
-reports preserve the original values.
+pointer when known, plus consuming item pointers. PDF findings include the
+original object, page or dictionary path when available. Paths and pointers are
+quoted. Control characters in paths and messages are escaped while printable
+Unicode stays readable. The same 20-diagnostic and 20-consumer limits apply, with
+omission counts and report guidance based on actual report availability. JSON
+and full reports preserve the original values.
 
 Document metadata/timestamps, resolved numbering spans and structure coverage
 are included in results and full reports. Unknown facts are null. Physical

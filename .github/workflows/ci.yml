@@ -117,7 +117,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update
+          sudo apt-get update --error-on=any
           sudo apt-get install --no-install-recommends -y poppler-utils default-jre-headless
           pdftoppm -v
           java -version
@@ -284,7 +284,7 @@ jobs:
             ports_sources=/etc/apt/sources.list.d/ubuntu.sources
             mirror_sources=$(mktemp)
             trap 'rm -f -- "$mirror_sources"' EXIT
-            sed -E '/^URIs:[[:blank:]]/ s#([[:blank:]])https?://ports\.ubuntu\.com/ubuntu-ports(/?)([[:blank:]]|$)#\1https://mirrors.mit.edu/ubuntu-ports\2\3#g' "$ports_sources" > "$mirror_sources"
+            python3 .github/scripts/switch-ubuntu-ports.py "$ports_sources" > "$mirror_sources"
             if cmp -s "$ports_sources" "$mirror_sources"; then
               echo "The ARM mirror fallback requires a configured Ubuntu Ports URI." >&2
               exit 1

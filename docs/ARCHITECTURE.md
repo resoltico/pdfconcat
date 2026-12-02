@@ -239,6 +239,14 @@ used by Forms that borrow the page scope. Drawing-program scans and the backend
 resource parser share the exact inline-image boundary helper.
 See [drawing-program policy](PDF-POLICY.md#drawing-programs-and-resource-bindings).
 
+The strict source read enables two
+[duplicate-key exceptions](PDF-POLICY.md#parsing-and-numeric-precision). The
+reader records the original dictionary location when it collapses redundant
+ExtGState type entries. It retains each omitted classic-trailer Info occurrence
+as a separate edge for the original reference, signature ownership and
+optional-content checks. The adapter converts this evidence into located source
+findings. Strict reopening checks emitted objects with both exceptions disabled.
+
 Strict reopening compares named destination definitions, local action targets
 and their owning routes with the composed graph. Routes use ordered page,
 annotation and outline edges, plus the keys and indices of action slots. The

@@ -40,12 +40,12 @@ attests the archives, SBOMs, checksum manifest and both installers.
 Per-executable CycloneDX SBOMs list the linked modules for dependency and license
 audits. See the [asset verification command](docs/INSTALL.md#trust-and-verification).
 
-Tag builds create the asset set once. All seven native installer jobs qualify
-that set, including the archives containing ad hoc-signed Darwin executables,
-before the publisher can run.
-The publisher checks the same downloaded bytes and manifest, attests them, then
-creates the release without rebuilding or re-signing. Branch CI uses snapshot
-versions; it does not publish. GoReleaser's direct publisher is disabled.
+Release CI builds the asset set and compares it with an independent clean
+build for reproducibility. All seven native installer jobs qualify the first
+set, including the archives containing ad hoc-signed Darwin executables.
+The publisher checks those qualified bytes and their manifest, attests them
+and creates the release. Snapshot CI produces unpublished artifacts, and
+GoReleaser's direct publisher stays disabled.
 
 macOS executables have an [ad hoc signature](https://developer.apple.com/documentation/security/seccodesignatureflags/adhoc),
 which does not identify the publisher. PDFConcat has no Apple Developer ID
@@ -82,8 +82,8 @@ preserves eligible marks as static page artwork. Signature authentication
 requires the original and a separate validator.
 
 PDFConcat removes proved-empty optional-content settings by default. A plan can
-opt in to removing controls for a proved always-visible Form layer or a proved
-bare undeclared page wrapper.
+opt in to removing a proved-unused always-on group declaration, controls for a
+proved always-visible Form layer, or a proved bare undeclared page wrapper.
 Other confirmed visibility bindings and operators are refused. The
 [optional-content policy](docs/PDF-POLICY.md#optional-content) specifies the
 whole-source proof and the checks on reopened output.
@@ -96,7 +96,9 @@ not bypass page, content, encoding, signature, encryption or form safeguards.
 Its [classic-xref exception](docs/PDF-POLICY.md#narrow-classic-xref-input-tolerance)
 requires original-file proof that a zero-offset reference belongs exclusively
 to a discarded structure index.
-Source parsing is strict and semantic compatibility validation remains relaxed.
+Source parsing uses strict mode with bounded
+[source syntax exceptions](docs/PDF-POLICY.md#parsing-and-numeric-precision).
+Compatibility validation of the parsed PDF uses relaxed mode.
 Every original page-content stream must decode before selection, including
 omitted pages. Truncated/corrupt Flate programs are refused using independent
 EOF/checksum checks; encoded source data is not silently repaired. Decoder

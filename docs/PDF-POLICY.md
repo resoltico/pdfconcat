@@ -22,6 +22,7 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Effective cross-reference entry zero | Require a free entry after xref sections are resolved. Refuse an occupied entry as `source_damaged` |
 | Catalog version | Require a live object of the requested generation for an indirect `Version`. A live null supplies no override, and a valid newer version takes precedence over the header |
 | Parse/validation failure | Refuse `source_invalid`, with backend detail and object attribution when available |
+| Repeated dictionary keys | Refuse `source_invalid` outside the [source-only syntax exceptions](#parsing-and-numeric-precision) for redundant ExtGState type entries and repeated classic-trailer Info |
 | Unsupported structure or fidelity boundary | Refuse `source_unsupported` |
 | Unexpected backend failure, including recovered panics | Fail `source_processing_failed`; this does not establish source invalidity |
 | Content, ordinary annotations and links | Keep through upstream merge, subject to the limits below |
@@ -897,8 +898,8 @@ fitting and overlays create their own content. See
 Strict object reading rejects covered syntax defects, including duplicate keys
 outside the source exceptions below and non-name dictionary keys. Parsing does
 not certify complete PDF conformance or exclude lower-level reader recovery.
-Malformed cross-reference bookkeeping can still be normalized. Compatibility validation remains relaxed,
-so ancillary producer differences do not become blanket source refusals. Some
+Malformed cross-reference bookkeeping can still be normalized. Compatibility
+validation of the parsed PDF uses relaxed mode. Some
 legal comment-separated indirect-reference spellings remain unsupported and
 return `source_invalid`. Successful parsing or validation does not establish that
 arbitrary malformed input retains its meaning. The

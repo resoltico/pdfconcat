@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-02
+
 - Preserve the standard roles of pre-1.5 PDFs when composing them, including in packets with later effective versions. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Preserve eligible PDF 1.4 block asides as generic groups and warn about the lost aside role. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Refuse a declared null structure root or element K in effective PDF 2.0. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
@@ -13,11 +15,12 @@
 - Opt in to remove a proved-unused always-on visibility group at any supported source version while preserving drawing streams. [PDF policy](docs/PDF-POLICY.md#optional-content)
 - Remove proved-empty visibility settings below effective PDF 1.5. Locate version refusals for otherwise eligible Form controls and page wrappers. [PDF policy](docs/PDF-POLICY.md#optional-content)
 - Identify the original drawing stream and decoding reason when optional-content proof encounters damaged data or an unsupported encoding. [PDF policy](docs/PDF-POLICY.md#optional-content)
-- Collapse identical ExtGState Type entries and report locations when the object or object stream has a literal header at its xref offset. [PDF policy](docs/PDF-POLICY.md#parsing-and-numeric-precision)
+- Collapse identical ExtGState Type entries on unrecovered xrefs when the enclosing object has a literal header at its xref offset. [PDF policy](docs/PDF-POLICY.md#parsing-and-numeric-precision)
 - Omit repeated indirect Info entries from a single classic source trailer after checking every original reference. [PDF policy](docs/PDF-POLICY.md#parsing-and-numeric-precision)
 - Refuse xref stream rows whose identities conflict with the parsed stream header, including after a displaced seek. [PDF policy](docs/PDF-POLICY.md#parsing-and-numeric-precision)
 - Handle separator comments in indirect-object headers without interpreting digits or keywords within the comments. [PDF policy](docs/PDF-POLICY.md#parsing-and-numeric-precision)
 - Verify the local pdfcpu patch against the module requirement and use its verified identity in release SBOMs. Refresh reader and development dependencies.
+- Require successful package-index refreshes in Linux installer CI and retry Ubuntu ARM64 index failures on a consistent Ports mirror.
 
 ## [0.22.0] - 2026-11-23
 

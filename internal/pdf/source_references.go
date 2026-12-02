@@ -183,7 +183,7 @@ func checkRetainedSourceReferences(c context.Context, s *model.Context, origins 
 		if err != nil {
 			return err
 		}
-		part, err := captureStructurePart(view, root)
+		part, err := captureStructurePart(c, view, root)
 		if err != nil {
 			return err
 		}

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Preserve the standard roles of pre-1.5 PDFs when composing them, including in packets with later effective versions. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Preserve eligible PDF 1.4 block asides as generic groups and warn about the lost aside role. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Refuse a declared null structure root or element K in effective PDF 2.0. [PDF policy](docs/PDF-POLICY.md#structure-ownership)
 - Treat null optional structure fields and unused class-map entries as omitted, including during fitting and strict reopening. [PDF policy](docs/PDF-POLICY.md#structure-ownership)

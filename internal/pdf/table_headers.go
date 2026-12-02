@@ -98,7 +98,7 @@ func tableHeaderIDs(s *model.Context, attributes types.Dict) ([]string, error) {
 
 // Check against the retained hierarchy, not a possibly stale pre-selection
 // IDTree. Full validation separately proves IDTree/hierarchy equivalence.
-func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) error {
+func validateTableHeaders(c context.Context, s *model.Context, root, global types.Dict) error {
 	ids := map[string]types.Dict{}
 	err := structureElements(c, s, root["K"], nil, func(d types.Dict, _ types.Object) error {
 		if d["ID"] != nil {
@@ -120,12 +120,7 @@ func validateTableHeaders(c context.Context, s *model.Context, root types.Dict) 
 	if err != nil {
 		return err
 	}
-	loc := diag.PDFLocation{}
-	global, err := readRoleMap(c, s, root["RoleMap"], structureMapLocation(root, "RoleMap", loc))
-	if err != nil {
-		return err
-	}
-	spaces, err := readNamespaces(c, s, root, loc)
+	spaces, err := readNamespaces(c, s, root, diag.PDFLocation{})
 	if err != nil {
 		return err
 	}

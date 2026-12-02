@@ -73,7 +73,7 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 	if err != nil {
 		return err
 	}
-	bindings := structureBindings{roles: roles, classes: classes, spaces: spaces}
+	bindings := structureBindings{roles: roles.active, classes: classes, spaces: spaces, declaredDiv: roles.declaredDiv}
 	loc.Path = "StructTreeRoot.IDTree"
 	idTree, err := structureIDTree(c, s, root["IDTree"])
 	if err != nil {
@@ -352,7 +352,7 @@ func validateStructureGraph(c context.Context, s *model.Context, normal *structu
 		}
 	}
 	loc.Path = "StructTreeRoot.K.Headers"
-	if err = validateTableHeaders(c, s, root); err != nil {
+	if err = validateTableHeaders(c, s, root, roles.active); err != nil {
 		return err
 	}
 	if normal != nil {

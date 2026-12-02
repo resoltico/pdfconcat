@@ -16,11 +16,15 @@ import (
 	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
-// The default namespace is the PDF 1.7 vocabulary (ISO 32000-1 §14.8.4).
-// Explicit namespace roles retain their namespace's own vocabulary/mappings.
-var defaultRoles = strings.Fields("Document Part Art Sect Div BlockQuote Caption TOC TOCI Index NonStruct Private P H H1 H2 H3 H4 H5 H6 L LI Lbl LBody Table TR TH TD THead TBody TFoot Span Quote Note Reference BibEntry Code Link Annot Ruby RB RT RP Warichu WT WP Figure Formula Form")
+// Adobe PDF Reference 1.4 §9.7.4 defines the earlier Tagged PDF vocabulary.
+// PDF 1.5 added the remaining roles supported in the PDF 1.7 default namespace.
+var legacyDefaultRoles = strings.Fields("Document Part Art Sect Div BlockQuote Caption TOC TOCI Index NonStruct Private P H H1 H2 H3 H4 H5 H6 L LI Lbl LBody Table TR TH TD Span Quote Note Reference BibEntry Code Link Figure Formula Form")
+var addedDefaultRoles = strings.Fields("THead TBody TFoot Annot Ruby RB RT RP Warichu WT WP")
 
-func standardDefaultRole(name string) bool { return slices.Contains(defaultRoles, name) }
+func standardDefaultRole(version model.Version, name string) bool {
+	return slices.Contains(legacyDefaultRoles, name) ||
+		version >= model.V15 && slices.Contains(addedDefaultRoles, name)
+}
 
 // structureBindingValue distinguishes a live null from an invalid identity
 // before the backend can treat either as absent.
@@ -58,41 +62,47 @@ func readRoleMap(c context.Context, s *model.Context, raw types.Object, loc diag
 	return roles, nil
 }
 
-func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (types.Dict, namespaceSet, error) {
+type defaultRoleBindings struct {
+	active      types.Dict
+	declaredDiv bool
+}
+
+func structureRoleMaps(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (defaultRoleBindings, namespaceSet, error) {
 	roles, err := defaultRoleMap(c, s, root, loc)
 	if err != nil {
-		return nil, namespaceSet{}, err
+		return defaultRoleBindings{}, namespaceSet{}, err
 	}
 	spaces, err := readNamespaces(c, s, root, loc)
 	if err != nil {
-		return nil, namespaceSet{}, err
+		return defaultRoleBindings{}, namespaceSet{}, err
 	}
 	for _, ref := range spaces.discoveryOrder {
 		space := spaces.definitions[ref]
 		for _, name := range slices.Sorted(maps.Keys(space.roles)) {
-			if _, err := resolveNamespaceRole(c, s, spaces, roles, namespaceRole{namespace: ref, name: name}); err != nil {
-				return nil, namespaceSet{}, structureAt(err, mapEntryLocation(space.mapLocation, name))
+			if _, err := resolveNamespaceRole(c, s, spaces, roles.active, namespaceRole{namespace: ref, name: name}); err != nil {
+				return defaultRoleBindings{}, namespaceSet{}, structureAt(err, mapEntryLocation(space.mapLocation, name))
 			}
 		}
 	}
 	return roles, spaces, nil
 }
 
-// defaultRoleMap checks declaration shape before any element can propose a repair.
-func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (types.Dict, error) {
+// defaultRoleMap verifies every declaration, then selects the bindings
+// that apply in this document's effective version before any source repair.
+func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc diag.PDFLocation) (defaultRoleBindings, error) {
 	loc = structureMapLocation(root, "RoleMap", loc)
 	roles, err := readRoleMap(c, s, root["RoleMap"], loc)
 	if err != nil {
-		return nil, err
+		return defaultRoleBindings{}, err
 	}
 	names := slices.Sorted(maps.Keys(roles))
 	for _, name := range names {
 		if err := c.Err(); err != nil {
-			return nil, err
+			return defaultRoleBindings{}, err
 		}
 		target, ok := roles[name].(types.Name)
 		if !ok || target == "" {
-			return nil, structureAt(errors.New("role map target must be a name"), mapEntryLocation(loc, name))
+			return defaultRoleBindings{}, structureAt(errors.New("role map target must be a name"), mapEntryLocation(loc, name))
 		}
 	}
 	// Check cycles even in declarations that no element uses.
@@ -101,10 +111,10 @@ func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc di
 		path := map[string]bool{}
 		for roles[name] != nil && !checked[name] {
 			if err := c.Err(); err != nil {
-				return nil, err
+				return defaultRoleBindings{}, err
 			}
 			if path[name] {
-				return nil, structureAt(errors.New("cyclic structure role map"), mapEntryLocation(loc, name))
+				return defaultRoleBindings{}, structureAt(errors.New("cyclic structure role map"), mapEntryLocation(loc, name))
 			}
 			path[name] = true
 			target, _ := roles[name].(types.Name) // The declaration shape was checked above.
@@ -112,7 +122,18 @@ func defaultRoleMap(c context.Context, s *model.Context, root types.Dict, loc di
 		}
 		maps.Copy(checked, path)
 	}
-	return roles, nil
+	bindings := defaultRoleBindings{active: roles, declaredDiv: roles["Div"] != nil}
+	version := s.XRefTable.Version()
+	// ISO 32000-1 §14.7.3 Note 3: before PDF 1.5, standard types end a
+	// role-map chain. Remove their bindings so import cannot reactivate them.
+	if version < model.V15 {
+		for name := range roles {
+			if standardDefaultRole(version, name) {
+				delete(roles, name)
+			}
+		}
+	}
+	return bindings, nil
 }
 
 func structureMapLocation(d types.Dict, key string, loc diag.PDFLocation) diag.PDFLocation {
@@ -131,6 +152,7 @@ func mapEntryLocation(loc diag.PDFLocation, name string) diag.PDFLocation {
 type structureBindings struct {
 	roles, classes types.Dict
 	spaces         namespaceSet
+	declaredDiv    bool
 }
 
 func (b structureBindings) validateElement(c context.Context, s *model.Context, d types.Dict, ref types.IndirectRef, parent types.Object, normal *structureNormalization) error {
@@ -156,7 +178,7 @@ func (b structureBindings) validateElement(c context.Context, s *model.Context, 
 		}
 		normal.emphasis = append(normal.emphasis, emphasisNormalization{element: d, role: role, site: roleSite})
 	case unmappedSourceRole && role == "Aside" && s.XRefTable.Version() == model.V14:
-		if b.roles["Div"] != nil {
+		if b.declaredDiv {
 			return structureAt(errors.New("aside cannot be normalized because Div is remapped"), *roleSite.location())
 		}
 		normal.asides = append(normal.asides, asideNormalization{element: d, parent: parent, site: roleSite})

@@ -239,7 +239,7 @@ func resolveNamespaceRole(c context.Context, s *model.Context, spaces namespaceS
 		value := mapping[current.name]
 		if value == nil {
 			ns := spaces.name(current.namespace)
-			if current.name == "" || ns == pdf17StructureNamespace && !standardDefaultRole(current.name) ||
+			if current.name == "" || ns == pdf17StructureNamespace && !standardDefaultRole(s.XRefTable.Version(), current.name) ||
 				ns == pdf20StructureNamespace && !standardPDF20Role(current.name) {
 				return namespaceRole{}, fmt.Errorf("structure role %q has no binding in namespace %q", current.name, ns)
 			}

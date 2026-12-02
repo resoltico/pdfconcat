@@ -135,7 +135,11 @@ func pruneStructure(c context.Context, s *model.Context) (err error) {
 	if err = pruneStructurePages(c, s, root, kept); err != nil {
 		return err
 	}
-	if err = validateTableHeaders(c, s, root); err != nil {
+	roles, err := defaultRoleMap(c, s, root, diag.PDFLocation{})
+	if err != nil {
+		return err
+	}
+	if err = validateTableHeaders(c, s, root, roles.active); err != nil {
 		return pdfFailure(diag.SourceUnsupported, diag.TheSelectedStructureCannotPreserveTableHeaderAssociationsIncludeThe(), err)
 	}
 	return nil
@@ -174,12 +178,13 @@ func fitStructure(c context.Context, s *model.Context, page types.IndirectRef, f
 // structurePart remains a backend graph; no object identities escape to core.
 type structurePart struct {
 	root     types.Dict
+	roles    types.Dict
 	language types.Object
 }
 
-// captureStructurePart detaches the catalog language from its mutable catalog
-// and object table before this context becomes the destination or is remapped.
-func captureStructurePart(s *model.Context, root types.Dict) (structurePart, error) {
+// Capture source-version role bindings and catalog language before the
+// context or its object numbers are changed by assembly.
+func captureStructurePart(c context.Context, s *model.Context, root types.Dict) (structurePart, error) {
 	part := structurePart{root: root}
 	if root == nil {
 		return part, nil
@@ -189,6 +194,11 @@ func captureStructurePart(s *model.Context, root types.Dict) (structurePart, err
 		return part, err
 	}
 	part.language, err = s.Dereference(catalog["Lang"])
+	if err != nil {
+		return part, err
+	}
+	roles, err := defaultRoleMap(c, s, root, diag.PDFLocation{})
+	part.roles = roles.active
 	return part, err
 }
 
@@ -224,10 +234,7 @@ func combineStructure(c context.Context, s *model.Context, parts []structurePart
 			continue
 		}
 		prefix := fmt.Sprintf("PC%d_", i+1)
-		rm, e := readRoleMap(c, s, part.root["RoleMap"], structureMapLocation(part.root, "RoleMap", diag.PDFLocation{}))
-		if e != nil {
-			return e
-		}
+		rm := part.roles
 		cm, e := s.DereferenceDict(part.root["ClassMap"])
 		if e != nil {
 			return e

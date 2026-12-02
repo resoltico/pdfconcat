@@ -139,7 +139,8 @@ func TestAsideFallbackRefusesUnsupportedSourceShapes(t *testing.T) {
 			d.Objs[8] = bytes.ReplaceAll(d.Objs[8], []byte("/S /Art"), []byte("/S /P"))
 		}},
 		{"parent alias to inline", "ordinary grouping parent", func(d *pdffixture.Doc) {
-			admissionEntry(d, 6, "/RoleMap << /Art /P >>")
+			d.Objs[8] = bytes.ReplaceAll(d.Objs[8], []byte("/S /Art"), []byte("/S /Article"))
+			admissionEntry(d, 6, "/RoleMap << /Article /P >>")
 		}},
 		{"unsupported child", "only paragraph or heading children", func(d *pdffixture.Doc) {
 			d.Objs[9] = bytes.ReplaceAll(d.Objs[9], []byte("/S /P"), []byte("/S /NonStruct"))

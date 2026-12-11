@@ -315,7 +315,7 @@ func checkOverflowError(t *testing.T, tc overflowCase, err error) {
 		t.Errorf("error carries %d findings, want %d", len(overflow.Findings), len(tc.kinds))
 	}
 
-	if !strings.Contains(err.Error(), string(tc.kinds[0])) || !strings.Contains(err.Error(), `"allow"`) {
+	if !strings.Contains(err.Error(), string(tc.kinds[0])) {
 		t.Errorf(messageValueFormat, err)
 	}
 }

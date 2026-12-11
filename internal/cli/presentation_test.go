@@ -269,19 +269,24 @@ func TestPDFDiagnosticDetailsAreSafeAndRemainInJSON(t *testing.T) {
 	}
 }
 
-func TestCLIAddsSyntaxToCoreRequirements(t *testing.T) {
-	for _, tc := range []struct{ code, hint string }{
-		{"output_required", "-o FILE"}, {"page_size_required", "--fit-to SIZE"},
-		{"output_exists", ""}, {"report_exists", ""},
+func TestCLIRendersCatalogRemedyWithoutChoosingOne(t *testing.T) {
+	for _, tc := range []struct{ code, remedy string }{
+		{"output_required", "Give an output path."}, {"page_size_required", ""}, {"output_exists", ""},
 	} {
 		r := newResult(t, "build")
-		r.Diagnostics = []app.Diagnostic{diagnostic(t, "error", tc.code, "Core requirement.")}
+		d := diagnostic(t, "error", tc.code, "Core requirement.")
+		d.Remedy = tc.remedy
+		r.Diagnostics = []app.Diagnostic{d}
 		var stdout, stderr bytes.Buffer
 		if err := cli.Render(&stdout, &stderr, r, false); err != nil {
 			t.Fatal(err)
 		}
-		if (tc.hint == "" && strings.Contains(stderr.String(), "--overwrite")) || !strings.Contains(stderr.String(), tc.hint) {
-			t.Fatalf("unexpected CLI hint: %q", stderr.String())
+		line := stderr.String()
+		if tc.remedy != "" && !strings.Contains(line, "Core requirement. Remedy: "+tc.remedy) {
+			t.Fatalf("remedy not framed: %q", line)
+		}
+		if tc.remedy == "" && strings.Contains(line, "Remedy:") || strings.Contains(line, "-o FILE") || strings.Contains(line, "--fit-to") {
+			t.Fatalf("interface chose a remedy: %q", line)
 		}
 		if r.Diagnostics[0].Message != "Core requirement." {
 			t.Fatal("renderer changed core diagnostics")

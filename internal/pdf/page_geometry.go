@@ -32,7 +32,7 @@ func readRectangle(s *model.Context, obj types.Object) (*types.Rectangle, error)
 		return nil, err
 	}
 	if len(a) != 4 {
-		return nil, refuse(diag.SourceInvalid, diag.ARectangleMustContainFourCoordinates())
+		return nil, refuse(diag.SourceInvalid, diag.RectangleCoordinates())
 	}
 	r, err := s.RectForArray(a)
 	if err != nil {
@@ -97,7 +97,7 @@ func applyPageAttrs(s *model.Context, dict types.Dict, attrs model.InheritedPage
 				return attrs, err
 			}
 			if math.IsNaN(angle) || math.IsInf(angle, 0) || math.Mod(angle, 90) != 0 {
-				return attrs, refuse(diag.SourceInvalid, diag.PageRotationMustBeAFiniteMultipleOfDegrees())
+				return attrs, refuse(diag.SourceInvalid, diag.PageRotationInvalid())
 			}
 			attrs.Rotate = int(math.Mod(angle, 360))
 		case "Resources":
@@ -142,11 +142,11 @@ func geometriesForPages(c context.Context, s *model.Context, pages []pageRef) ([
 			return nil, err
 		}
 		if attrs.MediaBox == nil {
-			return nil, invalid(diag.PageHasNoEffectiveMediaBox())
+			return nil, invalid(diag.PageWithoutMediaBox())
 		}
 		box := effectivePageBox(&attrs)
 		if !validPhysicalDimension(box.Width()) || !validPhysicalDimension(box.Height()) {
-			return nil, invalid(diag.PageSEffectiveCropBoxMediaBoxFrameMustHaveFinitePositive())
+			return nil, invalid(diag.PageFrameInvalid())
 		}
 		unit := 1.0
 		value, err := s.Dereference(page.dict["UserUnit"])
@@ -160,17 +160,17 @@ func geometriesForPages(c context.Context, s *model.Context, pages []pageRef) ([
 		case types.Float:
 			unit = float64(n)
 		default:
-			return nil, invalid(diag.PageUserUnitMustBeAFinitePositiveNumber())
+			return nil, invalid(diag.PageUserUnitInvalid())
 		}
 		if !validPhysicalDimension(unit) {
-			return nil, invalid(diag.PageUserUnitMustBeAFinitePositiveNumber())
+			return nil, invalid(diag.PageUserUnitInvalid())
 		}
 		width, height := box.Width()*unit, box.Height()*unit
 		if attrs.Rotate%180 != 0 {
 			width, height = height, width
 		}
 		if !validPhysicalDimension(width) || !validPhysicalDimension(height) {
-			return nil, invalid(diag.PageMustHaveFinitePositiveDisplayedPhysicalDimensions())
+			return nil, invalid(diag.PageDimensionsInvalid())
 		}
 		result = append(result, pageGeometry{pageRef: page, attrs: attrs, box: box, unit: unit, size: packet.Size{Width: width, Height: height}})
 	}

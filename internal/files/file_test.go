@@ -591,3 +591,35 @@ func TestStageRefusesSubstitutedName(t *testing.T) {
 		})
 	}
 }
+
+// TestStageAbortWithBrokenHandleFallsBackToEarlierIdentity keeps cleanup
+// working when the handle can no longer be observed, while still refusing a
+// name the earlier observation does not identify.
+func TestStageAbortWithBrokenHandleFallsBackToEarlierIdentity(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stale=%t", stale), func(t *testing.T) {
+			if stale {
+				stubStageIdentity(t, 1)
+			}
+			stage, err := Create(filepath.Join(t.TempDir(), "out.pdf"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := stage.Close(); err != nil {
+				t.Fatal(err)
+			}
+			err = stage.Abort()
+			_, statErr := os.Lstat(stage.Path())
+			if stale {
+				if err == nil || !strings.Contains(err.Error(), "no longer identifies") || statErr != nil {
+					t.Fatalf("unverified name removed: %v %v", err, statErr)
+				}
+				_ = os.Remove(stage.Path())
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "close staged file") || !errors.Is(statErr, fs.ErrNotExist) {
+				t.Fatalf("broken handle prevented cleanup: %v %v", err, statErr)
+			}
+		})
+	}
+}

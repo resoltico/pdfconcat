@@ -25,17 +25,17 @@ func TestIODiagnosticSeparatesPublicTargetFromNativeStagingDetail(t *testing.T) 
 		&os.LinkError{Op: "rename", Old: staged, New: public, Err: fs.ErrPermission},
 	} {
 		d := ioDiagnostic(diag.ReportWriteFailed, cause, public)
-		if d.File != public || !strings.Contains(d.Message, "Report writing or publication") || strings.Contains(d.Message, staged) || !strings.Contains(d.Detail, staged) {
+		if d.File != public || d.Message != "Writing or publishing the report failed." || !strings.Contains(d.Detail, staged) {
 			t.Fatalf("public context or native evidence lost: %+v", d)
 		}
-		if !strings.Contains(d.Message, "does not exist") && !strings.Contains(d.Message, "permission denied") {
+		if !strings.Contains(d.Detail, "does not exist") && !strings.Contains(d.Detail, "permission denied") {
 			t.Fatalf("native cause hidden: %+v", d)
 		}
 	}
-	if d := ioDiagnostic(diag.OutputPublishFailed, &fs.PathError{Op: "sync", Path: "/chosen", Err: fs.ErrPermission}, "/chosen/packet.pdf"); !strings.Contains(d.Message, "publication reported an error") {
+	if d := ioDiagnostic(diag.OutputPublishFailed, &fs.PathError{Op: "sync", Path: "/chosen", Err: fs.ErrPermission}, "/chosen/packet.pdf"); d.Message != "Publishing the output PDF failed." {
 		t.Fatal("publication error falsely described as absence", d)
 	}
-	if d := ioDiagnostic(diag.PlanUnreadable, errors.New("reader failed"), "<stdin>"); d.File != "" || d.Message != "Cannot read plan: reader failed." {
+	if d := ioDiagnostic(diag.PlanUnreadable, errors.New("reader failed"), "<stdin>"); d.File != "" || d.Message != "Cannot read the plan." || d.Detail != "reader failed" {
 		t.Fatal(d)
 	}
 	if d := ioDiagnostic(diag.SourceUnreadable, context.Canceled, "/source.pdf"); d.Code != diag.Interrupted || d.File != "/source.pdf" {
@@ -80,11 +80,11 @@ func TestPublicationDiagnosesLateDestinationCollision(t *testing.T) {
 			facts.Exists, facts.Regular = true, true
 			preflight := packet.CheckDestination(facts)
 			if d.Code != tc.code || diag.Outcome([]diag.Diagnostic{d}) != "invalid" || len(preflight) != 1 ||
-				preflight[0].Code != d.Code || d.File != path || strings.Contains(d.Message, "--overwrite") {
+				preflight[0].Code != d.Code || d.File != path || strings.Contains(d.Remedy, "--overwrite") {
 				t.Fatal(d, preflight)
 			}
 			if tc.known {
-				if !strings.Contains(d.Message, "Choose a new path") || !strings.Contains(preflight[0].Message, "--overwrite") {
+				if !strings.Contains(d.Remedy, "Choose a new path") || !strings.Contains(preflight[0].Remedy, "--overwrite") {
 					t.Fatal(d, preflight)
 				}
 			} else if d.Message != preflight[0].Message || !strings.Contains(d.Message, "plan inputs are unknown") {

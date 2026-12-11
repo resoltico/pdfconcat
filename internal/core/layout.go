@@ -8,7 +8,7 @@ import "github.com/resoltico/pdfconcat/internal/core/diag"
 // Resolve maps the cached declaration traversal to physical spans.
 func Resolve(j Plan, facts []SourceFacts, contentsCount int) (Layout, []diag.Diagnostic) {
 	if !j.admitted {
-		return Layout{}, []diag.Diagnostic{diag.New(diag.SourceProcessingFailed, "Plan has not been admitted.")}
+		return Layout{}, []diag.Diagnostic{diag.Report(diag.SourceProcessingFailed, diag.PlanNotAdmitted())}
 	}
 	fitPolicy := j.Fitting()
 	layout := Layout{Language: j.Language(), Fitting: fitPolicy, PageNumbers: j.PageNumbers()}
@@ -22,7 +22,7 @@ func Resolve(j Plan, facts []SourceFacts, contentsCount int) (Layout, []diag.Dia
 	leaves := j.Leaves()
 	for _, leaf := range leaves {
 		if leaf.Kind == PartSource && (leaf.Index < 0 || leaf.Index >= len(facts)) {
-			return layout, []diag.Diagnostic{diag.New(diag.SourceProcessingFailed, "Source inspection facts are unavailable.", leaf.Ref)}
+			return layout, []diag.Diagnostic{diag.Report(diag.SourceProcessingFailed, diag.SourceFactsUnavailable(), leaf.Ref)}
 		}
 	}
 	var sourceSize, physicalSize Size
@@ -35,46 +35,46 @@ func Resolve(j Plan, facts []SourceFacts, contentsCount int) (Layout, []diag.Dia
 		}
 	}
 	var active []int
-	add := func(code diag.Code, message, pointer string) {
-		ds = append(ds, diag.New(code, message, pointer))
+	add := func(code diag.Code, e diag.Explanation, pointer string) {
+		ds = append(ds, diag.Report(code, e, pointer))
 	}
 	canvas := func(size Size, pointer string, padding bool) bool {
-		message := "Page size must come from a source, an explicit page size, or a fitting size."
+		message := diag.PageSizeUnavailable()
 		code := diag.PageSizeRequired
 		switch {
 		case size == (Size{}):
 		case !(size.Width >= 1) || !(size.Height >= 1):
-			code, message = diag.PlanValue, "Inherited generated-page sides must be at least 1 point; give an explicit size."
+			code, message = diag.PlanValue, diag.InheritedPageSideTooSmall()
 		case size.Width > MaxSide || size.Height > MaxSide:
-			code, message = diag.PageSizeTooLarge, "Inherited page exceeds 14400 points; give an explicit size."
+			code, message = diag.PageSizeTooLarge, diag.InheritedPageTooLarge()
 		default:
 			return true
 		}
 		if padding {
-			message = "The preceding physical page cannot supply a supported odd-start blank; fit the packet or omit odd alignment."
+			message = diag.OddStartPaddingUnsupported()
 		}
 		add(code, message, pointer)
 		return false
 	}
 	emit := func(leaf Leaf, padding bool) {
 		if layout.TotalPages == MaxPageIndex {
-			add(diag.PlanLimit, "Packet exceeds the supported page-index range.", leaf.Ref)
+			add(diag.PlanLimit, diag.PacketPageIndexLimit(), leaf.Ref)
 			return
 		}
 		p := Part{Leaf: leaf, FirstPage: layout.TotalPages + 1}
 		if leaf.Kind == PartSource {
 			f, ok := source(leaf)
 			if !ok {
-				add(diag.SourceProcessingFailed, "Source inspection facts are unavailable.", leaf.Ref)
+				add(diag.SourceProcessingFailed, diag.SourceFactsUnavailable(), leaf.Ref)
 				return
 			}
 			if f.Pages < 1 {
-				add(diag.SourceInvalid, "A source must contain at least one retained page.", leaf.Ref)
+				add(diag.SourceInvalid, diag.SourceWithoutPages(), leaf.Ref)
 				return
 			}
 			p.Pages = f.Pages
 			if int64(p.Pages) > MaxPageIndex-layout.TotalPages {
-				add(diag.PlanLimit, "Packet exceeds the supported page-index range.", leaf.Ref)
+				add(diag.PlanLimit, diag.PacketPageIndexLimit(), leaf.Ref)
 				return
 			}
 			ranges := f.Selection
@@ -84,20 +84,20 @@ func Resolve(j Plan, facts []SourceFacts, contentsCount int) (Layout, []diag.Dia
 			var selected int64
 			for _, span := range ranges {
 				if span.First < 1 || span.Last < span.First || int64(span.Last-span.First) >= MaxPageIndex-selected {
-					add(diag.PlanLimit, "Selected source page count exceeds the supported page-index range.", leaf.Ref)
+					add(diag.PlanLimit, diag.SelectedPagesPageIndexLimit(), leaf.Ref)
 					return
 				}
 				p.Mapping = append(p.Mapping, SourceMapping{SourceFirst: span.First, SourceLast: span.Last, OutputFirst: p.FirstPage + selected})
 				selected += int64(span.Last-span.First) + 1
 			}
 			if selected != int64(p.Pages) {
-				add(diag.SourceProcessingFailed, "Selected source ranges and page count disagree.", leaf.Ref)
+				add(diag.SourceProcessingFailed, diag.SourceSelectionDisagrees(), leaf.Ref)
 				return
 			}
 			sourceSize = f.LastSize
 			fit, err := DecideFit(f.LastSize, fitPolicy)
 			if err != nil {
-				add(diag.SourceProcessingFailed, err.Error(), leaf.Ref)
+				add(diag.SourceProcessingFailed, diag.Cause(err), leaf.Ref)
 				return
 			}
 			physicalSize = fit.Output
@@ -123,19 +123,19 @@ func Resolve(j Plan, facts []SourceFacts, contentsCount int) (Layout, []diag.Dia
 				return
 			}
 			if p.Pages < 1 || p.Pages > MaxGeneratedPages || layout.GeneratedPages+int64(p.Pages) > MaxGeneratedPages {
-				add(diag.PlanLimit, "Generated pages exceed 100000 or the contents page count is unavailable.", leaf.Ref)
+				add(diag.PlanLimit, diag.GeneratedPagesLimit(), leaf.Ref)
 				return
 			}
 			fit, err := DecideFit(p.Size, fitPolicy)
 			if err != nil {
-				add(diag.SourceProcessingFailed, err.Error(), leaf.Ref)
+				add(diag.SourceProcessingFailed, diag.Cause(err), leaf.Ref)
 				return
 			}
 			p.OutputSize = fit.Output
 			physicalSize = p.OutputSize
 		}
 		if int64(p.Pages) > MaxPageIndex-layout.TotalPages {
-			add(diag.PlanLimit, "Packet exceeds the supported page-index range.", leaf.Ref)
+			add(diag.PlanLimit, diag.PacketPageIndexLimit(), leaf.Ref)
 			return
 		}
 		layout.TotalPages += int64(p.Pages)
@@ -182,7 +182,7 @@ func Resolve(j Plan, facts []SourceFacts, contentsCount int) (Layout, []diag.Dia
 		return Layout{}, ds
 	}
 	if err := resolveNumbering(&layout); err != nil {
-		return Layout{}, []diag.Diagnostic{diag.New(diag.PlanValue, err.Error(), "/page_numbers")}
+		return Layout{}, []diag.Diagnostic{diag.Report(diag.PlanValue, diag.Cause(err), "/page_numbers")}
 	}
 	return layout, nil
 }

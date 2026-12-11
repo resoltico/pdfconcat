@@ -83,7 +83,7 @@ func TestResolveCanvasesAndRanges(t *testing.T) {
 		t.Fatalf("fit %+v %+v", layout, ds)
 	}
 	_, ds = resolvePacket(newPlan("", nil, nil, PageStyle{}, []Item{&PageItem{Style: inherited, Count: 1}}), nil, 0)
-	if len(ds) != 1 || ds[0].Code != diag.PageSizeRequired || !strings.Contains(ds[0].Message, "explicit page size") || !strings.Contains(ds[0].Message, "fitting size") {
+	if len(ds) != 1 || ds[0].Code != diag.PageSizeRequired || !strings.Contains(ds[0].Remedy, "explicit page size") || !strings.Contains(ds[0].Remedy, "fitting size") {
 		t.Fatal(ds)
 	}
 	facts["source"] = SourceFacts{Pages: 1, FirstSize: Size{Width: 14401, Height: 300}, LastSize: b}
@@ -214,7 +214,7 @@ func TestPaddingUsesPreviousPhysicalSheetWhileOtherPagesUseSourceNeighbor(t *tes
 	facts["source"] = SourceFacts{Pages: 1, FirstSize: sourceSize, LastSize: Size{Width: .5, Height: 200}}
 	j = newPlan("", nil, nil, PageStyle{}, []Item{&SourceItem{Ref: "source", Path: "input"}, &GroupItem{Ref: "boundary", StartOn: "odd", Items: []Item{explicitPage("body", sourceSize, 1)}}})
 	layout, ds := resolvePacket(newPlan(j.Output(), j.Fitting(), j.PageNumbers(), j.PageDefaults(), j.Items()), facts, 0)
-	if len(ds) != 1 || ds[0].Items[0] != "boundary" || !strings.Contains(ds[0].Message, "fit") || len(layout.Parts) != 0 {
+	if len(ds) != 1 || ds[0].Items[0] != "boundary" || !strings.Contains(ds[0].Remedy, "Fit") || len(layout.Parts) != 0 {
 		t.Fatalf("unusable parity canvas: %+v %+v", layout, ds)
 	}
 }

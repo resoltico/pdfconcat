@@ -264,8 +264,8 @@ func TestZeroOffsetDiscardHintCheckAndBuild(t *testing.T) {
 				d := r.Diagnostics[0]
 				if d.Code.String() != "source_invalid" || d.File != source || len(d.Items) != 1 || d.PDFLocation == nil ||
 					d.PDFLocation.Object != 6 || d.PDFLocation.Path != "ParentTree" ||
-					!strings.Contains(d.Message, `v11 plan with "structure": "discard"`) ||
-					!strings.Contains(d.Message, "untagged output for the whole packet") ||
+					!strings.Contains(d.Remedy, `v11 plan with "structure": "discard"`) ||
+					!strings.Contains(d.Remedy, "untagged output for the whole packet") ||
 					!strings.Contains(d.Detail, "original reference to zero-offset object 7") {
 					t.Fatal(raw)
 				}
@@ -393,8 +393,8 @@ func TestDefaultSignatureRefusalOffersConditionalPlanGuidance(t *testing.T) {
 		}
 		d := result.Diagnostics[0]
 		if d.Code.String() != "source_signed" || d.PDFLocation == nil || d.PDFLocation.Object != 6 ||
-			d.PDFLocation.Path != "Object" || !strings.Contains(d.Detail, `"signatures": "discard"`) ||
-			!strings.Contains(d.Detail, "whether the source qualifies") {
+			d.PDFLocation.Path != "Object" || !strings.Contains(d.Remedy, `"signatures": "discard"`) ||
+			!strings.Contains(d.Remedy, "whether the source qualifies") {
 			t.Fatalf("structured refusal lost reason, guidance or location: %+v", d)
 		}
 	}

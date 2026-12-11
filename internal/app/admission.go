@@ -129,7 +129,7 @@ func admit(ctx context.Context, req Request) *admission {
 		return a
 	}
 	if !epochValid && declared.Timestamp() == nil {
-		a.diagnostics = append(a.diagnostics, diag.Report(diag.PlanValue, diag.EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough()))
+		a.diagnostics = append(a.diagnostics, diag.Report(diag.PlanValue, diag.SourceDateEpochRange()))
 	}
 	a.roles.InputsKnown = true
 	seenInputs := map[string]bool{}
@@ -144,7 +144,7 @@ func admit(ctx context.Context, req Request) *admission {
 	}
 	a.roles.Output = declared.Output()
 	if req.Operation == Build && a.roles.Output == "" {
-		a.diagnostics = append(a.diagnostics, diag.Report(diag.OutputRequired, diag.AnOutputDestinationIsRequiredForBuild()))
+		a.diagnostics = append(a.diagnostics, diag.Report(diag.OutputRequired, diag.OutputDestinationRequired()))
 	}
 	a.plan = &declared
 	refusals := a.roles.Check()
@@ -188,7 +188,7 @@ func directPlan(items Items, base string, overrides ...packet.PlanOverrides) (pa
 			} else if source, ok := item.(SourceItem); ok {
 				ref = source.Ref
 			}
-			ds = append(ds, diag.Report(diag.PlanLimit, diag.DirectItemsExceedTheAuthoredItemOrGeneratedPageBudget(), ref))
+			ds = append(ds, diag.Report(diag.PlanLimit, diag.DirectItemsOverBudget(), ref))
 			break
 		}
 		if isBlank {

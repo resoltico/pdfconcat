@@ -104,7 +104,7 @@ func TestStructureAdmissionDiscardPrecedesSemanticValidation(t *testing.T) {
 				t.Fatalf("preserve accepted malformed hierarchy: %+v", ds)
 			}
 			finding := admissionError(t, ds)
-			if finding.PDFLocation == nil || finding.PDFLocation.Object < 1 || finding.PDFLocation.Path == "" || !strings.Contains(strings.ToLower(finding.Message), "discard") {
+			if finding.PDFLocation == nil || finding.PDFLocation.Object < 1 || finding.PDFLocation.Path == "" || !strings.Contains(strings.ToLower(finding.Remedy), "discard") {
 				t.Fatalf("missing structure location/remedy: %+v", finding)
 			}
 			before := parsedFixture(t, d)

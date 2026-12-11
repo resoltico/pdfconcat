@@ -21,7 +21,7 @@ func CheckCompatibility(a Assembly) Compatibility {
 	result := Compatibility{version: model.V17}
 	for _, part := range a.Parts {
 		if part.Kind == packet.PartSource && (part.Occurrence == nil || part.Occurrence.File == nil || part.Occurrence.Facts == nil) {
-			d := diag.Report(diag.SourceProcessingFailed, diag.SourceOccurrenceFactsAreUnavailable(), part.Ref)
+			d := diag.Report(diag.SourceProcessingFailed, diag.OccurrenceFactsUnavailable(), part.Ref)
 			d.File = part.Source
 			result.Diagnostics = append(result.Diagnostics, d)
 		}
@@ -62,7 +62,7 @@ func CheckCompatibility(a Assembly) Compatibility {
 		authoredDepth := authoredDepths[p.Owner]
 		// The backend counts the first native item at depth zero.
 		if authoredDepth+selected.OutlineDepth > model.DefaultResourceLimits().MaxRecursionDepth+1 {
-			add(diag.SourceOutlineDepthUnsupported, diag.AuthoredSectionsAndImportedBookmarksExceedThePDFBackendS())
+			add(diag.SourceOutlineDepthUnsupported, diag.OutlineTooDeep())
 		}
 		if !fittingOwnsSelection(selected, a.Fitting, f.Pages) {
 			add(diag.SourceProcessingFailed, diag.SourceOccurrenceGeometryIsInconsistent())
@@ -75,7 +75,7 @@ func CheckCompatibility(a Assembly) Compatibility {
 		}
 		if f.HasFields {
 			if defaults != "" && defaults != f.FormDefaultsDigest {
-				add(diag.SourceFormUnsupported, diag.NonemptyFormsRequireIdenticalResolvedDRDAQRepresentationsThese())
+				add(diag.SourceFormUnsupported, diag.FormDefaultsDiffer())
 			} else {
 				defaults = f.FormDefaultsDigest
 			}

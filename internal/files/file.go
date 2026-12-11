@@ -21,7 +21,7 @@ type Staged struct {
 	target, temp   string
 	parent         *os.Root
 	parentIdentity fs.FileInfo
-	fileIdentity   fs.FileInfo // observed through the handle after the final sync
+	fileIdentity   fs.FileInfo // the latest observation through the owned handle
 	name           string
 	creationMode   fs.FileMode
 	mode           fs.FileMode
@@ -71,11 +71,13 @@ func Create(target string) (*Staged, error) {
 	result := &Staged{File: f, target: target, temp: filepath.Join(parentPath, name),
 		parent: parent, parentIdentity: parentIdentity, name: name}
 	// Some filesystems assign the final identity only when data is allocated, so
-	// the identity is observed at commit or abort, never here.
+	// commit and abort observe it again after the final sync. This first
+	// observation remains only when a later one cannot be made.
 	info, err := statStage(f)
 	if err != nil {
 		return nil, errors.Join(err, result.Abort())
 	}
+	result.fileIdentity = info
 	result.creationMode = info.Mode().Perm()
 	result.mode = result.creationMode
 	if existing != nil {
@@ -203,19 +205,21 @@ func noReplaceFailure(err error) error {
 
 // Abort closes/removes only the owned temporary name, never the target.
 func (f *Staged) Abort() error {
-	var observed error
 	if !f.closed {
 		// Sync settles a delayed allocation so the name and handle agree. A
-		// failed sync (for example a full disk) does not prevent cleanup.
+		// failed sync (for example a full disk) or observation (a broken
+		// handle) does not prevent cleanup: removal then relies on the earlier
+		// observation and still refuses a name that no longer matches it.
 		_ = f.Sync()
-		observed = f.observeIdentity()
+		_ = f.observeIdentity()
 	}
-	return errors.Join(observed, f.closeFile(), f.removeOwnedName(), f.closeParent())
+	return errors.Join(f.closeFile(), f.removeOwnedName(), f.closeParent())
 }
 
 // observeIdentity records the owned file's identity through its open handle.
-// It runs after the final sync and immediately before close, when allocation
-// is settled and the handle still proves which file this stage wrote.
+// Commit and abort call it after the final sync and immediately before close,
+// when allocation is settled and the handle still proves which file this
+// stage wrote. A failed observation keeps the previous one.
 func (f *Staged) observeIdentity() error {
 	info, err := statStage(f.File)
 	if err != nil {
@@ -240,9 +244,6 @@ func (f *Staged) checkOwnedName() error {
 	info, err := f.parent.Lstat(f.name)
 	if err != nil {
 		return err
-	}
-	if f.fileIdentity == nil {
-		return errors.New("the owned staged file could not be identified; its name is left in place")
 	}
 	if !os.SameFile(info, f.fileIdentity) {
 		return errors.New("staged filename no longer identifies the owned file")

@@ -4,7 +4,6 @@
 package packet
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -72,25 +71,25 @@ func TitleRuneWhitespace(r rune) bool { return unicode.IsSpace(r) }
 
 func validateStyle(s PageStyle) error {
 	if !utf8.ValidString(s.Text.Font.Value.Path) || strings.ContainsRune(s.Text.Font.Value.Path, 0) {
-		return errors.New("font path must be valid UTF-8 without NUL")
+		return diag.PlanFontPathInvalid().Err()
 	}
 	t := s.Text
 	if !validSize(s.Size.Value, true) {
-		return errors.New("page size must be inherit or 1–14400 points per side")
+		return diag.PlanPageSizeInvalid().Err()
 	}
 	if !utf8.ValidString(t.Value.Value) || strings.ContainsRune(t.Value.Value, 0) || utf8.RuneCountInString(t.Value.Value) > MaxAuthoredFieldRunes {
-		return errors.New("text must be valid UTF-8 without NUL, at most 10000 characters")
+		return diag.PlanTextInvalid().Err()
 	}
 	for _, v := range []float64{t.Size.Value, t.X.Value, t.Y.Value, t.Width.Value, t.Leading.Value} {
 		if !finite(v) || math.Abs(v) > MaxSide {
-			return errors.New("text geometry must be finite and within the point limits")
+			return diag.PlanTextGeometryInvalid().Err()
 		}
 	}
 	if t.Size.Value < 1 || t.Leading.Value < 1 || t.Leading.Value > 10 || t.Width.Present && t.Width.Value < 1 {
-		return errors.New("text size and width must be at least 1 point; leading must be 1–10")
+		return diag.PlanTextSizeInvalid().Err()
 	}
 	if !slices.Contains(t.Anchor.Value.Values(), string(t.Anchor.Value)) || !slices.Contains(t.Align.Value.Values(), string(t.Align.Value)) || !slices.Contains(t.Wrap.Value.Values(), string(t.Wrap.Value)) || !slices.Contains(t.Overflow.Value.Values(), string(t.Overflow.Value)) {
-		return errors.New("unknown text style value")
+		return diag.PlanTextStyleUnknown().Err()
 	}
 	return nil
 }
@@ -99,69 +98,69 @@ func validateStyle(s PageStyle) error {
 // caller-owned mutable container. A shared subtree is copied with node accounting;
 // an active cycle is refused before recursion. Missing identities are deterministic.
 func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
-	fail := func(code diag.Code, message, ref string) (Declaration, []diag.Diagnostic) {
-		return Declaration{}, []diag.Diagnostic{diag.New(code, message, ref)}
+	fail := func(code diag.Code, e diag.Explanation, ref string) (Declaration, []diag.Diagnostic) {
+		return Declaration{}, []diag.Diagnostic{diag.Report(code, e, ref)}
 	}
 	if d.Metadata != nil {
 		if err := ValidateMetadata(*d.Metadata); err != nil {
-			return fail(diag.PlanValue, err.Error(), "metadata")
+			return fail(diag.PlanValue, diag.Cause(err), "metadata")
 		}
 	}
 	for _, path := range []string{d.Output, d.Dir} {
 		if !utf8.ValidString(path) || strings.ContainsRune(path, 0) {
-			return fail(diag.PathInvalid, "Paths must be valid UTF-8 without NUL.", "paths")
+			return fail(diag.PathInvalid, diag.PlanPathsInvalid(), "paths")
 		}
 	}
 	d.Metadata = copyMetadata(d.Metadata)
 	d.Timestamp = copyValue(d.Timestamp)
 	if d.Timestamp != nil && (*d.Timestamp < 0 || *d.Timestamp > MaxTimestamp) {
-		return fail(diag.PlanValue, "Timestamp is outside the supported UTC range.", "timestamp")
+		return fail(diag.PlanValue, diag.PlanTimestampOutOfRange(), "timestamp")
 	}
 	if d.Structure == "" {
 		d.Structure = StructurePreserve
 	}
 	if d.Structure != StructurePreserve && d.Structure != StructureDiscard {
-		return fail(diag.PlanValue, "Structure must be preserve or discard.", "structure")
+		return fail(diag.PlanValue, diag.PlanStructurePolicyInvalid(), "structure")
 	}
 	if d.Signatures == "" {
 		d.Signatures = SignaturesRefuse
 	}
 	if !slices.Contains(d.Signatures.Values(), string(d.Signatures)) {
-		return fail(diag.PlanValue, SignaturesValueMessage(), SignaturePolicyMember)
+		return fail(diag.PlanValue, diag.PlanSignaturePolicyInvalid(), SignaturePolicyMember)
 	}
 	if d.OptionalContent == "" {
 		d.OptionalContent = OptionalContentRefuse
 	}
 	if !slices.Contains(d.OptionalContent.Values(), string(d.OptionalContent)) {
-		return fail(diag.PlanValue, OptionalContentValueMessage(), "optional_content")
+		return fail(diag.PlanValue, diag.PlanOptionalContentPolicyInvalid(), "optional_content")
 	}
 	if d.Fitting != nil {
 		policy, err := d.Fitting.Normalize()
 		if err != nil {
-			return fail(diag.PlanValue, err.Error(), "fitting")
+			return fail(diag.PlanValue, diag.Cause(err), "fitting")
 		}
 		d.Fitting = &policy
 	}
 	d.PageDefaults = copyStyle(d.PageDefaults.Over(Defaults()))
 	if err := validateStyle(d.PageDefaults); err != nil {
-		return fail(diag.PlanValue, err.Error(), "page_defaults")
+		return fail(diag.PlanValue, diag.Cause(err), "page_defaults")
 	}
 	if d.PageNumbers != nil {
 		n := *d.PageNumbers
 		n.Kinds = slices.Clone(n.Kinds)
 
 		if n.Mode != "physical" && n.Mode != "consecutive" || n.Start < 1 || n.Start > MaxPageIndex || !finite(n.Size) || n.Size < 1 || n.Size > MaxSide || !finite(n.Margin) || n.Margin < 0 || n.Margin > MaxSide {
-			return fail(diag.PlanValue, "Invalid page-number declaration.", "page_numbers")
+			return fail(diag.PlanValue, diag.PlanPageNumbersInvalid(), "page_numbers")
 		}
 		switch n.Position {
 		case "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right":
 		default:
-			return fail(diag.PlanValue, "Unknown page-number position.", "page_numbers")
+			return fail(diag.PlanValue, diag.PlanPageNumberPositionUnknown(), "page_numbers")
 		}
 		kinds := map[PartKind]bool{}
 		for _, kind := range n.Kinds {
 			if kind != PartSource && kind != PartPage && kind != PartDivider && kind != PartContents || kinds[kind] {
-				return fail(diag.PlanValue, "Invalid or repeated page-number kind.", "page_numbers")
+				return fail(diag.PlanValue, diag.PlanPageNumberKindInvalid(), "page_numbers")
 			}
 			kinds[kind] = true
 		}
@@ -171,15 +170,15 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 	active := map[Item]bool{}
 	refs := map[string]bool{}
 	var problem []diag.Diagnostic
-	refuse := func(code diag.Code, text, ref string) {
+	refuse := func(code diag.Code, e diag.Explanation, ref string) {
 		if problem == nil {
-			problem = []diag.Diagnostic{diag.New(code, text, ref)}
+			problem = []diag.Diagnostic{diag.Report(code, e, ref)}
 		}
 	}
 	textBytes := 0
 	chargeText := func(text, ref string) {
 		if len(text) > MaxAuthoredTextBytes-textBytes {
-			refuse(diag.PlanLimit, "Authored text exceeds 64 MiB.", ref)
+			refuse(diag.PlanLimit, diag.PlanAuthoredTextLimit(), ref)
 			return
 		}
 		textBytes += len(text)
@@ -195,11 +194,11 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 	var walk func([]Item, int, string) []Item
 	walk = func(items []Item, depth int, parent string) []Item {
 		if depth > MaxNesting {
-			refuse(diag.PlanLimit, "Group nesting exceeds 64.", parent)
+			refuse(diag.PlanLimit, diag.PlanGroupNestingLimit(), parent)
 			return nil
 		}
 		if len(items) == 0 {
-			refuse(diag.PlanValue, "Items must not be empty.", parent)
+			refuse(diag.PlanValue, diag.PlanItemsEmpty(), parent)
 			return nil
 		}
 		result := make([]Item, 0, len(items))
@@ -209,48 +208,48 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 			}
 			nodes++
 			if nodes > MaxEntries {
-				refuse(diag.PlanLimit, "Plan exceeds 100000 authored items.", parent)
+				refuse(diag.PlanLimit, diag.PlanItemCountLimit(), parent)
 				break
 			}
 			ref := fmt.Sprintf("%s/%d", parent, index)
 			if item == nil {
-				refuse(diag.PlanItemShape, "An item must be a source, page, contents or group.", ref)
+				refuse(diag.PlanItemShape, diag.PlanItemShapeInvalid(), ref)
 				break
 			}
 			switch v := item.(type) {
 			case *SourceItem:
 				if v == nil {
-					refuse(diag.PlanItemShape, "Source item is nil.", ref)
+					refuse(diag.PlanItemShape, diag.PlanItemShapeInvalid(), ref)
 					continue
 				}
 			case *PageItem:
 				if v == nil {
-					refuse(diag.PlanItemShape, "Page item is nil.", ref)
+					refuse(diag.PlanItemShape, diag.PlanItemShapeInvalid(), ref)
 					continue
 				}
 			case *ContentsItem:
 				if v == nil {
-					refuse(diag.PlanItemShape, "Contents item is nil.", ref)
+					refuse(diag.PlanItemShape, diag.PlanItemShapeInvalid(), ref)
 					continue
 				}
 			case *GroupItem:
 				if v == nil {
-					refuse(diag.PlanItemShape, "Group item is nil.", ref)
+					refuse(diag.PlanItemShape, diag.PlanItemShapeInvalid(), ref)
 					continue
 				}
 			default:
-				refuse(diag.PlanItemShape, "Unknown item variant.", ref)
+				refuse(diag.PlanItemShape, diag.PlanItemShapeInvalid(), ref)
 				continue
 			}
 			if active[item] {
-				refuse(diag.PlanValue, "Item graph contains a cycle.", ref)
+				refuse(diag.PlanValue, diag.PlanItemCycle(), ref)
 				break
 			}
 			if supplied := item.itemRef(); supplied != "" {
 				ref = supplied
 			}
 			if !utf8.ValidString(ref) || strings.ContainsRune(ref, 0) || refs[ref] {
-				refuse(diag.PlanValue, "Item identities must be nonempty, valid and unique.", ref)
+				refuse(diag.PlanValue, diag.PlanItemIdentityInvalid(), ref)
 				break
 			}
 			refs[ref] = true
@@ -262,16 +261,16 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 				c.Numbering = copyValue(v.Numbering)
 				c.Selection = slices.Clone(v.Selection)
 				if c.Selection != nil && len(c.Selection) == 0 {
-					refuse(diag.PlanValue, "Source pages selection must not be empty.", ref)
+					refuse(diag.PlanValue, diag.PlanSourcePagesEmpty(), ref)
 				}
 				if c.Path == "" || !utf8.ValidString(c.Path) || strings.ContainsRune(c.Path, 0) {
-					refuse(diag.PathInvalid, "Source path must be valid and nonempty.", ref)
+					refuse(diag.PathInvalid, diag.PlanSourcePathInvalid(), ref)
 				}
 				previous := 0
 				for _, r := range c.Selection {
 					pairs++
 					if r.First < 1 || r.Last < r.First || r.First <= previous {
-						refuse(diag.PlanValue, "Source ranges must be positive, ascending and disjoint.", ref)
+						refuse(diag.PlanValue, diag.PlanSourceRangesInvalid(), ref)
 					}
 					previous = r.Last
 				}
@@ -287,7 +286,7 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 					c.Selection = normalized
 				}
 				if pairs > MaxSelectionPairs {
-					refuse(diag.PlanLimit, "Plan exceeds 100000 source selection pairs.", ref)
+					refuse(diag.PlanLimit, diag.PlanSelectionPairLimit(), ref)
 				}
 				result = append(result, &c)
 			case *PageItem:
@@ -299,15 +298,15 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 					chargeText(c.Style.Text.Value.Value, ref)
 				}
 				if c.Count > MaxGeneratedPages {
-					refuse(diag.PlanLimit, "Generated count exceeds 100000.", ref)
+					refuse(diag.PlanLimit, diag.PlanGeneratedCountLimit(), ref)
 					break
 				}
 				generated += c.Count
 				if c.Count < 1 {
-					refuse(diag.PlanValue, "Generated page count must be positive.", ref)
+					refuse(diag.PlanValue, diag.PlanGeneratedCountInvalid(), ref)
 				}
 				if err := validateStyle(c.Style.Over(d.PageDefaults)); err != nil {
-					refuse(diag.PlanValue, err.Error(), ref)
+					refuse(diag.PlanValue, diag.Cause(err), ref)
 				}
 				result = append(result, &c)
 			case *ContentsItem:
@@ -320,7 +319,7 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 					c.Title = "Contents"
 				}
 				if !validTitle(c.Title) || !validSize(c.Size, true) || contents > 1 {
-					refuse(diag.PlanValue, "Contents requires a valid title and size, and may occur only once.", ref)
+					refuse(diag.PlanValue, diag.PlanContentsInvalid(), ref)
 				}
 				result = append(result, &c)
 			case *GroupItem:
@@ -328,35 +327,35 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 				c.Ref = ref
 				c.Numbering = copyValue(v.Numbering)
 				if !utf8.ValidString(c.Dir) || strings.ContainsRune(c.Dir, 0) {
-					refuse(diag.PathInvalid, "Directory must be valid UTF-8 without NUL.", ref)
+					refuse(diag.PathInvalid, diag.PlanDirectoryInvalid(), ref)
 				}
 				if c.StartOn != "" && c.StartOn != "any" && c.StartOn != "odd" {
-					refuse(diag.PlanValue, "Group start must be any or odd.", ref)
+					refuse(diag.PlanValue, diag.PlanGroupStartInvalid(), ref)
 				}
 				if c.Title != "" || c.TitlePresent {
 					chargeText(c.Title, ref)
 					sections++
 					if !validTitle(c.Title) {
-						refuse(diag.PlanValue, "Section title must be visible single-line text.", ref)
+						refuse(diag.PlanValue, diag.PlanSectionTitleInvalid(), ref)
 					}
 				}
 				if c.Divider != nil {
 					derived := dividerRef(c.Ref)
 					if refs[derived] {
-						refuse(diag.PlanValue, "Authored and derived item identities must be unique.", derived)
+						refuse(diag.PlanValue, diag.PlanDerivedIdentityCollision(), derived)
 					}
 					refs[derived] = true
 					if c.Divider.Text.Value.Present {
-						refuse(diag.PlanValue, "Divider text is supplied by its section title.", ref)
+						refuse(diag.PlanValue, diag.PlanDividerTextSupplied(), ref)
 					}
 					style := copyStyle(*c.Divider)
 					c.Divider = &style
 					generated++
 					if c.Title == "" && !c.TitlePresent {
-						refuse(diag.PlanValue, "Divider requires a titled section.", ref)
+						refuse(diag.PlanValue, diag.PlanDividerUntitled(), ref)
 					}
 					if err := validateStyle(style.Over(d.PageDefaults)); err != nil {
-						refuse(diag.PlanValue, err.Error(), ref)
+						refuse(diag.PlanValue, diag.Cause(err), ref)
 					}
 				}
 				c.Items = walk(v.Items, depth+1, ref)
@@ -364,14 +363,14 @@ func ValidateDeclaration(d Declaration) (Declaration, []diag.Diagnostic) {
 			}
 			delete(active, item)
 			if generated > MaxGeneratedPages || generated < 0 {
-				refuse(diag.PlanLimit, "Plan exceeds 100000 generated pages.", ref)
+				refuse(diag.PlanLimit, diag.PlanGeneratedPageLimit(), ref)
 			}
 		}
 		return result
 	}
 	d.Items = walk(d.Items, 0, "item")
 	if contents > 0 && sections == 0 {
-		refuse(diag.PlanValue, "Contents requires at least one titled section.", "items")
+		refuse(diag.PlanValue, diag.PlanContentsUntitled(), "items")
 	}
 	if problem != nil {
 		return Declaration{}, problem
@@ -397,20 +396,20 @@ func AdmitDeclaration(input Declaration, overrides ...PlanOverrides) (Plan, []di
 	for _, config := range overrides {
 		if config.Output != "" {
 			if !utf8.ValidString(config.Output) || strings.ContainsRune(config.Output, 0) {
-				return Plan{}, []diag.Diagnostic{diag.New(diag.PathInvalid, "Paths must be valid UTF-8 without NUL.", "paths")}
+				return Plan{}, []diag.Diagnostic{diag.Report(diag.PathInvalid, diag.PlanPathsInvalid(), "paths")}
 			}
 			d.Output = config.Output
 		}
 		if config.Fitting != nil {
 			policy, err := config.Fitting.Normalize()
 			if err != nil {
-				return Plan{}, []diag.Diagnostic{diag.New(diag.PlanValue, err.Error(), "fitting")}
+				return Plan{}, []diag.Diagnostic{diag.Report(diag.PlanValue, diag.Cause(err), "fitting")}
 			}
 			d.Fitting = &policy
 		}
 		if d.Timestamp == nil && config.TimestampFallback != nil {
 			if timestamp := *config.TimestampFallback; timestamp < 0 || timestamp > MaxTimestamp {
-				return Plan{}, []diag.Diagnostic{diag.New(diag.PlanValue, "Timestamp is outside the supported UTC range.", "timestamp")}
+				return Plan{}, []diag.Diagnostic{diag.Report(diag.PlanValue, diag.PlanTimestampOutOfRange(), "timestamp")}
 			}
 			d.Timestamp = copyValue(config.TimestampFallback)
 		}

@@ -41,7 +41,7 @@ func objectLocations(c context.Context, s *model.Context, names bool, visit func
 	var walk func(types.Object, diag.PDFLocation, int) error
 	walk = func(o types.Object, loc diag.PDFLocation, depth int) error {
 		if depth > 128 {
-			return structureAt(refuse(diag.SourceUnsupported, diag.DirectObjectNestingExceeds()), loc)
+			return structureAt(refuse(diag.SourceUnsupported, diag.DirectObjectTooDeep()), loc)
 		}
 		switch v := o.(type) {
 		case types.Dict:
@@ -78,7 +78,7 @@ func objectLocations(c context.Context, s *model.Context, names bool, visit func
 			if names {
 				decoded, e := types.DecodeName(string(v))
 				if e == nil && decoded != string(v) {
-					return structureAt(refuse(diag.SourceUnsupported, diag.UnsupportedLiteralHashNameIdentityUpstreamMayDecodeItTwice()), loc)
+					return structureAt(refuse(diag.SourceUnsupported, diag.NameHashEscape()), loc)
 				}
 			}
 		}
@@ -255,7 +255,7 @@ func admitSourceStructure(c context.Context, s *model.Context, policy packet.Str
 		if len(locations) == 0 {
 			return nil, nil
 		}
-		d := diag.Report(diag.SourceStructureRemoved, diag.SourceStructureClaimsAndOwnershipAreDiscardedByExplicitPolicy())
+		d := diag.Report(diag.SourceStructureRemoved, diag.StructureDiscarded())
 		d.PDFLocation = &locations[0]
 		diag.AttachEvidence(&d, diag.StructureDiscardEvidence(int64(len(locations))))
 		return []diag.Diagnostic{d}, nil
@@ -293,7 +293,7 @@ func admitSourceStructure(c context.Context, s *model.Context, policy packet.Str
 		if witness == nil {
 			witness = &locations[0]
 		}
-		d := diag.Report(diag.SourceStructureOrphaned, diag.NoStructureHierarchyIsSuppliedOrphanStructureClaimsOwnershipAre())
+		d := diag.Report(diag.SourceStructureOrphaned, diag.OrphanStructureIgnored())
 		d.PDFLocation = witness
 		diag.AttachEvidence(&d, diag.OrphanStructureEvidence(int64(len(locations))))
 		return []diag.Diagnostic{d}, nil

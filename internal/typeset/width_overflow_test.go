@@ -35,7 +35,7 @@ func TestFixedWrapWidthDiagnosticNamesWidthAndItsRepair(t *testing.T) {
 	}
 
 	message := err.Error()
-	for _, part := range []string{"wider than the page", "reduce", "width"} {
+	for _, part := range []string{"wider than the page", "exceeds page width"} {
 		if !strings.Contains(message, part) {
 			t.Fatalf("missing actionable width fact %q: %s", part, message)
 		}
@@ -192,7 +192,7 @@ func TestConfiguredWidthFactsDoNotInventMissingHorizontalCause(t *testing.T) {
 			t.Parallel()
 			// Exported error facts need the actual causal finding; scalar width facts alone are insufficient.
 			overflow := &typeset.OverflowError{WrapWidth: 250, PageWidth: 200, Findings: tc.findings}
-			if overflow.FixedWidthExceedsPage() || strings.Contains(overflow.Error(), "reduce the effective text width") {
+			if overflow.FixedWidthExceedsPage() || strings.Contains(overflow.Error(), "exceeds page width") {
 				t.Fatal("width facts invented an absent horizontal overflow cause or remedy")
 			}
 		})

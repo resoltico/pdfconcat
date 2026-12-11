@@ -168,7 +168,7 @@ func TestSignatureDiscardResultSchemaRejectsInvalidEvidence(t *testing.T) {
 		t.Fatal(raw)
 	}
 	var stdout bytes.Buffer
-	const detail = "Counts of removed state are populated signature fields (1), widgets (1), signature values (0), document timestamps (1), permission structures (0), validation stores (0) and signature flag entries (0)."
+	const detail = "Removed state: 1 populated signature field, 1 widget, 0 signature values, 1 document timestamp, 0 permission structures, 0 validation stores and 0 signature flag entries."
 	if exit := run(args, strings.NewReader(plan), &stdout, &stderr); exit != 0 ||
 		!strings.Contains(stderr.String(), detail) || summary.Diagnostics[0].Detail != detail {
 		t.Fatalf("text and JSON should show the same counts: %d, %s, %s", exit, &stderr, raw)

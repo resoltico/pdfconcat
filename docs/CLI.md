@@ -467,10 +467,13 @@ pdfconcat build --plan plan.json -o book.pdf
 
 ## Diagnostic evidence
 
-Core diagnostics supply the condition, explanation and applicable remedy.
-The CLI can add command syntax to text output. JSON results and reports retain
-the core explanation. `detail` can carry observations, measurements or phase
-information. `pdf_location` can identify a positive `object` or `page` number,
+Core diagnostics supply the explanation in `message` and, when one applies, a
+separate `remedy`; both come from the [message catalog](#message-catalog). Text
+output prints the remedy after the message, framed as `Remedy:`; the CLI never
+chooses or adds a remedy. Lengths render with two decimals and their unit, and
+counts agree in number ("1 page", "5 pages"). Native, backend and library error
+text appears only in `detail`, which can also carry observations, measurements
+or phase information. `pdf_location` can identify a positive `object` or `page` number,
 or a dictionary `path`. Absent fields mean attribution is unavailable.
 Source-page numbers refer to the original source, including after selection;
 output-page numbers refer to the composed PDF. Source object numbers are captured
@@ -638,3 +641,398 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `usage_conflict` | error | invalid | `--plan` with PDF or `--blank` operands; `--base-dir` without `--plan -`; repeated single-use option |
 | `usage_missing_input` | error | invalid | neither `--plan` nor PDF or `--blank` operands |
 <!-- END GENERATED DIAGNOSTICS -->
+
+## Message catalog
+
+The [message catalog](../internal/core/diag/catalog.go) owns every explanation
+and remedy. Braced names are parameters filled from the finding; `#` is a count
+whose sentence agrees in number. Integrators should branch on `code`, never on
+this wording.
+
+<!-- BEGIN GENERATED MESSAGES -->
+| Message | Remedy |
+| --- | --- |
+| A page annotation must be an indirect reference to an annotation dictionary. | — |
+| The NoRotate annotation on selected page {page} has no usable normal appearance; baking rotation cannot preserve viewer-generated bounds and pivot. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| The Text icon on selected page {page} has no usable normal appearance; its rectangle does not bound the viewer-generated icon, so fitting cannot preserve source clipping. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| The Caret on selected page {page} has no usable normal appearance; fitting cannot preserve its viewer-generated symbol through rectangle and inset changes alone. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| The captioned Line on selected page {page} has no usable normal appearance; fitting cannot preserve viewer-generated caption text layout. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| The FreeText annotation on selected page {page} has no usable normal appearance; fitting cannot preserve its text layout. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| An interactive annotation hit area on selected page {page} crosses the visible source boundary; fitting cannot preserve its clipped interaction region. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| An annotation without a usable normal appearance on selected page {page} crosses the visible source boundary; fitting cannot clip viewer-generated artwork or hit areas. | Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes. |
+| Viewers can differ in the placement or orientation of the "{subtype}" annotation after fitting bakes page rotation. | Use original page sizes to keep the source's viewer-dependent behavior. |
+| The PDF 2.0 {subtype} annotation requires an appearance dictionary (AP); source "{source}" requires PDF 2.0 output. | Supply complete annotation appearances or assemble the affected source separately. |
+| The operation was interrupted. | — |
+| The input path could not be used. | — |
+| The font could not be prepared for embedding. | — |
+| The font's licensing flags do not permit embedding. | Choose a font that permits embedding. |
+| The existing destination could not be inspected. | — |
+| PDF processing failed. | — |
+| Writing the staged output failed. | — |
+| Generated text could not be shaped. | — |
+| The text contains characters that cannot be rendered. | Use left-to-right Latin, Greek or Cyrillic text with combining marks, U+0020 and U+00A0 spaces and line breaks. |
+| The font has no glyph for some characters of the text. | Choose a font that covers every character of the text. |
+| Generated text overflows its area. | Shorten or wrap the text, move it, or set overflow "allow". |
+| Generated text overflows the width set by "{origin}". | Shorten or wrap the text, move it, or set overflow "allow". |
+| The text block is wider than the page. | Reduce the effective text width and address any remaining overflow, or set overflow "allow" for deliberate off-page placement. |
+| The text block width set by "{origin}" is wider than the page. | Reduce the effective text width and address any remaining overflow, or set overflow "allow" for deliberate off-page placement. |
+| The page requires a fitting transform whose finite geometry or supported forward-placement accuracy cannot be established. | Use original page sizes. |
+| An annotation dictionary has multiple retained bindings and at least one page transforms; fitting cannot preserve its coordinate ownership. | Use original page sizes or distinct annotation dictionaries. |
+| A form widget transforms or has unresolved or conflicting page ownership while other pages transform. | Use original page sizes or establish kept widget ownership. |
+| Source occurrence geometry does not match its resolved fitting owner. | — |
+| The source graphics-state composition cannot preserve supported fitting accuracy. | Use original page sizes or a reviewed rebased source. |
+| Fitting omits this page's {key} entry; the expected output uses default printing bounds. Production-print fidelity is unsupported. | — |
+| An I/O operation failed. | — |
+| Could not clean up the staged output PDF. | — |
+| Could not clean up the staged report. | — |
+| Cannot use temporary storage for a private source snapshot. | Choose a writable temporary directory with enough space. |
+| An unreferenced zero-offset classic xref entry was ignored: object {object} generation {generation} in xref revision {revision} at offset {offset}. | — |
+| The discarded structure index referenced zero-offset object {object} generation {generation} in xref revision {revision} at offset {offset}. | — |
+| The page number has no painted glyphs. | — |
+| The physical footer placement is invalid. | — |
+| Page number {number} at {position} cannot fit its complete logical and ink bounds. | Reduce page_numbers.size or margin, or use a larger page. |
+| Page number {number} at size {size} and margin {margin} cannot fit. | — |
+| The page number exceeds the physical page width. | Reduce page_numbers.size or increase the sheet width. |
+| The page number extends below the physical page. | — |
+| The page number extends above the physical page. | — |
+| The page number extends below and above the physical page. | — |
+| Its complete logical and ink envelope is {height} high, exceeding the {sheet} sheet height, so a margin change alone cannot fit it. | Reduce page_numbers.size or increase the sheet height. |
+| A larger margin fits the page number. | Increase page_numbers.margin to at least {margin}. |
+| A smaller margin fits the page number. | Decrease page_numbers.margin to at most {margin}. |
+| A larger margin may fit the page number. | Increase page_numbers.margin. If it still does not fit vertically, reduce page_numbers.size or increase the sheet height. |
+| A smaller margin may fit the page number. | Decrease page_numbers.margin. If it still does not fit vertically, reduce page_numbers.size or increase the sheet height. |
+| The measured footer bounds or physical viewport are invalid. | — |
+| The page number belongs to physical page {page}. | — |
+| A font path must be valid UTF-8 without NUL. | — |
+| A page size must be inherit or 1 to 14400 points per side. | — |
+| Text must be valid UTF-8 without NUL and at most 10000 characters. | — |
+| Text geometry must be finite and within the point limits. | — |
+| Text size and width must be at least 1 point, and leading must be 1 to 10. | — |
+| A text style value is unknown. | — |
+| Paths must be valid UTF-8 without NUL. | — |
+| The timestamp must be Unix seconds from 0 through 253402300799. | — |
+| Structure must be preserve or discard. | — |
+| Signatures must be refuse or discard. | — |
+| Optional content must be refuse or flatten-visible-content. | — |
+| The page-number declaration is invalid. | — |
+| The page-number position is unknown. | — |
+| Page-number kinds must select source, page, divider or contents, each once. | — |
+| The page-number mode must be physical or consecutive. | — |
+| The page-number start must fit the positive page-index range. | — |
+| The page-number margin must not be negative. | — |
+| Authored text exceeds 64 MiB. | — |
+| Group nesting exceeds 64 levels. | — |
+| Items must not be empty. | — |
+| The plan exceeds 100000 authored items. | — |
+| An item must be a source item, page item, contents item or useful group; a divider requires a title. | — |
+| The item graph contains a cycle. | — |
+| Item identities must be nonempty, valid and unique. | — |
+| A source pages selection must not be empty. | — |
+| A source path must be valid and nonempty. | — |
+| Source page ranges must be positive, ascending and disjoint. | — |
+| The plan exceeds 100000 source selection pairs. | — |
+| A generated page count exceeds 100000. | — |
+| A generated page count must be at least 1. | — |
+| Contents requires a valid title and size, and may occur only once. | — |
+| A directory must be valid UTF-8 without NUL. | — |
+| A group start must be any or odd. | — |
+| A section title must be visible single-line text without control or format characters. | — |
+| Authored and derived item identities must be unique. | — |
+| Divider text is supplied by its section title. | — |
+| A divider requires a titled section. | — |
+| The plan exceeds 100000 generated pages. | — |
+| Contents requires at least one titled section. | — |
+| Metadata contains a character forbidden in XMP XML 1.0. | — |
+| Metadata must be valid UTF-8 without NUL and at most 10000 characters per value. | — |
+| The language must be a syntactically valid BCP 47 tag with unique variants and extension singletons. | — |
+| Source physical dimensions must be finite and positive. | — |
+| The page-number start exceeds the supported page-index range. | — |
+| A length must be within ±14400 points. | — |
+| A length is outside its point range; positive lengths must be at least 1 point. | — |
+| Each page side must be 1 to 14400 points. | — |
+| A colour must be #RGB or #RRGGBB. | — |
+| The number is outside the supported finite range. | — |
+| The plan has not been admitted. | — |
+| Source inspection facts are unavailable. | — |
+| Selected source ranges and page count disagree. | — |
+| A source must contain at least one retained page. | — |
+| The packet exceeds the supported page-index range. | — |
+| The selected source page count exceeds the supported page-index range. | — |
+| Generated pages exceed 100000, or the contents page count is unavailable. | — |
+| A generated page has no page size: there is no source page to inherit from. | Give an explicit page size or a fitting size. |
+| An inherited generated-page side is smaller than 1 point. | Give an explicit page size. |
+| An inherited page exceeds 14400 points. | Give an explicit page size. |
+| The preceding physical page cannot supply a supported odd-start blank. | Fit the packet or omit odd alignment. |
+| The page geometry cannot be used for fitting. | — |
+| The plan must be one JSON object; trailing data is not allowed. | — |
+| The plan is empty. | Provide a JSON plan object. |
+| The plan is not one valid JSON object in UTF-8. | — |
+| A member is repeated in one object. | — |
+| The value has the wrong JSON type. | — |
+| null is not allowed. | — |
+| An object member was expected. | — |
+| The plan exceeds 64 MiB. | — |
+| The plan has no version. | Set version to {version}. |
+| The required member items is missing. | — |
+| A packet may contain at most one contents item. | — |
+| A title exceeds 10000 characters. | — |
+| Titles must be single-line text without control or format characters. | — |
+| A title must not be empty or whitespace-only. | — |
+| Text exceeds 10000 characters. | — |
+| Leading must be 1 to 10. | — |
+| Source page indexes must be JSON integers. | — |
+| Source page indexes must use positive integer tokens. | — |
+| A source page index is outside the supported positive range. | — |
+| Source page indexes start at 1. | — |
+| Source page ranges must be ascending inclusive pairs. | — |
+| count must be a JSON number. | — |
+| count must use an integer token, such as 3 (not 3.0 or 3e0). | — |
+| count exceeds 100000. | — |
+| count must be at least 1. | — |
+| Fitting requires a target member. | — |
+| A font requires a file member. | — |
+| Unknown member "{name}". | Member names are case-sensitive. |
+| The plan version is not supported. | Set version to {version}. |
+| The version must be a JSON integer. | Set version to {version}. |
+| Expected {expected}, received {received}. | — |
+| The value must be one of: {values}. | — |
+| "{text}" is not a valid length. | Use a decimal number with pt, mm, cm or in. |
+| "{text}" is not a valid page size. | Use a paper name or WIDTHxHEIGHT with an optional unit. |
+| Fitting requires finite page sides from 1 through {limit}. | — |
+| The fitting tolerance must be from 0 through {limit}. | — |
+| Page numbering exceeds the limit at physical page {page}. | Set page_numbers.start to at most {start} in {mode} mode. |
+| Unknown {kind} "{value}". | — |
+| An unexpected failure occurred. | — |
+| The destination is not a regular file. | Choose a different path. |
+| The destination exists. | Choose a new path or use --overwrite to authorize replacement. |
+| The destination already exists. | Choose a new path. |
+| The report destination exists and the plan inputs are unknown. | Choose a new report path. |
+| The destination's file identity could not be established. | — |
+| The destination folder "{parent}" does not exist or is not a directory. | Choose an existing directory or create it. |
+| The destination is the same file as input "{input}". | Choose a different filename or directory. |
+| The plan generates more than 100000 pages before contents and padding. | — |
+| An item must be a source object, page object, contents object or group object. | For example: '{"source":"source.pdf"}'. |
+| Cannot determine the working directory. | — |
+| A contents title has a word wider than its column. | Shorten it or choose a larger canvas. |
+| A contents title has no visible row. | — |
+| A contents title's painted ink crosses its number column. | Shorten it or choose a larger canvas. |
+| A destination outside its source document will be omitted. | — |
+| A form-field reference is missing, free, or has the wrong object generation. | — |
+| A page content stream is missing, has the wrong generation, or is not a stream. | — |
+| A page content stream references a missing or free object, or the wrong object generation. | — |
+| A Page has non-null Kids; readers may drop its content. | — |
+| A page-tree reference is missing, free, or has the wrong object generation. | — |
+| A populated signature field is unsupported because composition cannot preserve its signature assurance. Unsigned null fields are allowed. | Deliver the original separately. |
+| A rectangle must contain four coordinates. | — |
+| A resource dictionary shared with an annotation or field is unsupported; upstream validation would discard that role. | — |
+| A structure bounding box has no page scope; fitting cannot preserve its geometry. | Use original page sizes or a reviewed source with explicit page association. |
+| A whole contents row cannot fit beneath the heading and above the page-number exclusion. | Shorten the title, use a larger canvas or reduce page-number size/margin. |
+| An absent IDTree is derived from unique validated structure IDs; retained semantics are unchanged. | — |
+| An outline reference is missing, free, or has the wrong object generation. | — |
+| An output destination is required for build. | Give an output path. |
+| An unclaimed stale ParentTree entry is omitted; retained semantic ownership is unchanged. | — |
+| Assembly facts do not match their owning parts. | — |
+| Authored sections and imported bookmarks exceed the PDF backend's supported outline hierarchy. | Reduce section nesting or source bookmark depth. |
+| Colliding destination names were renamed for this occurrence. | — |
+| Composition facts do not match their owning parts. | — |
+| Contents heading and page-number exclusion leave no room for entries. | Use a larger canvas or reduce page-number size/margin. |
+| Contents heading does not fit its width. | Shorten it or choose a larger canvas. |
+| Contents heading ink crosses its right margin. | Shorten it or choose a larger canvas. |
+| Contents indentation and number column leave no usable title width. | Reduce section nesting or choose a larger canvas. |
+| Contents margins leave no usable heading width. | Choose a larger canvas. |
+| Contents requires at least one authored section. | — |
+| Contents title and number bounds cannot fit in the available row. | Use a larger canvas or reduce page-number size/margin. |
+| Cyclic form default resources are unsupported for compatibility comparison. | — |
+| Default margins leave no usable text width. | Give an explicit width of at least 1 point or a wider page. |
+| Destination name tree exceeds depth 64. | — |
+| Destination name tree repeats a node. | — |
+| Direct items exceed the authored item or generated-page budget. | — |
+| Direct object nesting exceeds 128. | — |
+| Document JavaScript will be removed. | — |
+| Duplicate destination byte-string keys are unsupported. | — |
+| Effective SOURCE_DATE_EPOCH must be Unix seconds from 0 through 253402300799. | — |
+| Embedded-file indexes will be removed. | — |
+| Encrypted sources are unsupported, including PDFs that open without a password. | Request an unrestricted, unencrypted assembly copy or deliver the originals separately. |
+| The local destination coordinates cannot be represented after fitting. | — |
+| Fitting cannot preserve the edge alignment of this destination on a rotated target. | — |
+| The fitting plan maps local destination coordinates to the fitted target page. | — |
+| The retained structure destination cannot be preserved. | — |
+| Fitting source form widgets is unsupported. | — |
+| Form default resources are nested too deeply for compatibility comparison. | — |
+| A form field tree member must resolve to a dictionary. | — |
+| Form field tree exceeds the supported depth of 64. | — |
+| Form field tree repeats a node. | — |
+| Invalid application request. | — |
+| Navigation targets omitted from this source occurrence were removed. | — |
+| No structure hierarchy is supplied; orphan structure claims/ownership are omitted and meaningful source content remains untagged. | — |
+| Nonempty forms require identical resolved DR/DA/Q representations; these differ. | Assemble separately or flatten with a suitable PDF tool. |
+| Odd destination name array. | — |
+| Outline nodes must be distinct indirect objects. | — |
+| PDF validation changed the page sequence or original encoded content streams. | — |
+| Page content could not be decoded completely. | Obtain a reviewed repair or deliver the original separately. |
+| Page content streams must be indirect references to existing streams. | — |
+| Page content uses an unsupported encoding. | Supply a reviewed, readable PDF or deliver the original separately. |
+| Page Contents must resolve to a stream or an array of existing streams. | — |
+| Page Contents references a missing or free object, or the wrong object generation. | — |
+| Page has no effective MediaBox. | — |
+| Page must have finite positive displayed physical dimensions. | — |
+| Page-number exclusion leaves no usable text height. | — |
+| Page rotation must be a finite multiple of 90 degrees. | — |
+| Page's effective CropBox–MediaBox frame must have finite positive dimensions. | — |
+| Page tree contains a direct, repeated or cyclic node. | — |
+| Page tree exceeds the supported depth of 64. | — |
+| Page UserUnit must be a finite positive number. | — |
+| Pages requires nonempty Kids. | — |
+| Partial selection of sources containing form fields or widgets is unsupported. | Select the whole source or flatten it with a suitable PDF tool. |
+| pdfcpu namespaced fields in this occurrence; the report contains the actual mapping. | — |
+| Predicted: colliding destination names will be renamed for affected occurrences. | — |
+| Predicted: pdfcpu may namespace this later form, including distinct names; build records actual mappings. | — |
+| Report and output must be different files. | — |
+| Resolved contents item is missing. | — |
+| Retained source content has incomplete structural coverage; preservation does not invent missing semantics. | — |
+| Selected ranges must be ascending and disjoint. | — |
+| Signature values are not supported; unsigned signature fields are allowed. | — |
+| Source inspection returned inconsistent occurrence ownership. | — |
+| Source occurrence facts are unavailable. | — |
+| Source structure claims and ownership are discarded by explicit policy. | — |
+| Source URI Base is removed; retained relative URI actions may resolve differently. | — |
+| Source viewer settings are omitted from composed output. | — |
+| Sources for which the PDF validator reports repairs are unsupported. | Obtain a reviewed repair or deliver the original separately. |
+| The composed PDF could not be verified. | — |
+| The composed PDF failed final validation. | — |
+| The composed PDF failed output verification. | — |
+| The composed PDF required an unsupported repair. | — |
+| The declared source structure cannot be preserved. | Use structure: "discard" for untagged output, obtain a reviewed repair, or deliver the original separately. |
+| The original NeedAppearances request is retained as a viewer request, not regenerated artwork. | — |
+| The original source entry is omitted by output policy. | — |
+| The PDF backend could not be initialized. | — |
+| The PDF backend failed during assembly. | — |
+| The PDF backend failed unexpectedly. | — |
+| The PDF could not be parsed or validated. | Obtain a reviewed repair or deliver the original separately. |
+| The PDF validator reported a compatibility notice. | — |
+| The same destination byte name has conflicting name-tree and legacy targets; this combination is unsupported. | — |
+| The selected structure cannot preserve table header associations. | Include the referenced header pages, select the whole source, or explicitly discard structure. |
+| The serialized PDF disagrees with the resolved contract. | — |
+| The source declares a signature or timestamp value whose assurance composition cannot preserve. Signatures are not authenticated. | Deliver the original separately. |
+| The source declares a signature or timestamp whose assurance composition cannot preserve. | Deliver the original separately. |
+| The source is not a PDF: no recognizable PDF header was found. | — |
+| The source requests dynamic rendering, whose generated appearance composition cannot preserve. | Deliver the original separately. |
+| The source requests viewer-regenerated field appearances. | — |
+| The source structure cannot be preserved. | — |
+| The source structure is malformed or unsupported. | — |
+| Unbound marked-content IDs supply no hierarchy; meaningful source content remains untagged. | — |
+| Unbound source marked-content IDs are ignored by explicit structure discard; streams are unchanged. | — |
+| PDF cross-reference entry zero must be free. | — |
+| The navigation binding has an invalid value. | — |
+| A local GoTo action requires a destination array or name. | — |
+| The local destination has an invalid mode or operand list. | — |
+| Unsupported destination coordinate value. | — |
+| Unsupported literal-hash name identity; upstream may decode it twice. | — |
+| Widget Rect must contain four coordinates. | — |
+| XFA will be removed; static fields remain. | — |
+| Output Form content could not be decoded completely. | — |
+| The source declares catalog permission structures, which composition does not preserve. Certification is not authenticated. | Deliver the original separately. |
+| Document timestamps are not supported. | — |
+| The source has optional-content settings or bindings outside the composition policy for visibility layers. | Deliver the original separately. |
+| The source does not match a supported always-on visibility layer profile. | — |
+| The drawing stream contains an optional-content marked operator outside the admitted profiles. | — |
+| The drawing stream could not be proved independent of optional content. | — |
+| The drawing stream's encoded data ended before decoding completed. | — |
+| The drawing stream could not be decoded completely for optional-content proof. | — |
+| The drawing stream uses an unsupported encoding for optional-content proof. | — |
+| Optional-content proof reached a byte limit while processing drawing data. | — |
+| PDFConcat kept one Type entry because every occurrence in this dictionary named ExtGState. | — |
+| PDFConcat omitted all repeated entries in the source trailer's Info slot. | — |
+| The layer qualifies for flattening. The composition plan removes its visibility controls and preserves the appearance of Form artwork retained after page selection. | — |
+| The original Fields collection is a possible rename scope; no actual new name is predicted. | — |
+| A retained relative external action can resolve differently at the packet location. | — |
+| The composition plan removes the source’s empty optional-content settings. | — |
+| The composition plan removes a proved-unused, always-on visibility-group declaration. | — |
+| The composition plan removes the source’s undeclared whole-page visibility wrappers and preserves the enclosed artwork on pages retained after selection. | — |
+| The block Aside became a generic Div grouping. Its distinct aside role was lost. | — |
+| Destination definition "{name}" has no page target in the original source. | — |
+| Expected {expected, plural, one {# output page} other {# output pages}}; the output has {actual, plural, one {# page} other {# pages}}. | — |
+| Target original source page {page} is object {object} {generation}. | — |
+| Font PostScript name "{name}" contains a literal hash followed by two hexadecimal digits that the PDF backend may decode again. | Use a font with a different PostScript name. |
+| Glyph ink crosses a physical page edge and can be clipped. Ink spans {axis} {start} to {end} on a sheet spanning 0 to {limit}. | — |
+| Glyph ink exceeds the available text area. Its {axis} bounds span {start} to {end}, with {lower} to {upper} available. | — |
+| Text layout exceeds the available text area. Its {axis} bounds span {start} to {end}, with {lower} to {upper} available. | — |
+| Text exceeds the configured wrap width. | — |
+| Original destination "{original}" is now "{replacement}". | — |
+| Original field "{original}" is now "{replacement}". | — |
+| Page-tree Count disagrees with {leaves, plural, one {# leaf} other {# leaves}}. | — |
+| Page-tree node {object} has no supported Type. | — |
+| Page-tree object {object} is missing or empty. | — |
+| {site} is omitted. | — |
+| {key} will be removed from the output catalog. | — |
+| Selected range [{first},{last}] is outside the source's {pages, plural, one {# page} other {# pages}}. | — |
+| The source file "{path}" changed after inspection. | — |
+| A retained source reference points to undefined PDF object {object} {generation}. | — |
+| The navigation binding references undefined PDF object {object} {generation}. | — |
+| Unsupported literal-hash dictionary key "{key}"; upstream would change its identity. | — |
+| The source has effective PDF version {effective}. These visibility controls require PDF {minimum} or later for composition. | Deliver the original separately. |
+| The default policy refuses visibility layers. This source qualifies for the plan setting "optional_content": "{option}". | Deliver the original separately if its visibility controls must be preserved. |
+| A reference reached from the repeated trailer Info entries points to undefined PDF object {object} {generation}. | — |
+| Original visibility group "{name}". | — |
+| The targetless outline leaf was omitted. Target original source page {page} is not retained. | — |
+| The targetless outline leaf was omitted. | — |
+| Destination definition "{name}" was omitted. Target original source page {page} is not retained. | — |
+| Destination definition "{name}" was omitted. | — |
+| The action edge was removed with its dependent Next subtree; invalid local target at source object {object} {generation} {path}. Target original source page {page} is not retained. | — |
+| The action edge and dependent Next subtree were removed; the invalid local target is source object {object} {generation} {path}. | — |
+| The source navigation binding was removed. Target original source page {page} is not retained. | — |
+| The source navigation binding was removed. | — |
+| Original destination "{name}" collides; no actual replacement name is predicted. | — |
+| Detached {entries, plural, one {# structure claim or ownership entry} other {# structure claims or ownership entries}}; page and Form streams are unchanged. | — |
+| Detached {entries, plural, one {# claim or ownership entry} other {# claims or ownership entries}} without changing page or Form streams. | — |
+| Key {key}, target {target}: no source object claims this key; forward hierarchy and all live reverse bindings were validated. | — |
+| Indexed {ids, plural, one {# existing structure ID} other {# existing structure IDs}}; no ID or content was invented. | — |
+| Inspection found a retained relative action. URI Base at source object {object} {generation} {path} is omitted. | — |
+| Assembly found a retained relative action. URI Base at source object {object} {generation} {path} is omitted. | — |
+| Inspection found a retained relative {kind} action. | — |
+| Assembly found a retained relative {kind} action. | — |
+| Inspection found a retained relative {kind} action. The file specification uses {keys} for relative paths. | — |
+| Assembly found a retained relative {kind} action. The file specification uses {keys} for relative paths. | — |
+| The marked-content operator requires property "{name}" in its resource scope. | — |
+| The Tf operator requires font "{name}" in its resource scope. | — |
+| Operator "{operator}" at decoded byte {offset} violates the single outer optional-content wrapper profile. | — |
+| The undeclared page wrapper qualifies for removal with the plan setting "optional_content": "{option}". The default policy refuses it. | — |
+| The explicit {role} emphasis role becomes a generic span. Visible bold or italic painting stays the same. | — |
+| A structure index refers to an unwritten object. | Use a v11 plan with "structure": "discard" only if untagged output for the whole packet is acceptable. |
+| The source has signature state with an unproved or conflicting owner. | — |
+| The source has a permission or validation structure that cannot be discarded safely. | — |
+| The signature widget's normal screen and print visibility cannot be preserved as page artwork. | — |
+| The printable signature widget has a degenerate rectangle and an appearance whose lack of ink cannot be proved in print mode. | — |
+| The printable signature widget has a degenerate rectangle and its decoded appearance contains more than PDF whitespace and comments. | — |
+| The printable degenerate signature widget has an appearance with damaged encoding or extra encoded data. | — |
+| The printable degenerate signature widget has an appearance with an unproved stream length or malformed closing tokens. | — |
+| The signature widget has no provably selected static normal appearance. | — |
+| The form requests appearance regeneration or its regeneration setting cannot be proved inactive. | — |
+| The signature widget has a malformed blend mode or alpha setting. | — |
+| The signature widget could render differently as page artwork because of stacking or compositing. | — |
+| The original page graphics state cannot be safely isolated from the signature artwork. | — |
+| The signature appearance reaches the {limit}-byte closing-token lookahead limit. | — |
+| The appearance slot references PDF object {object} with generation {generation}. | — |
+| The source may qualify for an unsigned copy. | If you deliver the original separately and want an unsigned copy, set "{member}": "{policy}" in a plan and run pdfconcat check --plan FILE to see whether the source qualifies. |
+| The source contains XFA form content without a usable static form. | Supply a PDF with a static form rendition. |
+| Composition discards the listed source signature state. Any retained signature mark becomes static page artwork. | Use the original for authentication. |
+| Removed state: {fields, plural, one {# populated signature field} other {# populated signature fields}}, {widgets, plural, one {# widget} other {# widgets}}, {values, plural, one {# signature value} other {# signature values}}, {timestamps, plural, one {# document timestamp} other {# document timestamps}}, {permissions, plural, one {# permission structure} other {# permission structures}}, {stores, plural, one {# validation store} other {# validation stores}} and {flags, plural, one {# signature flag entry} other {# signature flag entries}}. | — |
+| The XFA declaration references undefined PDF object {object} {generation}. | — |
+| Cannot read the plan. | — |
+| Cannot read the font file. | — |
+| Cannot read the source file. | — |
+| The source file could not be read again for assembly. | — |
+| Cannot write the output PDF. | — |
+| Cannot verify the staged output PDF. | — |
+| Publishing the output PDF failed. | — |
+| Writing or publishing the report failed. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The matrix must be an exact identity. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. Each prelude operator can appear once, with the matrix before the graphics state. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The graphics-state resource could not be resolved in the effective page resources. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The graphics-state resource must be a dictionary. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The graphics state contains an entry other than /RI or /Type. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The graphics state contains an explicit null entry. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The graphics state's /Type must be /ExtGState when supplied. | — |
+| The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}. The graphics state requires a valid /RI rendering intent. | — |
+<!-- END GENERATED MESSAGES -->

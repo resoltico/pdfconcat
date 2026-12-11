@@ -5,12 +5,12 @@
 package packet
 
 import (
-	"errors"
-	"fmt"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 // MaxNesting bounds authored group nesting.
@@ -52,7 +52,7 @@ var dimensions = regexp.MustCompile(`^([0-9]+(\.[0-9]+)?|\.[0-9]+)x([0-9]+(\.[0-
 // Length parses a decimal point length with an optional physical unit.
 func Length(text string) (float64, error) {
 	if !decimalLength.MatchString(text) {
-		return 0, fmt.Errorf("invalid length %q; use a decimal with pt, mm, cm or in", text)
+		return 0, diag.PlanLengthInvalid(text).Err()
 	}
 	factor := 1.0
 	for unit, scale := range map[string]float64{"pt": 1, "mm": 72 / 25.4, "cm": 72 / 2.54, "in": 72} {
@@ -65,7 +65,7 @@ func Length(text string) (float64, error) {
 	n, err := strconv.ParseFloat(text, 64)
 	n *= factor
 	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || math.Abs(n) > MaxSide {
-		return 0, errors.New("length must be within ±14400 points")
+		return 0, diag.PlanLengthRange().Err()
 	}
 	return n, nil
 }
@@ -85,12 +85,12 @@ func ParseSize(text string, inherit bool) (Size, error) {
 	}
 	m := dimensions.FindStringSubmatch(text)
 	if m == nil {
-		return Size{}, fmt.Errorf("invalid size %q; use a paper name or WIDTHxHEIGHT[unit]", text)
+		return Size{}, diag.PlanSizeInvalid(text).Err()
 	}
 	w, e1 := Length(m[1] + m[5])
 	h, e2 := Length(m[3] + m[5])
 	if e1 != nil || e2 != nil || w < 1 || h < 1 {
-		return Size{}, errors.New("each page side must be 1–14400 points")
+		return Size{}, diag.PlanPageSideRange().Err()
 	}
 	return Size{w, h}, nil
 }
@@ -101,7 +101,7 @@ func ParseColor(text string, none bool) (*Color, error) {
 		return nil, nil
 	}
 	if len(text) != 4 && len(text) != 7 || !strings.HasPrefix(text, "#") {
-		return nil, errors.New("color must be #RGB or #RRGGBB")
+		return nil, diag.PlanColorInvalid().Err()
 	}
 	s := text[1:]
 	if len(s) == 3 {
@@ -109,7 +109,7 @@ func ParseColor(text string, none bool) (*Color, error) {
 	}
 	n, err := strconv.ParseUint(s, 16, 24)
 	if err != nil {
-		return nil, errors.New("color must be #RGB or #RRGGBB")
+		return nil, diag.PlanColorInvalid().Err()
 	}
 	return &Color{uint8(n >> 16), uint8(n >> 8 & 0xff), uint8(n & 0xff)}, nil
 }

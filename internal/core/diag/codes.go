@@ -130,6 +130,7 @@ type Diagnostic struct {
 	Severity         Severity
 	Code             Code
 	Message          string
+	Remedy           string
 	Detail           string
 	PDFLocation      *PDFLocation
 	File             string
@@ -268,8 +269,8 @@ var SourceRedundantExtGStateType = define("source_redundant_extgstate_type", War
 var SourceRepeatedTrailerInfoRemoved = define("source_repeated_trailer_info_removed", Warning, NoClass,
 	"all repeated Info entries omitted from a single classic source trailer")
 
-// New constructs a diagnostic using its fixed registry severity.
-func New(code Code, message string, items ...string) Diagnostic {
+// newDiagnostic constructs a diagnostic using its fixed registry severity.
+func newDiagnostic(code Code, message string, items ...string) Diagnostic {
 	definition := code.definition
 	if definition == nil {
 		panic("undefined diagnostic: " + code.String())

@@ -73,11 +73,13 @@ func loadFonts(c context.Context, j packet.Plan) (compose.Fonts, []diag.Diagnost
 			}
 		}
 		font, err := compose.ParseFont(name, data)
-		if err == nil {
-			err = pdf.ValidateFontName(font)
+		var d diag.Diagnostic
+		if err != nil {
+			d = compose.Diagnostic(err, "")
+		} else if err = pdf.ValidateFontName(font); err != nil {
+			d = pdf.Diagnostic(err)
 		}
 		if err != nil {
-			d := compose.Diagnostic(err, "")
 			d.Items = fontItems[name]
 			if name != (packet.Font{}) {
 				d.File = name.Path

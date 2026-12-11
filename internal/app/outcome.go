@@ -94,11 +94,7 @@ func ioDiagnostic(code diag.Code, err error, file string) diag.Diagnostic {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		code = diag.Interrupted
 	}
-	nativeDetail, cause := files.NativeCause(err)
-	facts := diag.IOCause{Reason: cause.Error(), File: file}
-	if nativeDetail {
-		facts.NativeDetail = err.Error()
-	}
+	facts := diag.IOCause{NativeDetail: err.Error(), File: file}
 	if file == "<stdin>" {
 		facts.File = ""
 	}

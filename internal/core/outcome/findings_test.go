@@ -12,7 +12,7 @@ import (
 )
 
 func TestFullPreservesDistinctFindingsAndMergesOnlyEquivalentConsumers(t *testing.T) {
-	base := diag.Report(diag.SourceViewerSettingsRemoved, diag.SourceViewerSettingsAreOmittedFromComposedOutput(), "first")
+	base := diag.Report(diag.SourceViewerSettingsRemoved, diag.ViewerSettingsOmitted(), "first")
 	base.File = "/source.pdf"
 	base.PDFLocation = &diag.PDFLocation{Object: 1, Path: "Catalog.PageLayout"}
 	equivalent := base
@@ -45,27 +45,27 @@ func TestFullPreservesDistinctFindingsAndMergesOnlyEquivalentConsumers(t *testin
 func TestFullOrdersByOutcomePriorityAndPreservesPeerOrder(t *testing.T) {
 	r := outcome.New("check")
 	r.Diagnostics = []diag.Diagnostic{
-		diag.New(diag.PlanNull, "invalid first"),
-		diag.New(diag.SourceUnreadable, "failed first"),
-		diag.New(diag.PlanValue, "invalid second"),
-		diag.New(diag.SourceXfaRemoved, "warning"),
-		diag.New(diag.ReportWriteFailed, "failed second"),
-		diag.New(diag.Interrupted, "interrupted"),
+		finding(diag.PlanNull, "invalid first"),
+		finding(diag.SourceUnreadable, "failed first"),
+		finding(diag.PlanValue, "invalid second"),
+		finding(diag.SourceXfaRemoved, "warning"),
+		finding(diag.ReportWriteFailed, "failed second"),
+		finding(diag.Interrupted, "interrupted"),
 	}
 	full := r.Full()
 	want := []string{"failed second", "interrupted", "failed first", "invalid first", "invalid second", "warning"}
-	for i, message := range want {
-		if full.Diagnostics[i].Message != message {
+	for i, label := range want {
+		if full.Diagnostics[i].Detail != label {
 			t.Fatalf("priority or peer order changed at %d: %+v", i, full.Diagnostics)
 		}
 	}
-	if full.Status != diag.StatusInterrupted || r.Diagnostics[0].Message != "invalid first" {
+	if full.Status != diag.StatusInterrupted || r.Diagnostics[0].Detail != "invalid first" {
 		t.Fatal("ordering changed outcome or input", full)
 	}
 }
 
 func TestFindingIdentityUsesTypedFactsAndPhaseNotWording(t *testing.T) {
-	first := diag.Report(diag.DestinationsRenamed, diag.OriginalDestinationQIsNowQ("original-a", "replacement"), "first")
+	first := diag.Report(diag.DestinationsRenamed, diag.DestinationRenamed("original-a", "replacement"), "first")
 	first.File = "source.pdf"
 	first.PDFLocation = &diag.PDFLocation{Object: 4, Path: "Names.Dests"}
 	first.Identity.Phase = "assembly"
@@ -73,7 +73,7 @@ func TestFindingIdentityUsesTypedFactsAndPhaseNotWording(t *testing.T) {
 	same.Message = "Different rendering."
 	same.Detail = "Different rendered technical explanation."
 	same.Items = []string{"second"}
-	other := diag.Report(diag.DestinationsRenamed, diag.OriginalDestinationQIsNowQ("original-b", "replacement"), "third")
+	other := diag.Report(diag.DestinationsRenamed, diag.DestinationRenamed("original-b", "replacement"), "third")
 	other.File = first.File
 	other.PDFLocation = first.PDFLocation
 	other.Identity.Phase = "assembly"
@@ -95,7 +95,7 @@ func TestDistinctConsumersPrecedeSummaryCap(t *testing.T) {
 	for range outcome.SummaryLimit {
 		items = append(items, "second")
 	}
-	r.Diagnostics = []diag.Diagnostic{diag.Report(diag.PlanValue, diag.EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough(), items...)}
+	r.Diagnostics = []diag.Diagnostic{diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), items...)}
 	full := r.Full()
 	summary, omitted := full.CappedDiagnostics()
 	if omitted != 0 || summary[0].ItemsOmitted != 0 || !reflect.DeepEqual(summary[0].Items, []string{"first", "second", "third"}) {
@@ -121,4 +121,9 @@ func TestSignatureDiscardIdentityUsesCounts(t *testing.T) {
 		!reflect.DeepEqual(full.Diagnostics[1].Items, []string{"/items/2"}) {
 		t.Fatalf("signature counts did not determine finding identity: %+v", full.Diagnostics)
 	}
+}
+
+// finding labels a synthetic diagnostic through its detail, which ordering ignores.
+func finding(code diag.Code, label string) diag.Diagnostic {
+	return diag.Report(code, diag.PDFProcessingFailure(label))
 }

@@ -3,909 +3,559 @@
 
 package diag
 
-import (
-	"fmt"
-	"strconv"
-	"strings"
+import "strings"
+
+// Fixed catalog messages. Each constructor reports one meaning without parameters.
+var (
+	// ContentsTitleWordTooWide reports: a contents title has a word wider than its column.
+	ContentsTitleWordTooWide = fixed("contents_title_word_too_wide",
+		"A contents title has a word wider than its column.",
+		"Shorten it or choose a larger canvas.")
+	// ContentsTitleWithoutRow reports: a contents title has no visible row.
+	ContentsTitleWithoutRow = fixed("contents_title_without_row",
+		"A contents title has no visible row.",
+		"")
+	// ContentsTitleInkCrossesNumbers reports: a contents title's painted ink crosses its number column.
+	ContentsTitleInkCrossesNumbers = fixed("contents_title_ink_crosses_numbers",
+		"A contents title's painted ink crosses its number column.",
+		"Shorten it or choose a larger canvas.")
+	// ForeignDestinationOmitted reports: a destination outside its source document will be omitted.
+	ForeignDestinationOmitted = fixed("foreign_destination_omitted",
+		"A destination outside its source document will be omitted.",
+		"")
+	// FormFieldReferenceUndefined reports: a form-field reference is missing, free, or has the wrong object generation.
+	FormFieldReferenceUndefined = fixed("form_field_reference_undefined",
+		"A form-field reference is missing, free, or has the wrong object generation.",
+		"")
+	// PageContentStreamUndefined reports: a page content stream is missing, has the wrong generation, or is not a stream.
+	PageContentStreamUndefined = fixed("page_content_stream_undefined",
+		"A page content stream is missing, has the wrong generation, or is not a stream.",
+		"")
+	// PageContentStreamReferenceUndefined reports: a page content stream references a missing or free object, or the wrong object generation.
+	PageContentStreamReferenceUndefined = fixed("page_content_stream_reference_undefined",
+		"A page content stream references a missing or free object, or the wrong object generation.",
+		"")
+	// PageWithKids reports: A Page has non-null Kids; readers may drop its content.
+	PageWithKids = fixed("page_with_kids",
+		"A Page has non-null Kids; readers may drop its content.",
+		"")
+	// PageTreeReferenceUndefined reports: a page-tree reference is missing, free, or has the wrong object generation.
+	PageTreeReferenceUndefined = fixed("page_tree_reference_undefined",
+		"A page-tree reference is missing, free, or has the wrong object generation.",
+		"")
+	// PopulatedSignatureField reports: a populated signature field is unsupported because composition cannot preserve its signature assurance. Unsigned null fields are allowed.
+	PopulatedSignatureField = fixed("populated_signature_field",
+		"A populated signature field is unsupported because composition cannot preserve its signature assurance. Unsigned null fields are allowed.",
+		"Deliver the original separately.")
+	// RectangleCoordinates reports: a rectangle must contain four coordinates.
+	RectangleCoordinates = fixed("rectangle_coordinates",
+		"A rectangle must contain four coordinates.",
+		"")
+	// ResourceDictionarySharedWithAnnotation reports: a resource dictionary shared with an annotation or field is unsupported; upstream validation would discard that role.
+	ResourceDictionarySharedWithAnnotation = fixed("resource_dictionary_shared_with_annotation",
+		"A resource dictionary shared with an annotation or field is unsupported; upstream validation would discard that role.",
+		"")
+	// StructureBoxWithoutPage reports: a structure bounding box has no page scope; fitting cannot preserve its geometry.
+	StructureBoxWithoutPage = fixed("structure_box_without_page",
+		"A structure bounding box has no page scope; fitting cannot preserve its geometry.",
+		"Use original page sizes or a reviewed source with explicit page association.")
+	// ContentsRowTooTall reports: a whole contents row cannot fit beneath the heading and above the page-number exclusion.
+	ContentsRowTooTall = fixed("contents_row_too_tall",
+		"A whole contents row cannot fit beneath the heading and above the page-number exclusion.",
+		"Shorten the title, use a larger canvas or reduce page-number size/margin.")
+	// StructureIDTreeDerived reports: an absent IDTree is derived from unique validated structure IDs; retained semantics are unchanged.
+	StructureIDTreeDerived = fixed("structure_id_tree_derived",
+		"An absent IDTree is derived from unique validated structure IDs; retained semantics are unchanged.",
+		"")
+	// OutlineReferenceUndefined reports: an outline reference is missing, free, or has the wrong object generation.
+	OutlineReferenceUndefined = fixed("outline_reference_undefined",
+		"An outline reference is missing, free, or has the wrong object generation.",
+		"")
+	// OutputDestinationRequired reports: an output destination is required for build.
+	OutputDestinationRequired = fixed("output_destination_required",
+		"An output destination is required for build.",
+		"Give an output path.")
+	// StaleParentTreeEntryOmitted reports: an unclaimed stale ParentTree entry is omitted; retained semantic ownership is unchanged.
+	StaleParentTreeEntryOmitted = fixed("stale_parent_tree_entry_omitted",
+		"An unclaimed stale ParentTree entry is omitted; retained semantic ownership is unchanged.",
+		"")
+	// AssemblyFactsMismatch reports: assembly facts do not match their owning parts.
+	AssemblyFactsMismatch = fixed("assembly_facts_mismatch",
+		"Assembly facts do not match their owning parts.",
+		"")
+	// OutlineTooDeep reports: authored sections and imported bookmarks exceed the PDF backend's supported outline hierarchy.
+	OutlineTooDeep = fixed("outline_too_deep",
+		"Authored sections and imported bookmarks exceed the PDF backend's supported outline hierarchy.",
+		"Reduce section nesting or source bookmark depth.")
+	// DestinationNamesRenamed reports: colliding destination names were renamed for this occurrence.
+	DestinationNamesRenamed = fixed("destination_names_renamed",
+		"Colliding destination names were renamed for this occurrence.",
+		"")
+	// CompositionFactsMismatch reports: composition facts do not match their owning parts.
+	CompositionFactsMismatch = fixed("composition_facts_mismatch",
+		"Composition facts do not match their owning parts.",
+		"")
+	// ContentsWithoutEntryRoom reports: contents heading and page-number exclusion leave no room for entries.
+	ContentsWithoutEntryRoom = fixed("contents_without_entry_room",
+		"Contents heading and page-number exclusion leave no room for entries.",
+		"Use a larger canvas or reduce page-number size/margin.")
+	// ContentsHeadingTooWide reports: contents heading does not fit its width.
+	ContentsHeadingTooWide = fixed("contents_heading_too_wide",
+		"Contents heading does not fit its width.",
+		"Shorten it or choose a larger canvas.")
+	// ContentsHeadingInkCrossesMargin reports: contents heading ink crosses its right margin.
+	ContentsHeadingInkCrossesMargin = fixed("contents_heading_ink_crosses_margin",
+		"Contents heading ink crosses its right margin.",
+		"Shorten it or choose a larger canvas.")
+	// ContentsWithoutTitleWidth reports: contents indentation and number column leave no usable title width.
+	ContentsWithoutTitleWidth = fixed("contents_without_title_width",
+		"Contents indentation and number column leave no usable title width.",
+		"Reduce section nesting or choose a larger canvas.")
+	// ContentsWithoutHeadingWidth reports: contents margins leave no usable heading width.
+	ContentsWithoutHeadingWidth = fixed("contents_without_heading_width",
+		"Contents margins leave no usable heading width.",
+		"Choose a larger canvas.")
+	// ContentsWithoutSections reports: contents requires at least one authored section.
+	ContentsWithoutSections = fixed("contents_without_sections",
+		"Contents requires at least one authored section.",
+		"")
+	// ContentsRowBoundsTooWide reports: contents title and number bounds cannot fit in the available row.
+	ContentsRowBoundsTooWide = fixed("contents_row_bounds_too_wide",
+		"Contents title and number bounds cannot fit in the available row.",
+		"Use a larger canvas or reduce page-number size/margin.")
+	// FormDefaultResourcesCyclic reports: cyclic form default resources are unsupported for compatibility comparison.
+	FormDefaultResourcesCyclic = fixed("form_default_resources_cyclic",
+		"Cyclic form default resources are unsupported for compatibility comparison.",
+		"")
+	// DefaultMarginsWithoutTextWidth reports: default margins leave no usable text width.
+	DefaultMarginsWithoutTextWidth = fixed("default_margins_without_text_width",
+		"Default margins leave no usable text width.",
+		"Give an explicit width of at least 1 point or a wider page.")
+	// DestinationNameTreeTooDeep reports: destination name tree exceeds depth 64.
+	DestinationNameTreeTooDeep = fixed("destination_name_tree_too_deep",
+		"Destination name tree exceeds depth 64.",
+		"")
+	// DestinationNameTreeRepeated reports: destination name tree repeats a node.
+	DestinationNameTreeRepeated = fixed("destination_name_tree_repeated",
+		"Destination name tree repeats a node.",
+		"")
+	// DirectItemsOverBudget reports: direct items exceed the authored item or generated-page budget.
+	DirectItemsOverBudget = fixed("direct_items_over_budget",
+		"Direct items exceed the authored item or generated-page budget.",
+		"")
+	// DirectObjectTooDeep reports: direct object nesting exceeds 128.
+	DirectObjectTooDeep = fixed("direct_object_too_deep",
+		"Direct object nesting exceeds 128.",
+		"")
+	// DocumentJavaScriptRemoved reports: document JavaScript will be removed.
+	DocumentJavaScriptRemoved = fixed("document_javascript_removed",
+		"Document JavaScript will be removed.",
+		"")
+	// DestinationKeysDuplicated reports: duplicate destination byte-string keys are unsupported.
+	DestinationKeysDuplicated = fixed("destination_keys_duplicated",
+		"Duplicate destination byte-string keys are unsupported.",
+		"")
+	// SourceDateEpochRange reports: effective SOURCE_DATE_EPOCH must be Unix seconds from 0 through 253402300799.
+	SourceDateEpochRange = fixed("source_date_epoch_range",
+		"Effective SOURCE_DATE_EPOCH must be Unix seconds from 0 through 253402300799.",
+		"")
+	// EmbeddedFileIndexesRemoved reports: embedded-file indexes will be removed.
+	EmbeddedFileIndexesRemoved = fixed("embedded_file_indexes_removed",
+		"Embedded-file indexes will be removed.",
+		"")
+	// EncryptedSource reports: encrypted sources are unsupported, including PDFs that open without a password. Request an unrestricted, unencrypted assembly copy or deliver the originals separately.
+	EncryptedSource = fixed("source_encrypted",
+		"Encrypted sources are unsupported, including PDFs that open without a password.",
+		"Request an unrestricted, unencrypted assembly copy or deliver the originals separately.")
+	// FittingDestinationUnrepresentable reports: the local destination coordinates cannot be represented after fitting.
+	FittingDestinationUnrepresentable = fixed("fitting_destination_unrepresentable",
+		"The local destination coordinates cannot be represented after fitting.",
+		"")
+	// FittingAxisDestinationRotated reports: fitting cannot preserve the edge alignment of this destination on a rotated target.
+	FittingAxisDestinationRotated = fixed("fitting_axis_destination_rotated",
+		"Fitting cannot preserve the edge alignment of this destination on a rotated target.",
+		"")
+	// FittingDestinationMapped reports: the fitting plan maps local destination coordinates to the fitted target page.
+	FittingDestinationMapped = fixed("fitting_destination_mapped",
+		"The fitting plan maps local destination coordinates to the fitted target page.",
+		"")
+	// StructureDestinationUnsupported reports: the retained structure destination cannot be preserved.
+	StructureDestinationUnsupported = fixed("structure_destination_unsupported",
+		"The retained structure destination cannot be preserved.",
+		"")
+	// FittingFormWidgets reports: fitting source form widgets is unsupported.
+	FittingFormWidgets = fixed("fitting_form_widgets",
+		"Fitting source form widgets is unsupported.",
+		"")
+	// FormDefaultResourcesTooDeep reports: form default resources are nested too deeply for compatibility comparison.
+	FormDefaultResourcesTooDeep = fixed("form_default_resources_too_deep",
+		"Form default resources are nested too deeply for compatibility comparison.",
+		"")
+	// FormFieldNotDictionary reports: a form field tree member must resolve to a dictionary.
+	FormFieldNotDictionary = fixed("form_field_not_dictionary",
+		"A form field tree member must resolve to a dictionary.",
+		"")
+	// FormFieldTreeTooDeep reports: form field tree exceeds the supported depth of 64.
+	FormFieldTreeTooDeep = fixed("form_field_tree_too_deep",
+		"Form field tree exceeds the supported depth of 64.",
+		"")
+	// FormFieldTreeRepeated reports: form field tree repeats a node.
+	FormFieldTreeRepeated = fixed("form_field_tree_repeated",
+		"Form field tree repeats a node.",
+		"")
+	// InvalidApplicationRequest reports: invalid application request.
+	InvalidApplicationRequest = fixed("invalid_application_request",
+		"Invalid application request.",
+		"")
+	// OmittedNavigationRemoved reports: navigation targets omitted from this source occurrence were removed.
+	OmittedNavigationRemoved = fixed("omitted_navigation_removed",
+		"Navigation targets omitted from this source occurrence were removed.",
+		"")
+	// OrphanStructureIgnored reports: no structure hierarchy is supplied; orphan structure claims/ownership are omitted and meaningful source content remains untagged.
+	OrphanStructureIgnored = fixed("orphan_structure_ignored",
+		"No structure hierarchy is supplied; orphan structure claims/ownership are omitted and meaningful source content remains untagged.",
+		"")
+	// FormDefaultsDiffer reports: nonempty forms require identical resolved DR/DA/Q representations; these differ.
+	FormDefaultsDiffer = fixed("form_defaults_differ",
+		"Nonempty forms require identical resolved DR/DA/Q representations; these differ.",
+		"Assemble separately or flatten with a suitable PDF tool.")
+	// DestinationNameArrayOdd reports: odd destination name array.
+	DestinationNameArrayOdd = fixed("destination_name_array_odd",
+		"Odd destination name array.",
+		"")
+	// OutlineNodesShared reports: outline nodes must be distinct indirect objects.
+	OutlineNodesShared = fixed("outline_nodes_shared",
+		"Outline nodes must be distinct indirect objects.",
+		"")
+	// ValidationChangedPages reports: PDF validation changed the page sequence or original encoded content streams.
+	ValidationChangedPages = fixed("validation_changed_pages",
+		"PDF validation changed the page sequence or original encoded content streams.",
+		"")
+	// PageContentTruncated reports: page content could not be decoded completely.
+	PageContentTruncated = fixed("page_content_truncated",
+		"Page content could not be decoded completely.",
+		"Obtain a reviewed repair or deliver the original separately.")
+	// PageContentStreamsDirect reports: page content streams must be indirect references to existing streams.
+	PageContentStreamsDirect = fixed("page_content_streams_direct",
+		"Page content streams must be indirect references to existing streams.",
+		"")
+	// PageContentEncodingUnsupported reports: page content uses an unsupported encoding.
+	PageContentEncodingUnsupported = fixed("page_content_encoding_unsupported",
+		"Page content uses an unsupported encoding.",
+		"Supply a reviewed, readable PDF or deliver the original separately.")
+	// PageContentsMalformed reports: page Contents must resolve to a stream or an array of existing streams.
+	PageContentsMalformed = fixed("page_contents_malformed",
+		"Page Contents must resolve to a stream or an array of existing streams.",
+		"")
+	// PageContentsReferenceUndefined reports: page Contents references a missing or free object, or the wrong object generation.
+	PageContentsReferenceUndefined = fixed("page_contents_reference_undefined",
+		"Page Contents references a missing or free object, or the wrong object generation.",
+		"")
+	// PageWithoutMediaBox reports: page has no effective MediaBox.
+	PageWithoutMediaBox = fixed("page_without_media_box",
+		"Page has no effective MediaBox.",
+		"")
+	// PageDimensionsInvalid reports: page must have finite positive displayed physical dimensions.
+	PageDimensionsInvalid = fixed("page_dimensions_invalid",
+		"Page must have finite positive displayed physical dimensions.",
+		"")
+	// PageNumberExclusionWithoutTextHeight reports: page-number exclusion leaves no usable text height.
+	PageNumberExclusionWithoutTextHeight = fixed("page_number_exclusion_without_text_height",
+		"Page-number exclusion leaves no usable text height.",
+		"")
+	// PageRotationInvalid reports: page rotation must be a finite multiple of 90 degrees.
+	PageRotationInvalid = fixed("page_rotation_invalid",
+		"Page rotation must be a finite multiple of 90 degrees.",
+		"")
+	// PageFrameInvalid reports: page's effective CropBox–MediaBox frame must have finite positive dimensions.
+	PageFrameInvalid = fixed("page_frame_invalid",
+		"Page's effective CropBox–MediaBox frame must have finite positive dimensions.",
+		"")
+	// PageTreeNodeRepeated reports: page tree contains a direct, repeated or cyclic node.
+	PageTreeNodeRepeated = fixed("page_tree_node_repeated",
+		"Page tree contains a direct, repeated or cyclic node.",
+		"")
+	// PageTreeTooDeep reports: page tree exceeds the supported depth of 64.
+	PageTreeTooDeep = fixed("page_tree_too_deep",
+		"Page tree exceeds the supported depth of 64.",
+		"")
+	// PageUserUnitInvalid reports: page UserUnit must be a finite positive number.
+	PageUserUnitInvalid = fixed("page_user_unit_invalid",
+		"Page UserUnit must be a finite positive number.",
+		"")
+	// PagesWithoutKids reports: pages requires nonempty Kids.
+	PagesWithoutKids = fixed("pages_without_kids",
+		"Pages requires nonempty Kids.",
+		"")
+	// PartialSelectionWithForms reports: partial selection of sources containing form fields or widgets is unsupported.
+	PartialSelectionWithForms = fixed("partial_selection_with_forms",
+		"Partial selection of sources containing form fields or widgets is unsupported.",
+		"Select the whole source or flatten it with a suitable PDF tool.")
+	// FieldsNamespaced reports: pdfcpu namespaced fields in this occurrence; the report contains the actual mapping.
+	FieldsNamespaced = fixed("fields_namespaced",
+		"pdfcpu namespaced fields in this occurrence; the report contains the actual mapping.",
+		"")
+	// DestinationRenamesPredicted reports: predicted: colliding destination names will be renamed for affected occurrences.
+	DestinationRenamesPredicted = fixed("destination_renames_predicted",
+		"Predicted: colliding destination names will be renamed for affected occurrences.",
+		"")
+	// FieldNamespacingPredicted reports: predicted: pdfcpu may namespace this later form, including distinct names; build records actual mappings.
+	FieldNamespacingPredicted = fixed("field_namespacing_predicted",
+		"Predicted: pdfcpu may namespace this later form, including distinct names; build records actual mappings.",
+		"")
+	// ReportSameAsOutput reports: report and output must be different files.
+	ReportSameAsOutput = fixed("report_is_output",
+		"Report and output must be different files.",
+		"")
+	// ResolvedContentsMissing reports: resolved contents item is missing.
+	ResolvedContentsMissing = fixed("resolved_contents_missing",
+		"Resolved contents item is missing.",
+		"")
+	// StructureCoveragePartial reports: retained source content has incomplete structural coverage; preservation does not invent missing semantics.
+	StructureCoveragePartial = fixed("structure_coverage_partial",
+		"Retained source content has incomplete structural coverage; preservation does not invent missing semantics.",
+		"")
+	// SelectedRangesOrder reports: selected ranges must be ascending and disjoint.
+	SelectedRangesOrder = fixed("selected_ranges_order",
+		"Selected ranges must be ascending and disjoint.",
+		"")
+	// SignatureValues reports: signature values are not supported; unsigned signature fields are allowed.
+	SignatureValues = fixed("signature_values",
+		"Signature values are not supported; unsigned signature fields are allowed.",
+		"")
+	// OccurrenceOwnershipInconsistent reports: source inspection returned inconsistent occurrence ownership.
+	OccurrenceOwnershipInconsistent = fixed("occurrence_ownership_inconsistent",
+		"Source inspection returned inconsistent occurrence ownership.",
+		"")
+	// OccurrenceFactsUnavailable reports: source occurrence facts are unavailable.
+	OccurrenceFactsUnavailable = fixed("occurrence_facts_unavailable",
+		"Source occurrence facts are unavailable.",
+		"")
+	// StructureDiscarded reports: source structure claims and ownership are discarded by explicit policy.
+	StructureDiscarded = fixed("structure_discarded",
+		"Source structure claims and ownership are discarded by explicit policy.",
+		"")
+	// URIBaseRemoved reports: source URI Base is removed; retained relative URI actions may resolve differently.
+	URIBaseRemoved = fixed("uri_base_removed",
+		"Source URI Base is removed; retained relative URI actions may resolve differently.",
+		"")
+	// ViewerSettingsOmitted reports: source viewer settings are omitted from composed output.
+	ViewerSettingsOmitted = fixed("viewer_settings_omitted",
+		"Source viewer settings are omitted from composed output.",
+		"")
+	// SourceNeedsRepair reports: sources for which the PDF validator reports repairs are unsupported.
+	SourceNeedsRepair = fixed("source_needs_repair",
+		"Sources for which the PDF validator reports repairs are unsupported.",
+		"Obtain a reviewed repair or deliver the original separately.")
+	// OutputUnverifiable reports: the composed PDF could not be verified.
+	OutputUnverifiable = fixed("output_unverifiable",
+		"The composed PDF could not be verified.",
+		"")
+	// OutputValidationFailed reports: the composed PDF failed final validation.
+	OutputValidationFailed = fixed("output_validation_failed",
+		"The composed PDF failed final validation.",
+		"")
+	// OutputVerificationFailed reports: the composed PDF failed output verification.
+	OutputVerificationFailed = fixed("output_verification_failed",
+		"The composed PDF failed output verification.",
+		"")
+	// OutputNeedsRepair reports: the composed PDF required an unsupported repair.
+	OutputNeedsRepair = fixed("output_needs_repair",
+		"The composed PDF required an unsupported repair.",
+		"")
+	// StructureNotPreservable reports: the declared source structure cannot be preserved.
+	StructureNotPreservable = fixed("structure_not_preservable",
+		"The declared source structure cannot be preserved.",
+		"Use structure: \"discard\" for untagged output, obtain a reviewed repair, or deliver the original separately.")
+	// NeedAppearancesRetained reports: the original NeedAppearances request is retained as a viewer request, not regenerated artwork.
+	NeedAppearancesRetained = fixed("need_appearances_retained",
+		"The original NeedAppearances request is retained as a viewer request, not regenerated artwork.",
+		"")
+	// SourceEntryOmitted reports: the original source entry is omitted by output policy.
+	SourceEntryOmitted = fixed("source_entry_omitted",
+		"The original source entry is omitted by output policy.",
+		"")
+	// BackendInitializationFailed reports: the PDF backend could not be initialized.
+	BackendInitializationFailed = fixed("backend_initialization_failed",
+		"The PDF backend could not be initialized.",
+		"")
+	// BackendAssemblyFailed reports: the PDF backend failed during assembly.
+	BackendAssemblyFailed = fixed("backend_assembly_failed",
+		"The PDF backend failed during assembly.",
+		"")
+	// BackendFailed reports: the PDF backend failed unexpectedly.
+	BackendFailed = fixed("backend_failed",
+		"The PDF backend failed unexpectedly.",
+		"")
+	// SourceUnparsable reports: the PDF could not be parsed or validated.
+	SourceUnparsable = fixed("source_unparsable",
+		"The PDF could not be parsed or validated.",
+		"Obtain a reviewed repair or deliver the original separately.")
+	// ValidatorNotice reports: the PDF validator reported a compatibility notice.
+	ValidatorNotice = fixed("validator_notice",
+		"The PDF validator reported a compatibility notice.",
+		"")
+	// DestinationDefinitionsConflict reports: the same destination byte name has conflicting name-tree and legacy targets; this combination is unsupported.
+	DestinationDefinitionsConflict = fixed("destination_definitions_conflict",
+		"The same destination byte name has conflicting name-tree and legacy targets; this combination is unsupported.",
+		"")
+	// TableHeadersNotPreservable reports: the selected structure cannot preserve table header associations.
+	TableHeadersNotPreservable = fixed("table_headers_not_preservable",
+		"The selected structure cannot preserve table header associations.",
+		"Include the referenced header pages, select the whole source, or explicitly discard structure.")
+	// SerializedOutputMismatch reports: the serialized PDF disagrees with the resolved contract.
+	SerializedOutputMismatch = fixed("serialized_output_mismatch",
+		"The serialized PDF disagrees with the resolved contract.",
+		"")
+	// SignatureValueDeclared reports: the source declares a signature or timestamp value whose assurance composition cannot preserve. Signatures are not authenticated.
+	SignatureValueDeclared = fixed("signature_value_declared",
+		"The source declares a signature or timestamp value whose assurance composition cannot preserve. Signatures are not authenticated.",
+		"Deliver the original separately.")
+	// SignatureDeclared reports: the source declares a signature or timestamp whose assurance composition cannot preserve.
+	SignatureDeclared = fixed("signature_declared",
+		"The source declares a signature or timestamp whose assurance composition cannot preserve.",
+		"Deliver the original separately.")
+	// NotPDFSource reports: the source is not a PDF: no recognizable PDF header was found.
+	NotPDFSource = fixed("source_not_pdf",
+		"The source is not a PDF: no recognizable PDF header was found.",
+		"")
+	// DynamicRendering reports: the source requests dynamic rendering, whose generated appearance composition cannot preserve.
+	DynamicRendering = fixed("dynamic_rendering",
+		"The source requests dynamic rendering, whose generated appearance composition cannot preserve.",
+		"Deliver the original separately.")
+	// FieldAppearancesRegenerated reports: the source requests viewer-regenerated field appearances.
+	FieldAppearancesRegenerated = fixed("field_appearances_regenerated",
+		"The source requests viewer-regenerated field appearances.",
+		"")
+	// StructureUnsupported reports: the source structure cannot be preserved.
+	StructureUnsupported = fixed("structure_unsupported",
+		"The source structure cannot be preserved.",
+		"")
+	// StructureMalformed reports: the source structure is malformed or unsupported.
+	StructureMalformed = fixed("structure_malformed",
+		"The source structure is malformed or unsupported.",
+		"")
+	// UnboundMarkedContent reports: unbound marked-content IDs supply no hierarchy; meaningful source content remains untagged.
+	UnboundMarkedContent = fixed("unbound_marked_content",
+		"Unbound marked-content IDs supply no hierarchy; meaningful source content remains untagged.",
+		"")
+	// UnboundMarkedContentIgnored reports: unbound source marked-content IDs are ignored by explicit structure discard; streams are unchanged.
+	UnboundMarkedContentIgnored = fixed("unbound_marked_content_ignored",
+		"Unbound source marked-content IDs are ignored by explicit structure discard; streams are unchanged.",
+		"")
+	// PDFObjectZeroMustBeFree reports: PDF cross-reference entry zero must be free.
+	PDFObjectZeroMustBeFree = fixed("pdf_object_zero_must_be_free",
+		"PDF cross-reference entry zero must be free.",
+		"")
+	// InvalidNavigationBinding reports: the navigation binding has an invalid value.
+	InvalidNavigationBinding = fixed("invalid_navigation_binding",
+		"The navigation binding has an invalid value.",
+		"")
+	// InvalidLocalGoToDestination reports: a local GoTo action requires a destination array or name.
+	InvalidLocalGoToDestination = fixed("invalid_local_go_to_destination",
+		"A local GoTo action requires a destination array or name.",
+		"")
+	// InvalidExplicitDestination reports: the local destination has an invalid mode or operand list.
+	InvalidExplicitDestination = fixed("invalid_explicit_destination",
+		"The local destination has an invalid mode or operand list.",
+		"")
+	// UnsupportedDestinationCoordinateValue reports: unsupported destination coordinate value.
+	UnsupportedDestinationCoordinateValue = fixed("unsupported_destination_coordinate_value",
+		"Unsupported destination coordinate value.",
+		"")
+	// NameHashEscape reports: unsupported literal-hash name identity; upstream may decode it twice.
+	NameHashEscape = fixed("name_hash_escape",
+		"Unsupported literal-hash name identity; upstream may decode it twice.",
+		"")
+	// WidgetRectCoordinates reports: widget Rect must contain four coordinates.
+	WidgetRectCoordinates = fixed("widget_rect_coordinates",
+		"Widget Rect must contain four coordinates.",
+		"")
+	// XFARemoved reports: XFA will be removed; static fields remain.
+	XFARemoved = fixed("xfa_removed",
+		"XFA will be removed; static fields remain.",
+		"")
+	// OutputFormContentCouldNotBeDecodedCompletely reports: output Form content could not be decoded completely.
+	OutputFormContentCouldNotBeDecodedCompletely = fixed("output_form_content_could_not_be_decoded_completely",
+		"Output Form content could not be decoded completely.",
+		"")
+	// CatalogPermissionStructuresRefused reports: the source declares catalog permission structures, which composition does not preserve. Certification is not authenticated.
+	CatalogPermissionStructuresRefused = fixed("catalog_permission_structures_refused",
+		"The source declares catalog permission structures, which composition does not preserve. Certification is not authenticated.",
+		"Deliver the original separately.")
+	// DocumentTimestampsRefused reports: document timestamps are not supported.
+	DocumentTimestampsRefused = fixed("document_timestamps_refused",
+		"Document timestamps are not supported.",
+		"")
+	// OptionalContentRefused reports: the source has optional-content settings or bindings outside the composition policy for visibility layers.
+	OptionalContentRefused = fixed("optional_content_refused",
+		"The source has optional-content settings or bindings outside the composition policy for visibility layers.",
+		"Deliver the original separately.")
+	// OptionalContentProfileUnproved reports: the source does not match a supported always-on visibility layer profile.
+	OptionalContentProfileUnproved = fixed("optional_content_profile_unproved",
+		"The source does not match a supported always-on visibility layer profile.",
+		"")
+	// OptionalContentOperatorFound reports: the drawing stream contains an optional-content marked operator outside the admitted profiles.
+	OptionalContentOperatorFound = fixed("optional_content_operator_found",
+		"The drawing stream contains an optional-content marked operator outside the admitted profiles.",
+		"")
+	// OptionalContentProgramUnproved reports: the drawing stream could not be proved independent of optional content.
+	OptionalContentProgramUnproved = fixed("optional_content_program_unproved",
+		"The drawing stream could not be proved independent of optional content.",
+		"")
+	// OptionalContentDecodeTruncated reports: the drawing stream's encoded data ended before decoding completed.
+	OptionalContentDecodeTruncated = fixed("optional_content_decode_truncated",
+		"The drawing stream's encoded data ended before decoding completed.",
+		"")
+	// OptionalContentDecodeFailed reports: the drawing stream could not be decoded completely for optional-content proof.
+	OptionalContentDecodeFailed = fixed("optional_content_decode_failed",
+		"The drawing stream could not be decoded completely for optional-content proof.",
+		"")
+	// OptionalContentDecodeUnsupported reports: the drawing stream uses an unsupported encoding for optional-content proof.
+	OptionalContentDecodeUnsupported = fixed("optional_content_decode_unsupported",
+		"The drawing stream uses an unsupported encoding for optional-content proof.",
+		"")
+	// OptionalContentDecodeLimit reports: optional-content proof reached a byte limit while processing drawing data.
+	OptionalContentDecodeLimit = fixed("optional_content_decode_limit",
+		"Optional-content proof reached a byte limit while processing drawing data.",
+		"")
+	// RedundantExtGStateType reports: PDFConcat kept one Type entry because every occurrence in this dictionary named ExtGState.
+	RedundantExtGStateType = fixed("redundant_ext_g_state_type",
+		"PDFConcat kept one Type entry because every occurrence in this dictionary named ExtGState.",
+		"")
+	// RepeatedTrailerInfoRemoved reports: PDFConcat omitted all repeated entries in the source trailer's Info slot.
+	RepeatedTrailerInfoRemoved = fixed("repeated_trailer_info_removed",
+		"PDFConcat omitted all repeated entries in the source trailer's Info slot.",
+		"")
+	// OptionalContentFlattened reports: the layer qualifies for flattening. The composition plan removes its visibility controls and preserves the appearance of Form artwork retained after page selection.
+	OptionalContentFlattened = fixed("optional_content_flattened",
+		"The layer qualifies for flattening. The composition plan removes its visibility controls and preserves the appearance of Form artwork retained after page selection.",
+		"")
+	// PredictedFieldScopeEvidence reports: the original Fields collection is a possible rename scope; no actual new name is predicted.
+	PredictedFieldScopeEvidence = fixed("predicted_field_scope_evidence",
+		"The original Fields collection is a possible rename scope; no actual new name is predicted.",
+		"")
+	// RelativeActionUsesPacketLocation reports: a retained relative external action can resolve differently at the packet location.
+	RelativeActionUsesPacketLocation = fixed("relative_action_uses_packet_location",
+		"A retained relative external action can resolve differently at the packet location.",
+		"")
+	// OptionalContentEmptyRemoved reports: the composition plan removes the source’s empty optional-content settings.
+	OptionalContentEmptyRemoved = fixed("optional_content_empty_removed",
+		"The composition plan removes the source’s empty optional-content settings.",
+		"")
+	// OptionalContentDeclarationRemoved reports: the composition plan removes a proved-unused, always-on visibility-group declaration.
+	OptionalContentDeclarationRemoved = fixed("optional_content_declaration_removed",
+		"The composition plan removes a proved-unused, always-on visibility-group declaration.",
+		"")
+	// OptionalContentWrappersRemoved reports: the composition plan removes the source’s undeclared whole-page visibility wrappers and preserves the enclosed artwork on pages retained after selection.
+	OptionalContentWrappersRemoved = fixed("optional_content_wrappers_removed",
+		"The composition plan removes the source’s undeclared whole-page visibility wrappers and preserves the enclosed artwork on pages retained after selection.",
+		"")
+	// SourceAsideNormalized reports: the block Aside became a generic Div grouping. Its distinct aside role was lost.
+	SourceAsideNormalized = fixed("source_aside_normalized",
+		"The block Aside became a generic Div grouping. Its distinct aside role was lost.",
+		"")
 )
-
-// AContentsTitleHasAWordWiderThanItsColumn renders the core-owned explanation.
-func AContentsTitleHasAWordWiderThanItsColumn() Explanation {
-	return explain("AContentsTitleHasAWordWiderThanItsColumn", "A contents title has a word wider than its column; shorten it or choose a larger canvas.")
-}
-
-// AContentsTitleHasNoVisibleRow renders the core-owned explanation.
-func AContentsTitleHasNoVisibleRow() Explanation {
-	return explain("AContentsTitleHasNoVisibleRow", "A contents title has no visible row.")
-}
-
-// AContentsTitleSPaintedInkCrossesItsNumberColumn renders the core-owned explanation.
-func AContentsTitleSPaintedInkCrossesItsNumberColumn() Explanation {
-	return explain("AContentsTitleSPaintedInkCrossesItsNumberColumn", "A contents title's painted ink crosses its number column; shorten it or choose a larger canvas.")
-}
-
-// ADestinationOutsideItsSourceDocumentWillBeOmitted renders the core-owned explanation.
-func ADestinationOutsideItsSourceDocumentWillBeOmitted() Explanation {
-	return explain("ADestinationOutsideItsSourceDocumentWillBeOmitted", "A destination outside its source document will be omitted.")
-}
-
-// AFormFieldReferenceIsMissingFreeOrHasThe renders the core-owned explanation.
-func AFormFieldReferenceIsMissingFreeOrHasThe() Explanation {
-	return explain("AFormFieldReferenceIsMissingFreeOrHasThe", "A form-field reference is missing, free, or has the wrong object generation.")
-}
-
-// APageContentStreamIsMissingHasTheWrongGeneration renders the core-owned explanation.
-func APageContentStreamIsMissingHasTheWrongGeneration() Explanation {
-	return explain("APageContentStreamIsMissingHasTheWrongGeneration", "A page content stream is missing, has the wrong generation, or is not a stream.")
-}
-
-// APageContentStreamReferencesAMissingOrFreeObject renders the core-owned explanation.
-func APageContentStreamReferencesAMissingOrFreeObject() Explanation {
-	return explain("APageContentStreamReferencesAMissingOrFreeObject", "A page content stream references a missing or free object, or the wrong object generation.")
-}
-
-// APageHasNonNullKidsReadersMayDropIts renders the core-owned explanation.
-func APageHasNonNullKidsReadersMayDropIts() Explanation {
-	return explain("APageHasNonNullKidsReadersMayDropIts", "A Page has non-null Kids; readers may drop its content.")
-}
-
-// APageTreeReferenceIsMissingFreeOrHasThe renders the core-owned explanation.
-func APageTreeReferenceIsMissingFreeOrHasThe() Explanation {
-	return explain("APageTreeReferenceIsMissingFreeOrHasThe", "A page-tree reference is missing, free, or has the wrong object generation.")
-}
-
-// APopulatedSignatureFieldIsUnsupportedBecauseCompositionCannotPreserve renders the core-owned explanation.
-func APopulatedSignatureFieldIsUnsupportedBecauseCompositionCannotPreserve() Explanation {
-	return explain("APopulatedSignatureFieldIsUnsupportedBecauseCompositionCannotPreserve", "A populated signature field is unsupported because composition cannot preserve its signature assurance. Deliver the original separately; unsigned null fields are allowed.")
-}
-
-// ARectangleMustContainFourCoordinates renders the core-owned explanation.
-func ARectangleMustContainFourCoordinates() Explanation {
-	return explain("ARectangleMustContainFourCoordinates", "A rectangle must contain four coordinates.")
-}
-
-// AResourceDictionarySharedWithAnAnnotationOrFieldIs renders the core-owned explanation.
-func AResourceDictionarySharedWithAnAnnotationOrFieldIs() Explanation {
-	return explain("AResourceDictionarySharedWithAnAnnotationOrFieldIs", "A resource dictionary shared with an annotation or field is unsupported; upstream validation would discard that role.")
-}
-
-// AStructureBoundingBoxHasNoPageScopeFittingCannot renders the core-owned explanation.
-func AStructureBoundingBoxHasNoPageScopeFittingCannot() Explanation {
-	return explain("AStructureBoundingBoxHasNoPageScopeFittingCannot", "A structure bounding box has no page scope; fitting cannot preserve its geometry. Use original page sizes or a reviewed source with explicit page association.")
-}
-
-// AWholeContentsRowCannotFitBeneathTheHeadingAnd renders the core-owned explanation.
-func AWholeContentsRowCannotFitBeneathTheHeadingAnd() Explanation {
-	return explain("AWholeContentsRowCannotFitBeneathTheHeadingAnd", "A whole contents row cannot fit beneath the heading and above the page-number exclusion; shorten the title, use a larger canvas or reduce page-number size/margin.")
-}
-
-// AnAbsentIDTreeIsDerivedFromUniqueValidatedStructureIDs renders the core-owned explanation.
-func AnAbsentIDTreeIsDerivedFromUniqueValidatedStructureIDs() Explanation {
-	return explain("AnAbsentIDTreeIsDerivedFromUniqueValidatedStructureIDs", "An absent IDTree is derived from unique validated structure IDs; retained semantics are unchanged.")
-}
-
-// AnOutlineReferenceIsMissingFreeOrHasTheWrong renders the core-owned explanation.
-func AnOutlineReferenceIsMissingFreeOrHasTheWrong() Explanation {
-	return explain("AnOutlineReferenceIsMissingFreeOrHasTheWrong", "An outline reference is missing, free, or has the wrong object generation.")
-}
-
-// AnOutputDestinationIsRequiredForBuild renders the core-owned explanation.
-func AnOutputDestinationIsRequiredForBuild() Explanation {
-	return explain("AnOutputDestinationIsRequiredForBuild", "An output destination is required for build.")
-}
-
-// AnUnclaimedStaleParentTreeEntryIsOmittedRetainedSemanticOwnership renders the core-owned explanation.
-func AnUnclaimedStaleParentTreeEntryIsOmittedRetainedSemanticOwnership() Explanation {
-	return explain("AnUnclaimedStaleParentTreeEntryIsOmittedRetainedSemanticOwnership", "An unclaimed stale ParentTree entry is omitted; retained semantic ownership is unchanged.")
-}
-
-// AssemblyFactsDoNotMatchTheirOwningParts renders the core-owned explanation.
-func AssemblyFactsDoNotMatchTheirOwningParts() Explanation {
-	return explain("AssemblyFactsDoNotMatchTheirOwningParts", "Assembly facts do not match their owning parts.")
-}
-
-// AuthoredSectionsAndImportedBookmarksExceedThePDFBackendS renders the core-owned explanation.
-func AuthoredSectionsAndImportedBookmarksExceedThePDFBackendS() Explanation {
-	return explain("AuthoredSectionsAndImportedBookmarksExceedThePDFBackendS", "Authored sections and imported bookmarks exceed the PDF backend's supported outline hierarchy; reduce section nesting or source bookmark depth.")
-}
-
-// CollidingDestinationNamesWereRenamedForThisOccurrence renders the core-owned explanation.
-func CollidingDestinationNamesWereRenamedForThisOccurrence() Explanation {
-	return explain("CollidingDestinationNamesWereRenamedForThisOccurrence", "Colliding destination names were renamed for this occurrence.")
-}
-
-// CompositionFactsDoNotMatchTheirOwningParts renders the core-owned explanation.
-func CompositionFactsDoNotMatchTheirOwningParts() Explanation {
-	return explain("CompositionFactsDoNotMatchTheirOwningParts", "Composition facts do not match their owning parts.")
-}
-
-// ContentsHeadingAndPageNumberExclusionLeaveNoRoomFor renders the core-owned explanation.
-func ContentsHeadingAndPageNumberExclusionLeaveNoRoomFor() Explanation {
-	return explain("ContentsHeadingAndPageNumberExclusionLeaveNoRoomFor", "Contents heading and page-number exclusion leave no room for entries; use a larger canvas or reduce page-number size/margin.")
-}
-
-// ContentsHeadingDoesNotFitItsWidthShortenItOr renders the core-owned explanation.
-func ContentsHeadingDoesNotFitItsWidthShortenItOr() Explanation {
-	return explain("ContentsHeadingDoesNotFitItsWidthShortenItOr", "Contents heading does not fit its width; shorten it or choose a larger canvas.")
-}
-
-// ContentsHeadingInkCrossesItsRightMarginShortenItOr renders the core-owned explanation.
-func ContentsHeadingInkCrossesItsRightMarginShortenItOr() Explanation {
-	return explain("ContentsHeadingInkCrossesItsRightMarginShortenItOr", "Contents heading ink crosses its right margin; shorten it or choose a larger canvas.")
-}
-
-// ContentsIndentationAndNumberColumnLeaveNoUsableTitleWidth renders the core-owned explanation.
-func ContentsIndentationAndNumberColumnLeaveNoUsableTitleWidth() Explanation {
-	return explain("ContentsIndentationAndNumberColumnLeaveNoUsableTitleWidth", "Contents indentation and number column leave no usable title width; reduce section nesting or choose a larger canvas.")
-}
-
-// ContentsMarginsLeaveNoUsableHeadingWidthChooseALarger renders the core-owned explanation.
-func ContentsMarginsLeaveNoUsableHeadingWidthChooseALarger() Explanation {
-	return explain("ContentsMarginsLeaveNoUsableHeadingWidthChooseALarger", "Contents margins leave no usable heading width; choose a larger canvas.")
-}
-
-// ContentsRequiresAtLeastOneAuthoredSection renders the core-owned explanation.
-func ContentsRequiresAtLeastOneAuthoredSection() Explanation {
-	return explain("ContentsRequiresAtLeastOneAuthoredSection", "Contents requires at least one authored section.")
-}
-
-// ContentsTitleAndNumberBoundsCannotFitInTheAvailable renders the core-owned explanation.
-func ContentsTitleAndNumberBoundsCannotFitInTheAvailable() Explanation {
-	return explain("ContentsTitleAndNumberBoundsCannotFitInTheAvailable", "Contents title and number bounds cannot fit in the available row; use a larger canvas or reduce page-number size/margin.")
-}
-
-// CyclicFormDefaultResourcesAreUnsupportedForCompatibilityComparison renders the core-owned explanation.
-func CyclicFormDefaultResourcesAreUnsupportedForCompatibilityComparison() Explanation {
-	return explain("CyclicFormDefaultResourcesAreUnsupportedForCompatibilityComparison", "Cyclic form default resources are unsupported for compatibility comparison.")
-}
-
-// DefaultMarginsLeaveNoUsableTextWidthGiveAnExplicit renders the core-owned explanation.
-func DefaultMarginsLeaveNoUsableTextWidthGiveAnExplicit() Explanation {
-	return explain("DefaultMarginsLeaveNoUsableTextWidthGiveAnExplicit", "Default margins leave no usable text width; give an explicit width of at least 1 point or a wider page.")
-}
-
-// DestinationDefinitionQHasNoPageTargetInTheOriginal renders the core-owned explanation.
-func DestinationDefinitionQHasNoPageTargetInTheOriginal(originalName string) Explanation {
-	return explain("DestinationDefinitionQHasNoPageTargetInTheOriginal", fmt.Sprintf("Destination definition %q has no page target in the original source.", originalName), originalName)
-}
-
-// DestinationNameTreeExceedsDepth renders the core-owned explanation.
-func DestinationNameTreeExceedsDepth() Explanation {
-	return explain("DestinationNameTreeExceedsDepth", "Destination name tree exceeds depth 64.")
-}
-
-// DestinationNameTreeRepeatsANode renders the core-owned explanation.
-func DestinationNameTreeRepeatsANode() Explanation {
-	return explain("DestinationNameTreeRepeatsANode", "Destination name tree repeats a node.")
-}
-
-// DirectItemsExceedTheAuthoredItemOrGeneratedPageBudget renders the core-owned explanation.
-func DirectItemsExceedTheAuthoredItemOrGeneratedPageBudget() Explanation {
-	return explain("DirectItemsExceedTheAuthoredItemOrGeneratedPageBudget", "Direct items exceed the authored item or generated-page budget.")
-}
-
-// DirectObjectNestingExceeds renders the core-owned explanation.
-func DirectObjectNestingExceeds() Explanation {
-	return explain("DirectObjectNestingExceeds", "Direct object nesting exceeds 128.")
-}
-
-// DocumentJavaScriptWillBeRemoved renders the core-owned explanation.
-func DocumentJavaScriptWillBeRemoved() Explanation {
-	return explain("DocumentJavaScriptWillBeRemoved", "Document JavaScript will be removed.")
-}
-
-// DuplicateDestinationByteStringKeysAreUnsupported renders the core-owned explanation.
-func DuplicateDestinationByteStringKeysAreUnsupported() Explanation {
-	return explain("DuplicateDestinationByteStringKeysAreUnsupported", "Duplicate destination byte-string keys are unsupported.")
-}
-
-// EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough renders the core-owned explanation.
-func EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough() Explanation {
-	return explain("EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough", "Effective SOURCE_DATE_EPOCH must be Unix seconds from 0 through 253402300799.")
-}
-
-// EmbeddedFileIndexesWillBeRemoved renders the core-owned explanation.
-func EmbeddedFileIndexesWillBeRemoved() Explanation {
-	return explain("EmbeddedFileIndexesWillBeRemoved", "Embedded-file indexes will be removed.")
-}
-
-// EncryptedSourcesAreUnsupportedIncludingPDFsThatOpenWithoutA renders the core-owned explanation.
-func EncryptedSourcesAreUnsupportedIncludingPDFsThatOpenWithoutA() Explanation {
-	return explain("EncryptedSourcesAreUnsupportedIncludingPDFsThatOpenWithoutA", "Encrypted sources are unsupported, including PDFs that open without a password. Request an unrestricted, unencrypted assembly copy or deliver the originals separately.")
-}
-
-// ExpectedDOutputPagesFoundD renders the core-owned explanation.
-func ExpectedDOutputPagesFoundD(expectedPages int64, actualPages int64) Explanation {
-	return explain("ExpectedDOutputPagesFoundD", fmt.Sprintf("Expected %d output pages; found %d.", expectedPages, actualPages), strconv.FormatInt(expectedPages, 10), strconv.FormatInt(actualPages, 10))
-}
-
-// FittingDestinationUnrepresentable explains a destination that cannot be mapped safely.
-func FittingDestinationUnrepresentable() Explanation {
-	return explain("FittingDestinationUnrepresentable", "The local destination coordinates cannot be represented after fitting.")
-}
-
-// FittingAxisDestinationRotated explains the rotated-target refusal.
-func FittingAxisDestinationRotated() Explanation {
-	return explain("FittingAxisDestinationRotated", "Fitting cannot preserve the edge alignment of this destination on a rotated target.")
-}
-
-// FittingDestinationMapped reports the verified fitting disposition.
-func FittingDestinationMapped() Explanation {
-	return explain("FittingDestinationMapped", "The fitting plan maps local destination coordinates to the fitted target page.")
-}
-
-// FittingDestinationTarget identifies the original target behind an edited binding.
-func FittingDestinationTarget(page, object, generation int64) Explanation {
-	return explain("fitted_destination_target",
-		fmt.Sprintf("Target original source page %d is object %d %d.", page, object, generation),
-		strconv.FormatInt(page, 10), strconv.FormatInt(object, 10), strconv.FormatInt(generation, 10))
-}
-
-// StructureDestinationUnsupported explains a retained PDF 2.0 navigation refusal.
-func StructureDestinationUnsupported() Explanation {
-	return explain("StructureDestinationUnsupported", "The retained structure destination cannot be preserved.")
-}
-
-// FittingSourceFormWidgetsIsUnsupported renders the core-owned explanation.
-func FittingSourceFormWidgetsIsUnsupported() Explanation {
-	return explain("FittingSourceFormWidgetsIsUnsupported", "Fitting source form widgets is unsupported.")
-}
-
-// FontPostScriptNameQContainsALiteralHashFollowedBy renders the core-owned explanation.
-func FontPostScriptNameQContainsALiteralHashFollowedBy(postScriptName string) Explanation {
-	return explain("FontPostScriptNameQContainsALiteralHashFollowedBy", fmt.Sprintf("Font PostScript name %q contains a literal hash followed by two hexadecimal digits that the PDF backend may decode again; use a font with a different PostScript name.", postScriptName), postScriptName)
-}
-
-// FormDefaultResourcesAreNestedTooDeeplyForCompatibilityComparison renders the core-owned explanation.
-func FormDefaultResourcesAreNestedTooDeeplyForCompatibilityComparison() Explanation {
-	return explain("FormDefaultResourcesAreNestedTooDeeplyForCompatibilityComparison", "Form default resources are nested too deeply for compatibility comparison.")
-}
-
-// FormFieldMemberRequiresDictionary explains a malformed required field node.
-func FormFieldMemberRequiresDictionary() Explanation {
-	return explain("form_field_member_requires_dictionary", "A form field tree member must resolve to a dictionary.")
-}
-
-// FormFieldTreeExceedsTheSupportedDepthOf renders the core-owned explanation.
-func FormFieldTreeExceedsTheSupportedDepthOf() Explanation {
-	return explain("FormFieldTreeExceedsTheSupportedDepthOf", "Form field tree exceeds the supported depth of 64.")
-}
-
-// FormFieldTreeRepeatsANode renders the core-owned explanation.
-func FormFieldTreeRepeatsANode() Explanation {
-	return explain("FormFieldTreeRepeatsANode", "Form field tree repeats a node.")
-}
-
-// InvalidApplicationRequest renders the core-owned explanation.
-func InvalidApplicationRequest() Explanation {
-	return explain("InvalidApplicationRequest", "Invalid application request.")
-}
-
-// AllowedGlyphInkOutsideSheet reports ink clipped by a physical sheet edge.
-func AllowedGlyphInkOutsideSheet(axis string, start, end, limit float64) Explanation {
-	return Explanation{text: fmt.Sprintf("Glyph ink crosses a physical page edge and can be clipped. Ink spans %s %g to %g pt on a sheet spanning 0 to %g pt.", axis, start, end, limit)}
-}
-
-// AllowedTextOutsideArea reports measured bounds beyond the available text area.
-func AllowedTextOutsideArea(subject, axis string, start, end, lower, upper float64) Explanation {
-	return Explanation{text: fmt.Sprintf("%s exceeds the available text area. Its %s bounds span %g to %g pt, with %g to %g pt available.", subject, axis, start, end, lower, upper)}
-}
-
-// AllowedTextExceedsWrapWidth reports a line wider than its wrap box.
-func AllowedTextExceedsWrapWidth(measurement string) Explanation {
-	return Explanation{text: "Text exceeds the configured wrap width.", detail: measurement}
-}
-
-// PageNumberPlacementFailure reports the physical sheet independently of its label.
-func PageNumberPlacementFailure(page int64, reason string) Explanation {
-	if page == 0 {
-		return Explanation{text: "Page-number placement failed. " + reason}
-	}
-	return Explanation{text: fmt.Sprintf("Page-number placement failed on physical page %d. %s", page, reason)}
-}
-
-// NavigationTargetsOmittedFromThisSourceOccurrenceWereRemoved renders the core-owned explanation.
-func NavigationTargetsOmittedFromThisSourceOccurrenceWereRemoved() Explanation {
-	return explain("NavigationTargetsOmittedFromThisSourceOccurrenceWereRemoved", "Navigation targets omitted from this source occurrence were removed.")
-}
-
-// NoStructureHierarchyIsSuppliedOrphanStructureClaimsOwnershipAre renders the core-owned explanation.
-func NoStructureHierarchyIsSuppliedOrphanStructureClaimsOwnershipAre() Explanation {
-	return explain("NoStructureHierarchyIsSuppliedOrphanStructureClaimsOwnershipAre", "No structure hierarchy is supplied; orphan structure claims/ownership are omitted and meaningful source content remains untagged.")
-}
-
-// NonemptyFormsRequireIdenticalResolvedDRDAQRepresentationsThese renders the core-owned explanation.
-func NonemptyFormsRequireIdenticalResolvedDRDAQRepresentationsThese() Explanation {
-	return explain("NonemptyFormsRequireIdenticalResolvedDRDAQRepresentationsThese", "Nonempty forms require identical resolved DR/DA/Q representations; these differ; assemble separately or flatten with a suitable PDF tool.")
-}
-
-// OddDestinationNameArray renders the core-owned explanation.
-func OddDestinationNameArray() Explanation {
-	return explain("OddDestinationNameArray", "Odd destination name array.")
-}
-
-// OriginalDestinationQIsNowQ renders the core-owned explanation.
-func OriginalDestinationQIsNowQ(originalName string, replacementName string) Explanation {
-	return explain("OriginalDestinationQIsNowQ", fmt.Sprintf("Original destination %q is now %q.", originalName, replacementName), originalName, replacementName)
-}
-
-// OriginalFieldQIsNowQ renders the core-owned explanation.
-func OriginalFieldQIsNowQ(originalName string, replacementName string) Explanation {
-	return explain("OriginalFieldQIsNowQ", fmt.Sprintf("Original field %q is now %q.", originalName, replacementName), originalName, replacementName)
-}
-
-// OutlineNodesMustBeDistinctIndirectObjects renders the core-owned explanation.
-func OutlineNodesMustBeDistinctIndirectObjects() Explanation {
-	return explain("OutlineNodesMustBeDistinctIndirectObjects", "Outline nodes must be distinct indirect objects.")
-}
-
-// PDFValidationChangedThePageSequenceOrOriginalEncodedContent renders the core-owned explanation.
-func PDFValidationChangedThePageSequenceOrOriginalEncodedContent() Explanation {
-	return explain("PDFValidationChangedThePageSequenceOrOriginalEncodedContent", "PDF validation changed the page sequence or original encoded content streams.")
-}
-
-// PageContentCouldNotBeDecodedCompletelyObtainAReviewed renders the core-owned explanation.
-func PageContentCouldNotBeDecodedCompletelyObtainAReviewed() Explanation {
-	return explain("PageContentCouldNotBeDecodedCompletelyObtainAReviewed", "Page content could not be decoded completely. Obtain a reviewed repair or deliver the original separately.")
-}
-
-// PageContentStreamsMustBeIndirectReferencesToExistingStreams renders the core-owned explanation.
-func PageContentStreamsMustBeIndirectReferencesToExistingStreams() Explanation {
-	return explain("PageContentStreamsMustBeIndirectReferencesToExistingStreams", "Page content streams must be indirect references to existing streams.")
-}
-
-// PageContentUsesAnUnsupportedEncodingSupplyAReviewedReadable renders the core-owned explanation.
-func PageContentUsesAnUnsupportedEncodingSupplyAReviewedReadable() Explanation {
-	return explain("PageContentUsesAnUnsupportedEncodingSupplyAReviewedReadable", "Page content uses an unsupported encoding. Supply a reviewed, readable PDF or deliver the original separately.")
-}
-
-// PageContentsMustResolveToAStreamOrAnArray renders the core-owned explanation.
-func PageContentsMustResolveToAStreamOrAnArray() Explanation {
-	return explain("PageContentsMustResolveToAStreamOrAnArray", "Page Contents must resolve to a stream or an array of existing streams.")
-}
-
-// PageContentsReferencesAMissingOrFreeObjectOrThe renders the core-owned explanation.
-func PageContentsReferencesAMissingOrFreeObjectOrThe() Explanation {
-	return explain("PageContentsReferencesAMissingOrFreeObjectOrThe", "Page Contents references a missing or free object, or the wrong object generation.")
-}
-
-// PageHasNoEffectiveMediaBox renders the core-owned explanation.
-func PageHasNoEffectiveMediaBox() Explanation {
-	return explain("PageHasNoEffectiveMediaBox", "Page has no effective MediaBox.")
-}
-
-// PageMustHaveFinitePositiveDisplayedPhysicalDimensions renders the core-owned explanation.
-func PageMustHaveFinitePositiveDisplayedPhysicalDimensions() Explanation {
-	return explain("PageMustHaveFinitePositiveDisplayedPhysicalDimensions", "Page must have finite positive displayed physical dimensions.")
-}
-
-// PageNumberExclusionLeavesNoUsableTextHeight renders the core-owned explanation.
-func PageNumberExclusionLeavesNoUsableTextHeight() Explanation {
-	return explain("PageNumberExclusionLeavesNoUsableTextHeight", "Page-number exclusion leaves no usable text height.")
-}
-
-// PageRotationMustBeAFiniteMultipleOfDegrees renders the core-owned explanation.
-func PageRotationMustBeAFiniteMultipleOfDegrees() Explanation {
-	return explain("PageRotationMustBeAFiniteMultipleOfDegrees", "Page rotation must be a finite multiple of 90 degrees.")
-}
-
-// PageSEffectiveCropBoxMediaBoxFrameMustHaveFinitePositive renders the core-owned explanation.
-func PageSEffectiveCropBoxMediaBoxFrameMustHaveFinitePositive() Explanation {
-	return explain("PageSEffectiveCropBoxMediaBoxFrameMustHaveFinitePositive", "Page's effective CropBox–MediaBox frame must have finite positive dimensions.")
-}
-
-// PageTreeContainsADirectRepeatedOrCyclicNode renders the core-owned explanation.
-func PageTreeContainsADirectRepeatedOrCyclicNode() Explanation {
-	return explain("PageTreeContainsADirectRepeatedOrCyclicNode", "Page tree contains a direct, repeated or cyclic node.")
-}
-
-// PageTreeCountDisagreesWithDLeaves renders the core-owned explanation.
-func PageTreeCountDisagreesWithDLeaves(leafCount int64) Explanation {
-	return explain("PageTreeCountDisagreesWithDLeaves", fmt.Sprintf("Page-tree Count disagrees with %d leaves.", leafCount), strconv.FormatInt(leafCount, 10))
-}
-
-// PageTreeExceedsTheSupportedDepthOf renders the core-owned explanation.
-func PageTreeExceedsTheSupportedDepthOf() Explanation {
-	return explain("PageTreeExceedsTheSupportedDepthOf", "Page tree exceeds the supported depth of 64.")
-}
-
-// PageTreeNodeSHasNoSupportedType renders the core-owned explanation.
-func PageTreeNodeSHasNoSupportedType(objectReference string) Explanation {
-	return explain("PageTreeNodeSHasNoSupportedType", fmt.Sprintf("Page-tree node %s has no supported Type.", objectReference), objectReference)
-}
-
-// PageTreeObjectSIsMissingOrEmpty renders the core-owned explanation.
-func PageTreeObjectSIsMissingOrEmpty(objectReference string) Explanation {
-	return explain("PageTreeObjectSIsMissingOrEmpty", fmt.Sprintf("Page-tree object %s is missing or empty.", objectReference), objectReference)
-}
-
-// PageUserUnitMustBeAFinitePositiveNumber renders the core-owned explanation.
-func PageUserUnitMustBeAFinitePositiveNumber() Explanation {
-	return explain("PageUserUnitMustBeAFinitePositiveNumber", "Page UserUnit must be a finite positive number.")
-}
-
-// PagesRequiresNonemptyKids renders the core-owned explanation.
-func PagesRequiresNonemptyKids() Explanation {
-	return explain("PagesRequiresNonemptyKids", "Pages requires nonempty Kids.")
-}
-
-// PartialSelectionOfSourcesContainingFormFieldsOrWidgetsIs renders the core-owned explanation.
-func PartialSelectionOfSourcesContainingFormFieldsOrWidgetsIs() Explanation {
-	return explain("PartialSelectionOfSourcesContainingFormFieldsOrWidgetsIs", "Partial selection of sources containing form fields or widgets is unsupported; select the whole source or flatten it with a suitable PDF tool.")
-}
-
-// PdfcpuNamespacedFieldsInThisOccurrenceTheReportContainsThe renders the core-owned explanation.
-func PdfcpuNamespacedFieldsInThisOccurrenceTheReportContainsThe() Explanation {
-	return explain("PdfcpuNamespacedFieldsInThisOccurrenceTheReportContainsThe", "pdfcpu namespaced fields in this occurrence; the report contains the actual mapping.")
-}
-
-// PredictedCollidingDestinationNamesWillBeRenamedForAffectedOccurrences renders the core-owned explanation.
-func PredictedCollidingDestinationNamesWillBeRenamedForAffectedOccurrences() Explanation {
-	return explain("PredictedCollidingDestinationNamesWillBeRenamedForAffectedOccurrences", "Predicted: colliding destination names will be renamed for affected occurrences.")
-}
-
-// PredictedPdfcpuMayNamespaceThisLaterFormIncludingDistinctNames renders the core-owned explanation.
-func PredictedPdfcpuMayNamespaceThisLaterFormIncludingDistinctNames() Explanation {
-	return explain("PredictedPdfcpuMayNamespaceThisLaterFormIncludingDistinctNames", "Predicted: pdfcpu may namespace this later form, including distinct names; build records actual mappings.")
-}
-
-// ReportAndOutputMustBeDifferentFiles renders the core-owned explanation.
-func ReportAndOutputMustBeDifferentFiles() Explanation {
-	return explain("ReportAndOutputMustBeDifferentFiles", "Report and output must be different files.")
-}
-
-// ResolvedContentsItemIsMissing renders the core-owned explanation.
-func ResolvedContentsItemIsMissing() Explanation {
-	return explain("ResolvedContentsItemIsMissing", "Resolved contents item is missing.")
-}
-
-// RetainedSourceContentHasIncompleteStructuralCoveragePreservationDoesNot renders the core-owned explanation.
-func RetainedSourceContentHasIncompleteStructuralCoveragePreservationDoesNot() Explanation {
-	return explain("RetainedSourceContentHasIncompleteStructuralCoveragePreservationDoesNot", "Retained source content has incomplete structural coverage; preservation does not invent missing semantics.")
-}
-
-// SIsOmitted renders the core-owned explanation.
-func SIsOmitted(originalSite string) Explanation {
-	return explain("SIsOmitted", fmt.Sprintf("%s is omitted.", originalSite), originalSite)
-}
-
-// SWillBeRemovedFromTheOutputCatalog renders the core-owned explanation.
-func SWillBeRemovedFromTheOutputCatalog(catalogKey string) Explanation {
-	return explain("SWillBeRemovedFromTheOutputCatalog", fmt.Sprintf("%s will be removed from the output catalog.", catalogKey), catalogKey)
-}
-
-// SelectedRangeDDIsOutsideTheSourceSD renders the core-owned explanation.
-func SelectedRangeDDIsOutsideTheSourceSD(firstPage int64, lastPage int64, sourcePages int64) Explanation {
-	return explain("SelectedRangeDDIsOutsideTheSourceSD", fmt.Sprintf("Selected range [%d,%d] is outside the source's %d pages.", firstPage, lastPage, sourcePages), strconv.FormatInt(firstPage, 10), strconv.FormatInt(lastPage, 10), strconv.FormatInt(sourcePages, 10))
-}
-
-// SelectedRangesMustBeAscendingAndDisjoint renders the core-owned explanation.
-func SelectedRangesMustBeAscendingAndDisjoint() Explanation {
-	return explain("SelectedRangesMustBeAscendingAndDisjoint", "Selected ranges must be ascending and disjoint.")
-}
-
-// SignatureValuesAreNotSupportedUnsignedSignatureFieldsAreAllowed renders the core-owned explanation.
-func SignatureValuesAreNotSupportedUnsignedSignatureFieldsAreAllowed() Explanation {
-	return explain("SignatureValuesAreNotSupportedUnsignedSignatureFieldsAreAllowed", "Signature values are not supported; unsigned signature fields are allowed.")
-}
-
-// SourceBytesChangedAfterInspectionS renders the core-owned explanation.
-func SourceBytesChangedAfterInspectionS(sourcePath string) Explanation {
-	return explain("SourceBytesChangedAfterInspectionS", fmt.Sprintf("Source bytes changed after inspection: %s", sourcePath), sourcePath)
-}
-
-// SourceInspectionReturnedInconsistentOccurrenceOwnership renders the core-owned explanation.
-func SourceInspectionReturnedInconsistentOccurrenceOwnership() Explanation {
-	return explain("SourceInspectionReturnedInconsistentOccurrenceOwnership", "Source inspection returned inconsistent occurrence ownership.")
-}
-
-// SourceOccurrenceFactsAreUnavailable renders the core-owned explanation.
-func SourceOccurrenceFactsAreUnavailable() Explanation {
-	return explain("SourceOccurrenceFactsAreUnavailable", "Source occurrence facts are unavailable.")
-}
-
-// SourceStructureClaimsAndOwnershipAreDiscardedByExplicitPolicy renders the core-owned explanation.
-func SourceStructureClaimsAndOwnershipAreDiscardedByExplicitPolicy() Explanation {
-	return explain("SourceStructureClaimsAndOwnershipAreDiscardedByExplicitPolicy", "Source structure claims and ownership are discarded by explicit policy.")
-}
-
-// SourceURIBaseIsRemovedRetainedRelativeURIActionsMay renders the core-owned explanation.
-func SourceURIBaseIsRemovedRetainedRelativeURIActionsMay() Explanation {
-	return explain("SourceURIBaseIsRemovedRetainedRelativeURIActionsMay", "Source URI Base is removed; retained relative URI actions may resolve differently.")
-}
-
-// SourceViewerSettingsAreOmittedFromComposedOutput renders the core-owned explanation.
-func SourceViewerSettingsAreOmittedFromComposedOutput() Explanation {
-	return explain("SourceViewerSettingsAreOmittedFromComposedOutput", "Source viewer settings are omitted from composed output.")
-}
-
-// SourcesForWhichThePDFValidatorReportsRepairsAreUnsupported renders the core-owned explanation.
-func SourcesForWhichThePDFValidatorReportsRepairsAreUnsupported() Explanation {
-	return explain("SourcesForWhichThePDFValidatorReportsRepairsAreUnsupported", "Sources for which the PDF validator reports repairs are unsupported. Obtain a reviewed repair or deliver the original separately.")
-}
-
-// TheComposedPDFCouldNotBeVerified renders the core-owned explanation.
-func TheComposedPDFCouldNotBeVerified() Explanation {
-	return explain("TheComposedPDFCouldNotBeVerified", "The composed PDF could not be verified.")
-}
-
-// TheComposedPDFFailedFinalValidation renders the core-owned explanation.
-func TheComposedPDFFailedFinalValidation() Explanation {
-	return explain("TheComposedPDFFailedFinalValidation", "The composed PDF failed final validation.")
-}
-
-// TheComposedPDFFailedOutputVerification renders the core-owned explanation.
-func TheComposedPDFFailedOutputVerification() Explanation {
-	return explain("TheComposedPDFFailedOutputVerification", "The composed PDF failed output verification.")
-}
-
-// TheComposedPDFRequiredAnUnsupportedRepair renders the core-owned explanation.
-func TheComposedPDFRequiredAnUnsupportedRepair() Explanation {
-	return explain("TheComposedPDFRequiredAnUnsupportedRepair", "The composed PDF required an unsupported repair.")
-}
-
-// TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard renders the core-owned explanation.
-func TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard() Explanation {
-	return explain("TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard", "The declared source structure cannot be preserved. Use structure: \"discard\" for untagged output, obtain a reviewed repair, or deliver the original separately.")
-}
-
-// TheOperationWasInterrupted renders the core-owned explanation.
-func TheOperationWasInterrupted() Explanation {
-	return explain("TheOperationWasInterrupted", "The operation was interrupted.")
-}
-
-// TheOriginalNeedAppearancesRequestIsRetainedAsAViewerRequest renders the core-owned explanation.
-func TheOriginalNeedAppearancesRequestIsRetainedAsAViewerRequest() Explanation {
-	return explain("TheOriginalNeedAppearancesRequestIsRetainedAsAViewerRequest", "The original NeedAppearances request is retained as a viewer request, not regenerated artwork.")
-}
-
-// TheOriginalSourceEntryIsOmittedByOutputPolicy renders the core-owned explanation.
-func TheOriginalSourceEntryIsOmittedByOutputPolicy() Explanation {
-	return explain("TheOriginalSourceEntryIsOmittedByOutputPolicy", "The original source entry is omitted by output policy.")
-}
-
-// ThePDFBackendCouldNotBeInitialized renders the core-owned explanation.
-func ThePDFBackendCouldNotBeInitialized() Explanation {
-	return explain("ThePDFBackendCouldNotBeInitialized", "The PDF backend could not be initialized.")
-}
-
-// ThePDFBackendFailedDuringAssembly renders the core-owned explanation.
-func ThePDFBackendFailedDuringAssembly() Explanation {
-	return explain("ThePDFBackendFailedDuringAssembly", "The PDF backend failed during assembly.")
-}
-
-// ThePDFBackendFailedUnexpectedly renders the core-owned explanation.
-func ThePDFBackendFailedUnexpectedly() Explanation {
-	return explain("ThePDFBackendFailedUnexpectedly", "The PDF backend failed unexpectedly.")
-}
-
-// ThePDFCouldNotBeParsedOrValidatedObtainA renders the core-owned explanation.
-func ThePDFCouldNotBeParsedOrValidatedObtainA() Explanation {
-	return explain("ThePDFCouldNotBeParsedOrValidatedObtainA", "The PDF could not be parsed or validated. Obtain a reviewed repair or deliver the original separately.")
-}
-
-// ThePDFValidatorReportedACompatibilityNotice renders the core-owned explanation.
-func ThePDFValidatorReportedACompatibilityNotice() Explanation {
-	return explain("ThePDFValidatorReportedACompatibilityNotice", "The PDF validator reported a compatibility notice.")
-}
-
-// TheSameDestinationByteNameHasConflictingNameTreeAnd renders the core-owned explanation.
-func TheSameDestinationByteNameHasConflictingNameTreeAnd() Explanation {
-	return explain("TheSameDestinationByteNameHasConflictingNameTreeAnd", "The same destination byte name has conflicting name-tree and legacy targets; this combination is unsupported.")
-}
-
-// TheSelectedStructureCannotPreserveTableHeaderAssociationsIncludeThe renders the core-owned explanation.
-func TheSelectedStructureCannotPreserveTableHeaderAssociationsIncludeThe() Explanation {
-	return explain("TheSelectedStructureCannotPreserveTableHeaderAssociationsIncludeThe", "The selected structure cannot preserve table header associations. Include the referenced header pages, select the whole source, or explicitly discard structure.")
-}
-
-// TheSerializedPDFDisagreesWithTheResolvedContract renders the core-owned explanation.
-func TheSerializedPDFDisagreesWithTheResolvedContract() Explanation {
-	return explain("TheSerializedPDFDisagreesWithTheResolvedContract", "The serialized PDF disagrees with the resolved contract.")
-}
-
-// TheSourceDeclaresASignatureOrTimestampValueWhoseAssurance renders the core-owned explanation.
-func TheSourceDeclaresASignatureOrTimestampValueWhoseAssurance() Explanation {
-	return explain("TheSourceDeclaresASignatureOrTimestampValueWhoseAssurance", "The source declares a signature or timestamp value whose assurance composition cannot preserve. Deliver the original separately; signatures are not authenticated.")
-}
-
-// TheSourceDeclaresASignatureOrTimestampWhoseAssuranceComposition renders the core-owned explanation.
-func TheSourceDeclaresASignatureOrTimestampWhoseAssuranceComposition() Explanation {
-	return explain("TheSourceDeclaresASignatureOrTimestampWhoseAssuranceComposition", "The source declares a signature or timestamp whose assurance composition cannot preserve. Deliver the original separately.")
-}
-
-// TheSourceIsNotAPDFNoRecognizablePDFHeader renders the core-owned explanation.
-func TheSourceIsNotAPDFNoRecognizablePDFHeader() Explanation {
-	return explain("TheSourceIsNotAPDFNoRecognizablePDFHeader", "The source is not a PDF: no recognizable PDF header was found.")
-}
-
-// TheSourceRequestsDynamicRenderingWhoseGeneratedAppearanceCompositionCannot renders the core-owned explanation.
-func TheSourceRequestsDynamicRenderingWhoseGeneratedAppearanceCompositionCannot() Explanation {
-	return explain("TheSourceRequestsDynamicRenderingWhoseGeneratedAppearanceCompositionCannot", "The source requests dynamic rendering, whose generated appearance composition cannot preserve. Deliver the original separately.")
-}
-
-// TheSourceRequestsViewerRegeneratedFieldAppearances renders the core-owned explanation.
-func TheSourceRequestsViewerRegeneratedFieldAppearances() Explanation {
-	return explain("TheSourceRequestsViewerRegeneratedFieldAppearances", "The source requests viewer-regenerated field appearances.")
-}
-
-// TheSourceStructureCannotBePreserved renders the core-owned explanation.
-func TheSourceStructureCannotBePreserved() Explanation {
-	return explain("TheSourceStructureCannotBePreserved", "The source structure cannot be preserved.")
-}
-
-// TheSourceStructureIsMalformedOrUnsupported renders the core-owned explanation.
-func TheSourceStructureIsMalformedOrUnsupported() Explanation {
-	return explain("TheSourceStructureIsMalformedOrUnsupported", "The source structure is malformed or unsupported.")
-}
-
-// UnboundMarkedContentIDsSupplyNoHierarchyMeaningfulSourceContent renders the core-owned explanation.
-func UnboundMarkedContentIDsSupplyNoHierarchyMeaningfulSourceContent() Explanation {
-	return explain("UnboundMarkedContentIDsSupplyNoHierarchyMeaningfulSourceContent", "Unbound marked-content IDs supply no hierarchy; meaningful source content remains untagged.")
-}
-
-// UnboundSourceMarkedContentIDsAreIgnoredByExplicitStructure renders the core-owned explanation.
-func UnboundSourceMarkedContentIDsAreIgnoredByExplicitStructure() Explanation {
-	return explain("UnboundSourceMarkedContentIDsAreIgnoredByExplicitStructure", "Unbound source marked-content IDs are ignored by explicit structure discard; streams are unchanged.")
-}
-
-// PDFObjectZeroMustBeFree explains an invalid free-list head.
-func PDFObjectZeroMustBeFree() Explanation {
-	return explain("pdf_object_zero_must_be_free", "PDF cross-reference entry zero must be free.")
-}
-
-// UndefinedRetainedSourceReference explains an unbound edge in the composed source graph.
-func UndefinedRetainedSourceReference(object, generation int64) Explanation {
-	return explain("undefined_retained_source_reference",
-		fmt.Sprintf("A retained source reference points to undefined PDF object %d %d.", object, generation),
-		strconv.FormatInt(object, 10), strconv.FormatInt(generation, 10))
-}
-
-// UndefinedNavigationReference explains an unresolved enclosing navigation edge.
-func UndefinedNavigationReference(object, generation int64) Explanation {
-	return explain("undefined_navigation_reference",
-		fmt.Sprintf("The navigation binding references undefined PDF object %d %d.", object, generation),
-		strconv.FormatInt(object, 10), strconv.FormatInt(generation, 10))
-}
-
-// InvalidNavigationBinding explains an unexpected object in a navigation slot.
-func InvalidNavigationBinding() Explanation {
-	return explain("invalid_navigation_binding", "The navigation binding has an invalid value.")
-}
-
-// InvalidLocalGoToDestination explains a missing or malformed required action destination.
-func InvalidLocalGoToDestination() Explanation {
-	return explain("invalid_local_goto_destination", "A local GoTo action requires a destination array or name.")
-}
-
-// InvalidExplicitDestination explains missing or invalid required destination syntax.
-func InvalidExplicitDestination() Explanation {
-	return explain("invalid_explicit_destination", "The local destination has an invalid mode or operand list.")
-}
-
-// UnsupportedDestinationCoordinateValue renders the core-owned explanation.
-func UnsupportedDestinationCoordinateValue() Explanation {
-	return explain("UnsupportedDestinationCoordinateValue", "Unsupported destination coordinate value.")
-}
-
-// UnsupportedLiteralHashDictionaryKeyQUpstreamWouldChangeIts renders the core-owned explanation.
-func UnsupportedLiteralHashDictionaryKeyQUpstreamWouldChangeIts(dictionaryKey string) Explanation {
-	return explain("UnsupportedLiteralHashDictionaryKeyQUpstreamWouldChangeIts", fmt.Sprintf("Unsupported literal-hash dictionary key %q; upstream would change its identity.", dictionaryKey), dictionaryKey)
-}
-
-// UnsupportedLiteralHashNameIdentityUpstreamMayDecodeItTwice renders the core-owned explanation.
-func UnsupportedLiteralHashNameIdentityUpstreamMayDecodeItTwice() Explanation {
-	return explain("UnsupportedLiteralHashNameIdentityUpstreamMayDecodeItTwice", "Unsupported literal-hash name identity; upstream may decode it twice.")
-}
-
-// WidgetRectMustContainFourCoordinates renders the core-owned explanation.
-func WidgetRectMustContainFourCoordinates() Explanation {
-	return explain("WidgetRectMustContainFourCoordinates", "Widget Rect must contain four coordinates.")
-}
-
-// XFAWillBeRemovedStaticFieldsRemain renders the core-owned explanation.
-func XFAWillBeRemovedStaticFieldsRemain() Explanation {
-	return explain("XFAWillBeRemovedStaticFieldsRemain", "XFA will be removed; static fields remain.")
-}
-
-// OutputFormContentCouldNotBeDecodedCompletely explains output verification refusal.
-func OutputFormContentCouldNotBeDecodedCompletely() Explanation {
-	return explain("output_form_decode", "Output Form content could not be decoded completely.")
-}
-
-// CatalogPermissionStructuresRefused explains assurance lost by composition.
-func CatalogPermissionStructuresRefused() Explanation {
-	return explain("catalog_permissions", "The source declares catalog permission structures, which composition does not preserve. Deliver the original separately; certification is not authenticated.")
-}
-
-// DocumentTimestampsRefused explains unsupported timestamp assurance.
-func DocumentTimestampsRefused() Explanation {
-	return explain("document_timestamp", "Document timestamps are not supported.")
-}
-
-// OptionalContentRefused explains unsupported visibility-layer assurance.
-func OptionalContentRefused() Explanation {
-	return explain("optional_content", "The source has optional-content settings or bindings outside the composition policy for visibility layers. Deliver the original separately.")
-}
-
-// OptionalContentVersionRefused explains the effective-version floor for active layer controls.
-func OptionalContentVersionRefused(effective, minimum string) Explanation {
-	return explain("optional_content_version", fmt.Sprintf("The source has effective PDF version %s. These visibility controls require PDF %s or later for composition. Deliver the original separately.", effective, minimum), effective, minimum)
-}
-
-// OptionalContentDefaultRefusal describes the guarded plan option after proof.
-func OptionalContentDefaultRefusal(option string) Explanation {
-	return explain("optional_content_default", fmt.Sprintf("The default policy refuses visibility layers. This source qualifies for the plan setting \"optional_content\": %q. Deliver the original separately if its visibility controls must be preserved.", option), option)
-}
-
-// OptionalContentProfileUnproved explains a refusal to flatten a layer graph.
-func OptionalContentProfileUnproved() Explanation {
-	return explain("optional_content_profile", "The source does not match a supported always-on visibility layer profile.")
-}
-
-// OptionalContentOperatorFound identifies confirmed optional marked content.
-func OptionalContentOperatorFound() Explanation {
-	return explain("optional_content_operator", "The drawing stream contains an optional-content marked operator outside the admitted profiles.")
-}
-
-// OptionalContentProgramUnproved identifies drawing programs that cannot be proved independent.
-func OptionalContentProgramUnproved() Explanation {
-	return explain("optional_content_program", "The drawing stream could not be proved independent of optional content.")
-}
-
-// OptionalContentDecodeTruncated identifies an encoded stream that ended prematurely.
-func OptionalContentDecodeTruncated() Explanation {
-	return explain("optional_content_decode_truncated", "The drawing stream's encoded data ended before decoding completed.")
-}
-
-// OptionalContentDecodeFailed identifies a drawing stream whose encoding could not be read completely.
-func OptionalContentDecodeFailed() Explanation {
-	return explain("optional_content_decode_failed", "The drawing stream could not be decoded completely for optional-content proof.")
-}
-
-// OptionalContentDecodeUnsupported identifies an encoding outside the drawing proof.
-func OptionalContentDecodeUnsupported() Explanation {
-	return explain("optional_content_decode_unsupported", "The drawing stream uses an unsupported encoding for optional-content proof.")
-}
-
-// OptionalContentDecodeLimit identifies the byte limit for proving drawing programs.
-func OptionalContentDecodeLimit() Explanation {
-	return explain("optional_content_decode_limit", "Optional-content proof reached a byte limit while processing drawing data.")
-}
-
-// RedundantExtGStateType explains the source dictionary normalization.
-func RedundantExtGStateType() Explanation {
-	return explain("redundant_extgstate_type", "PDFConcat kept one Type entry because every occurrence in this dictionary named ExtGState.")
-}
-
-// RepeatedTrailerInfoRemoved explains omission of the repeated trailer slot.
-func RepeatedTrailerInfoRemoved() Explanation {
-	return explain("repeated_trailer_info_removed", "PDFConcat omitted all repeated entries in the source trailer's Info slot.")
-}
-
-// UndefinedDiscardedTrailerInfoReference identifies an unbound original Info edge.
-func UndefinedDiscardedTrailerInfoReference(object, generation int64) Explanation {
-	return explain("undefined_discarded_trailer_info_reference",
-		fmt.Sprintf("A reference reached from the repeated trailer Info entries points to undefined PDF object %d %d.", object, generation),
-		strconv.FormatInt(object, 10), strconv.FormatInt(generation, 10))
-}
-
-// OptionalContentFlattened explains the deliberate removal of layer controls.
-func OptionalContentFlattened() Explanation {
-	return explain("optional_content_flattened", "The layer qualifies for flattening. The composition plan removes its visibility controls and preserves the appearance of Form artwork retained after page selection.")
-}
-
-// OptionalContentGroupName identifies the original group in the warning.
-func OptionalContentGroupName(name string) Explanation {
-	return explain("optional_content_group_name", fmt.Sprintf("Original visibility group %q.", name), name)
-}
-
-// NavigationEvidence records a complete explanation and all original binding facts.
-func NavigationEvidence(name string, targetObject, targetGeneration int64, targetPath string, targetPage int64, action, outline bool) Explanation {
-	target := fmt.Sprintf("source object %d %d %s", targetObject, targetGeneration, targetPath)
-	var text string
-	switch {
-	case outline && targetPage > 0:
-		text = fmt.Sprintf("The targetless outline leaf was omitted. Target original source page %d is not retained.", targetPage)
-	case outline:
-		text = "The targetless outline leaf was omitted."
-	case name != "" && targetPage > 0:
-		text = fmt.Sprintf("Destination definition %q was omitted. Target original source page %d is not retained.", name, targetPage)
-	case name != "":
-		text = fmt.Sprintf("Destination definition %q was omitted.", name)
-	case action && targetPage > 0:
-		text = fmt.Sprintf("The action edge was removed with its dependent Next subtree; invalid local target at %s. Target original source page %d is not retained.", target, targetPage)
-	case action:
-		text = fmt.Sprintf("The action edge and dependent Next subtree were removed; the invalid local target is %s.", target)
-	case targetPage > 0:
-		text = fmt.Sprintf("The source navigation binding was removed. Target original source page %d is not retained.", targetPage)
-	default:
-		text = "The source navigation binding was removed."
-	}
-	return explain("navigation_binding", text, name, strconv.FormatInt(targetObject, 10), strconv.FormatInt(targetGeneration, 10), targetPath, strconv.FormatInt(targetPage, 10), strconv.FormatBool(action), strconv.FormatBool(outline))
-}
-
-// PredictedFieldScopeEvidence records the prediction's original field scope.
-func PredictedFieldScopeEvidence() Explanation {
-	return explain("predicted_field_scope", "The original Fields collection is a possible rename scope; no actual new name is predicted.")
-}
-
-// DestinationCollisionEvidence records the original name, not any guessed replacement.
-func DestinationCollisionEvidence(originalName string) Explanation {
-	return explain("predicted_destination_collision", fmt.Sprintf("Original destination %q collides; no actual replacement name is predicted.", originalName), originalName)
-}
-
-// StructureDiscardEvidence records the number of discarded ownership entries.
-func StructureDiscardEvidence(entries int64) Explanation {
-	return explain("structure_discard_entries", fmt.Sprintf("Detached %d structure claims/ownership entries; page and Form streams are unchanged.", entries), strconv.FormatInt(entries, 10))
-}
-
-// OrphanStructureEvidence records the number of orphan claims.
-func OrphanStructureEvidence(entries int64) Explanation {
-	return explain("orphan_structure_entries", fmt.Sprintf("Detached %d claims/ownership entries without changing page or Form streams.", entries), strconv.FormatInt(entries, 10))
-}
-
-// StaleStructureIndexEvidence records the original key and target.
-func StaleStructureIndexEvidence(key int64, target string) Explanation {
-	return explain("stale_structure_index", fmt.Sprintf("Key %d, target %s: no source object claims this key; forward hierarchy and all live reverse bindings were validated.", key, target), strconv.FormatInt(key, 10), target)
-}
-
-// DerivedStructureIDsEvidence records the established ID count.
-func DerivedStructureIDsEvidence(ids int64) Explanation {
-	return explain("derived_structure_ids", fmt.Sprintf("Indexed %d existing structure IDs; no ID or content was invented.", ids), strconv.FormatInt(ids, 10))
-}
-
-// URIBaseEvidence records the original removed base site as typed facts.
-func URIBaseEvidence(object, generation int64, path string, assembly bool) Explanation {
-	stage := "Inspection"
-	if assembly {
-		stage = "Assembly"
-	}
-	return explain("uri_base_removed", fmt.Sprintf("%s found a retained relative action. URI Base at source object %d %d %s is omitted.", stage, object, generation, path), strconv.FormatInt(object, 10), strconv.FormatInt(generation, 10), path)
-}
-
-// RelativeActionUsesPacketLocation explains a dependency on document location.
-func RelativeActionUsesPacketLocation() Explanation {
-	return explain("relative_action_context", "A retained relative external action can resolve differently at the packet location.")
-}
-
-// RelativeActionContextEvidence identifies the observed action and file specification slots.
-func RelativeActionContextEvidence(kind string, filenameKeys []string, assembly bool) Explanation {
-	stage := "Inspection"
-	if assembly {
-		stage = "Assembly"
-	}
-	message := fmt.Sprintf("%s found a retained relative %s action.", stage, kind)
-	if len(filenameKeys) != 0 {
-		message = fmt.Sprintf("%s The file specification uses /%s for relative paths.", message, strings.Join(filenameKeys, ", /"))
-	}
-	return explain("relative_action_context_evidence", message, append([]string{kind}, filenameKeys...)...)
-}
-
-// OptionalContentEmptyRemoved describes the planned removal of empty settings.
-func OptionalContentEmptyRemoved() Explanation {
-	return explain("optional_content_empty_removed", "The composition plan removes the source’s empty optional-content settings.")
-}
-
-// OptionalContentDeclarationRemoved describes removal of a proved-unused group.
-func OptionalContentDeclarationRemoved() Explanation {
-	return explain("optional_content_declaration_removed", "The composition plan removes a proved-unused, always-on visibility-group declaration.")
-}
-
-// OptionalContentWrappersRemoved describes the planned wrapper removal.
-func OptionalContentWrappersRemoved() Explanation {
-	return explain("optional_content_wrappers_removed", "The composition plan removes the source’s undeclared whole-page visibility wrappers and preserves the enclosed artwork on pages retained after selection.")
-}
-
-// MissingMarkedContentProperty identifies an unresolved property in a known scope.
-func MissingMarkedContentProperty(name string) Explanation {
-	return explain("missing_marked_content_property", fmt.Sprintf("The marked-content operator requires property %q in its resource scope.", name), name)
-}
-
-// MissingFontResource identifies an unresolved font selected in a known scope.
-func MissingFontResource(name string) Explanation {
-	return explain("missing_font_resource", fmt.Sprintf("The Tf operator requires font %q in its resource scope.", name), name)
-}
 
 // OptionalWrapperPreludeReason identifies the failed condition of the prelude proof.
 type OptionalWrapperPreludeReason uint8
@@ -924,52 +574,349 @@ const (
 	OptionalPreludeStateInvalidIntent
 )
 
+// Parameterized catalog messages and their typed constructors.
+var (
+	msgDestinationWithoutPageTarget = message("destination_without_page_target",
+		`Destination definition "{name}" has no page target in the original source.`, "")
+	msgOutputPageCount = message("output_page_count",
+		"Expected {expected, plural, one {# output page} other {# output pages}}; the output has {actual, plural, one {# page} other {# pages}}.", "")
+	msgFittingDestinationTarget = message("fitted_destination_target",
+		"Target original source page {page} is object {object} {generation}.", "")
+	msgFontNameHashEscape = message("font_name_hash_escape",
+		`Font PostScript name "{name}" contains a literal hash followed by two hexadecimal digits that the PDF backend may decode again.`,
+		"Use a font with a different PostScript name.")
+	msgGlyphInkOutsideSheet = message("glyph_ink_outside_sheet",
+		"Glyph ink crosses a physical page edge and can be clipped. Ink spans {axis} {start} to {end} on a sheet spanning 0 to {limit}.", "")
+	msgGlyphInkOutsideArea = message("glyph_ink_outside_area",
+		"Glyph ink exceeds the available text area. Its {axis} bounds span {start} to {end}, with {lower} to {upper} available.", "")
+	msgTextLayoutOutsideArea = message("text_layout_outside_area",
+		"Text layout exceeds the available text area. Its {axis} bounds span {start} to {end}, with {lower} to {upper} available.", "")
+	msgTextExceedsWrapWidth  = message("text_exceeds_wrap_width", "Text exceeds the configured wrap width.", "")
+	msgDestinationRenamed    = message("destination_renamed", `Original destination "{original}" is now "{replacement}".`, "")
+	msgFieldRenamed          = message("field_renamed", `Original field "{original}" is now "{replacement}".`, "")
+	msgPageTreeCountMismatch = message("page_tree_count_mismatch",
+		"Page-tree Count disagrees with {leaves, plural, one {# leaf} other {# leaves}}.", "")
+	msgPageTreeNodeType           = message("page_tree_node_type", "Page-tree node {object} has no supported Type.", "")
+	msgPageTreeObjectMissing      = message("page_tree_object_missing", "Page-tree object {object} is missing or empty.", "")
+	msgSiteOmitted                = message("site_omitted", "{site} is omitted.", "")
+	msgCatalogEntryRemoved        = message("catalog_entry_removed", "{key} will be removed from the output catalog.", "")
+	msgSelectedRangeOutsideSource = message("selected_range_outside_source",
+		"Selected range [{first},{last}] is outside the source's {pages, plural, one {# page} other {# pages}}.", "")
+	msgSourceBytesChanged               = message("source_bytes_changed", `The source file "{path}" changed after inspection.`, "")
+	msgUndefinedRetainedSourceReference = message("undefined_retained_source_reference",
+		"A retained source reference points to undefined PDF object {object} {generation}.", "")
+	msgUndefinedNavigationReference = message("undefined_navigation_reference",
+		"The navigation binding references undefined PDF object {object} {generation}.", "")
+	msgDictionaryKeyHashEscape = message("dictionary_key_hash_escape",
+		`Unsupported literal-hash dictionary key "{key}"; upstream would change its identity.`, "")
+	msgOptionalContentVersion = message("optional_content_version",
+		"The source has effective PDF version {effective}. These visibility controls require PDF {minimum} or later for composition.",
+		"Deliver the original separately.")
+	msgOptionalContentDefault = message("optional_content_default",
+		`The default policy refuses visibility layers. This source qualifies for the plan setting "optional_content": "{option}".`,
+		"Deliver the original separately if its visibility controls must be preserved.")
+	msgUndefinedDiscardedTrailerInfoReference = message("undefined_discarded_trailer_info_reference",
+		"A reference reached from the repeated trailer Info entries points to undefined PDF object {object} {generation}.", "")
+	msgOptionalContentGroupName = message("optional_content_group_name", `Original visibility group "{name}".`, "")
+	msgOutlineLeafOmittedPage   = message("navigation_outline_omitted_page",
+		"The targetless outline leaf was omitted. Target original source page {page} is not retained.", "")
+	msgOutlineLeafOmitted     = message("navigation_outline_omitted", "The targetless outline leaf was omitted.", "")
+	msgDestinationOmittedPage = message("navigation_destination_omitted_page",
+		`Destination definition "{name}" was omitted. Target original source page {page} is not retained.`, "")
+	msgDestinationOmitted = message("navigation_destination_omitted", `Destination definition "{name}" was omitted.`, "")
+	msgActionRemovedPage  = message("navigation_action_removed_page",
+		"The action edge was removed with its dependent Next subtree; invalid local target at source object {object} {generation} {path}. Target original source page {page} is not retained.", "")
+	msgActionRemoved = message("navigation_action_removed",
+		"The action edge and dependent Next subtree were removed; the invalid local target is source object {object} {generation} {path}.", "")
+	msgBindingRemovedPage = message("navigation_binding_removed_page",
+		"The source navigation binding was removed. Target original source page {page} is not retained.", "")
+	msgBindingRemoved       = message("navigation_binding_removed", "The source navigation binding was removed.", "")
+	msgDestinationCollision = message("predicted_destination_collision",
+		`Original destination "{name}" collides; no actual replacement name is predicted.`, "")
+	msgStructureDiscardEntries = message("structure_discard_entries",
+		"Detached {entries, plural, one {# structure claim or ownership entry} other {# structure claims or ownership entries}}; page and Form streams are unchanged.", "")
+	msgOrphanStructureEntries = message("orphan_structure_entries",
+		"Detached {entries, plural, one {# claim or ownership entry} other {# claims or ownership entries}} without changing page or Form streams.", "")
+	msgStaleStructureIndex = message("stale_structure_index",
+		"Key {key}, target {target}: no source object claims this key; forward hierarchy and all live reverse bindings were validated.", "")
+	msgDerivedStructureIDs = message("derived_structure_ids",
+		"Indexed {ids, plural, one {# existing structure ID} other {# existing structure IDs}}; no ID or content was invented.", "")
+	msgURIBaseInspection = message("uri_base_evidence_inspection",
+		"Inspection found a retained relative action. URI Base at source object {object} {generation} {path} is omitted.", "")
+	msgURIBaseAssembly = message("uri_base_evidence_assembly",
+		"Assembly found a retained relative action. URI Base at source object {object} {generation} {path} is omitted.", "")
+	msgRelativeActionInspection     = message("relative_action_evidence_inspection", "Inspection found a retained relative {kind} action.", "")
+	msgRelativeActionAssembly       = message("relative_action_evidence_assembly", "Assembly found a retained relative {kind} action.", "")
+	msgRelativeActionKeysInspection = message("relative_action_keys_evidence_inspection",
+		"Inspection found a retained relative {kind} action. The file specification uses {keys} for relative paths.", "")
+	msgRelativeActionKeysAssembly = message("relative_action_keys_evidence_assembly",
+		"Assembly found a retained relative {kind} action. The file specification uses {keys} for relative paths.", "")
+	msgMissingMarkedContentProperty = message("missing_marked_content_property",
+		`The marked-content operator requires property "{name}" in its resource scope.`, "")
+	msgMissingFontResource  = message("missing_font_resource", `The Tf operator requires font "{name}" in its resource scope.`, "")
+	msgOptionalWrapperShape = message("optional_wrapper_shape",
+		`Operator "{operator}" at decoded byte {offset} violates the single outer optional-content wrapper profile.`, "")
+	msgOptionalWrapperDefault = message("optional_wrapper_default",
+		`The undeclared page wrapper qualifies for removal with the plan setting "optional_content": "{option}". The default policy refuses it.`, "")
+	msgSourceEmphasisNormalized = message("source_emphasis_normalized",
+		"The explicit {role} emphasis role becomes a generic span. Visible bold or italic painting stays the same.", "")
+)
+
+// ProvedZeroOffsetDiscardHint explains the preserve refusal and the packet policy choice.
+var ProvedZeroOffsetDiscardHint = fixed("proved_zero_offset_discard_hint",
+	"A structure index refers to an unwritten object.",
+	`Use a v11 plan with "structure": "discard" only if untagged output for the whole packet is acceptable.`)
+
+// optionalWrapperPrelude holds one whole message per failed prelude condition.
+var optionalWrapperPrelude = map[OptionalWrapperPreludeReason]*Message{}
+
+func init() {
+	const base = `The optional-content wrapper has a disallowed prelude operator "{operator}" at decoded byte {offset}.`
+	for _, r := range []struct {
+		reason OptionalWrapperPreludeReason
+		id     string
+		extra  string
+	}{
+		{OptionalPreludeOperator, "optional_wrapper_prelude", ""},
+		{OptionalPreludeNonidentity, "optional_wrapper_prelude_nonidentity", " The matrix must be an exact identity."},
+		{OptionalPreludeOrder, "optional_wrapper_prelude_order", " Each prelude operator can appear once, with the matrix before the graphics state."},
+		{OptionalPreludeStateUnresolved, "optional_wrapper_prelude_state_unresolved", " The graphics-state resource could not be resolved in the effective page resources."},
+		{OptionalPreludeStateIneligible, "optional_wrapper_prelude_state_ineligible", " The graphics-state resource must be a dictionary."},
+		{OptionalPreludeStateExtraEntry, "optional_wrapper_prelude_state_extra_entry", " The graphics state contains an entry other than /RI or /Type."},
+		{OptionalPreludeStateNullEntry, "optional_wrapper_prelude_state_null_entry", " The graphics state contains an explicit null entry."},
+		{OptionalPreludeStateInvalidType, "optional_wrapper_prelude_state_type", " The graphics state's /Type must be /ExtGState when supplied."},
+		{OptionalPreludeStateInvalidIntent, "optional_wrapper_prelude_state_intent", " The graphics state requires a valid /RI rendering intent."},
+	} {
+		optionalWrapperPrelude[r.reason] = message(r.id, base+r.extra, "")
+	}
+	optionalWrapperPrelude[OptionalPreludeAllowed] = optionalWrapperPrelude[OptionalPreludeOperator]
+}
+
+// DestinationWithoutPageTarget reports a destination definition without a page target.
+func DestinationWithoutPageTarget(name string) Explanation {
+	return msgDestinationWithoutPageTarget.say(Text("name", name))
+}
+
+// OutputPageCount reports a written page count that differs from the plan.
+func OutputPageCount(expected, actual int64) Explanation {
+	return msgOutputPageCount.say(Count("expected", expected), Count("actual", actual))
+}
+
+// FittingDestinationTarget identifies the original target behind an edited binding.
+func FittingDestinationTarget(page, object, generation int64) Explanation {
+	return msgFittingDestinationTarget.say(Number("page", page), Number("object", object), Number("generation", generation))
+}
+
+// FontNameHashEscape reports a PostScript name the backend may decode twice.
+func FontNameHashEscape(name string) Explanation {
+	return msgFontNameHashEscape.say(Text("name", name))
+}
+
+// AllowedGlyphInkOutsideSheet reports ink clipped by a physical sheet edge.
+func AllowedGlyphInkOutsideSheet(axis string, start, end, limit float64) Explanation {
+	return msgGlyphInkOutsideSheet.say(Text("axis", axis), Length("start", start), Length("end", end), Length("limit", limit))
+}
+
+// AllowedGlyphInkOutsideArea reports glyph ink beyond the available text area.
+func AllowedGlyphInkOutsideArea(axis string, start, end, lower, upper float64) Explanation {
+	return msgGlyphInkOutsideArea.say(Text("axis", axis), Length("start", start), Length("end", end), Length("lower", lower), Length("upper", upper))
+}
+
+// AllowedTextLayoutOutsideArea reports text layout beyond the available text area.
+func AllowedTextLayoutOutsideArea(axis string, start, end, lower, upper float64) Explanation {
+	return msgTextLayoutOutsideArea.say(Text("axis", axis), Length("start", start), Length("end", end), Length("lower", lower), Length("upper", upper))
+}
+
+// AllowedTextExceedsWrapWidth reports a line wider than its wrap box; the
+// measurement is technical detail.
+func AllowedTextExceedsWrapWidth(measurement string) Explanation {
+	e := msgTextExceedsWrapWidth.say()
+	e.detail = measurement
+	return e
+}
+
+// DestinationRenamed reports an actual destination rename.
+func DestinationRenamed(original, replacement string) Explanation {
+	return msgDestinationRenamed.say(Text("original", original), Text("replacement", replacement))
+}
+
+// FieldRenamed reports an actual form-field rename.
+func FieldRenamed(original, replacement string) Explanation {
+	return msgFieldRenamed.say(Text("original", original), Text("replacement", replacement))
+}
+
+// PageTreeCountMismatch reports a page-tree Count that disagrees with its leaves.
+func PageTreeCountMismatch(leaves int64) Explanation {
+	return msgPageTreeCountMismatch.say(Count("leaves", leaves))
+}
+
+// PageTreeNodeType reports a page-tree node without a supported Type.
+func PageTreeNodeType(object string) Explanation {
+	return msgPageTreeNodeType.say(Text("object", object))
+}
+
+// PageTreeObjectMissing reports a missing or empty page-tree object.
+func PageTreeObjectMissing(object string) Explanation {
+	return msgPageTreeObjectMissing.say(Text("object", object))
+}
+
+// SiteOmitted reports an original site omitted by output policy.
+func SiteOmitted(site string) Explanation { return msgSiteOmitted.say(Text("site", site)) }
+
+// CatalogEntryRemoved reports a catalog entry removed from the output.
+func CatalogEntryRemoved(key string) Explanation { return msgCatalogEntryRemoved.say(Text("key", key)) }
+
+// SelectedRangeOutsideSource reports a selection beyond the source's pages.
+func SelectedRangeOutsideSource(first, last, pages int64) Explanation {
+	return msgSelectedRangeOutsideSource.say(Number("first", first), Number("last", last), Count("pages", pages))
+}
+
+// SourceBytesChanged reports a source that changed after inspection.
+func SourceBytesChanged(path string) Explanation {
+	return msgSourceBytesChanged.say(Text("path", path))
+}
+
+// UndefinedRetainedSourceReference explains an unbound edge in the composed source graph.
+func UndefinedRetainedSourceReference(object, generation int64) Explanation {
+	return msgUndefinedRetainedSourceReference.say(Number("object", object), Number("generation", generation))
+}
+
+// UndefinedNavigationReference explains an unresolved enclosing navigation edge.
+func UndefinedNavigationReference(object, generation int64) Explanation {
+	return msgUndefinedNavigationReference.say(Number("object", object), Number("generation", generation))
+}
+
+// DictionaryKeyHashEscape reports a dictionary key whose identity upstream would change.
+func DictionaryKeyHashEscape(key string) Explanation {
+	return msgDictionaryKeyHashEscape.say(Text("key", key))
+}
+
+// OptionalContentVersionRefused explains the effective-version floor for active layer controls.
+func OptionalContentVersionRefused(effective, minimum string) Explanation {
+	return msgOptionalContentVersion.say(Text("effective", effective), Text("minimum", minimum))
+}
+
+// OptionalContentDefaultRefusal describes the guarded plan option after proof.
+func OptionalContentDefaultRefusal(option string) Explanation {
+	return msgOptionalContentDefault.say(Text("option", option))
+}
+
+// UndefinedDiscardedTrailerInfoReference identifies an unbound original Info edge.
+func UndefinedDiscardedTrailerInfoReference(object, generation int64) Explanation {
+	return msgUndefinedDiscardedTrailerInfoReference.say(Number("object", object), Number("generation", generation))
+}
+
+// OptionalContentGroupName identifies the original group in the warning.
+func OptionalContentGroupName(name string) Explanation {
+	return msgOptionalContentGroupName.say(Text("name", name))
+}
+
+// NavigationEvidence records a complete explanation and all original binding facts.
+func NavigationEvidence(name string, targetObject, targetGeneration int64, targetPath string, targetPage int64, action, outline bool) Explanation {
+	page := Number("page", targetPage)
+	target := []Arg{Number("object", targetObject), Number("generation", targetGeneration), Text("path", targetPath)}
+	switch {
+	case outline && targetPage > 0:
+		return msgOutlineLeafOmittedPage.say(page)
+	case outline:
+		return msgOutlineLeafOmitted.say()
+	case name != "" && targetPage > 0:
+		return msgDestinationOmittedPage.say(Text("name", name), page)
+	case name != "":
+		return msgDestinationOmitted.say(Text("name", name))
+	case action && targetPage > 0:
+		return msgActionRemovedPage.say(append(target, page)...)
+	case action:
+		return msgActionRemoved.say(target...)
+	case targetPage > 0:
+		return msgBindingRemovedPage.say(page)
+	default:
+		return msgBindingRemoved.say()
+	}
+}
+
+// DestinationCollisionEvidence records the original name, not any guessed replacement.
+func DestinationCollisionEvidence(name string) Explanation {
+	return msgDestinationCollision.say(Text("name", name))
+}
+
+// StructureDiscardEvidence records the number of discarded ownership entries.
+func StructureDiscardEvidence(entries int64) Explanation {
+	return msgStructureDiscardEntries.say(Count("entries", entries))
+}
+
+// OrphanStructureEvidence records the number of orphan claims.
+func OrphanStructureEvidence(entries int64) Explanation {
+	return msgOrphanStructureEntries.say(Count("entries", entries))
+}
+
+// StaleStructureIndexEvidence records the original key and target.
+func StaleStructureIndexEvidence(key int64, target string) Explanation {
+	return msgStaleStructureIndex.say(Number("key", key), Text("target", target))
+}
+
+// DerivedStructureIDsEvidence records the established ID count.
+func DerivedStructureIDsEvidence(ids int64) Explanation {
+	return msgDerivedStructureIDs.say(Count("ids", ids))
+}
+
+// URIBaseEvidence records the original removed base site and the stage that
+// established it, as whole sentences per stage.
+func URIBaseEvidence(object, generation int64, path string, assembly bool) Explanation {
+	m := msgURIBaseInspection
+	if assembly {
+		m = msgURIBaseAssembly
+	}
+	return m.say(Number("object", object), Number("generation", generation), Text("path", path)).sameCause("uri_base_evidence")
+}
+
+// RelativeActionContextEvidence identifies the observed action, file
+// specification slots and the stage that established them.
+func RelativeActionContextEvidence(kind string, filenameKeys []string, assembly bool) Explanation {
+	if len(filenameKeys) == 0 {
+		m := msgRelativeActionInspection
+		if assembly {
+			m = msgRelativeActionAssembly
+		}
+		return m.say(Text("kind", kind)).sameCause("relative_action_evidence")
+	}
+	m := msgRelativeActionKeysInspection
+	if assembly {
+		m = msgRelativeActionKeysAssembly
+	}
+	return m.say(Text("kind", kind), Text("keys", "/"+strings.Join(filenameKeys, ", /"))).sameCause("relative_action_evidence")
+}
+
+// MissingMarkedContentProperty identifies an unresolved property in a known scope.
+func MissingMarkedContentProperty(name string) Explanation {
+	return msgMissingMarkedContentProperty.say(Text("name", name))
+}
+
+// MissingFontResource identifies an unresolved font selected in a known scope.
+func MissingFontResource(name string) Explanation {
+	return msgMissingFontResource.say(Text("name", name))
+}
+
 // OptionalWrapperPrelude renders the failed condition with the original operator address.
 func OptionalWrapperPrelude(operator string, offset int64, reason OptionalWrapperPreludeReason) Explanation {
-	message := fmt.Sprintf("The optional-content wrapper has a disallowed prelude operator %q at decoded byte %d.", operator, offset)
-	switch reason {
-	case OptionalPreludeNonidentity:
-		message += " The matrix must be an exact identity."
-	case OptionalPreludeOrder:
-		message += " Each prelude operator can appear once, with the matrix before the graphics state."
-	case OptionalPreludeStateUnresolved:
-		message += " The graphics-state resource could not be resolved in the effective page resources."
-	case OptionalPreludeStateIneligible:
-		message += " The graphics-state resource must be a dictionary."
-	case OptionalPreludeStateExtraEntry:
-		message += " The graphics state contains an entry other than /RI or /Type."
-	case OptionalPreludeStateNullEntry:
-		message += " The graphics state contains an explicit null entry."
-	case OptionalPreludeStateInvalidType:
-		message += " The graphics state's /Type must be /ExtGState when supplied."
-	case OptionalPreludeStateInvalidIntent:
-		message += " The graphics state requires a valid /RI rendering intent."
-	case OptionalPreludeAllowed, OptionalPreludeOperator:
+	m, ok := optionalWrapperPrelude[reason]
+	if !ok {
+		panic("unknown optional-content prelude reason")
 	}
-	return explain("optional_wrapper_prelude", message, operator, strconv.FormatInt(offset, 10), strconv.Itoa(int(reason)))
+	return m.say(Text("operator", operator), Number("offset", offset))
 }
 
 // OptionalWrapperShape describes an operator outside the admitted outer scope.
 func OptionalWrapperShape(operator string, offset int64) Explanation {
-	return explain("optional_wrapper_shape", fmt.Sprintf("Operator %q at decoded byte %d violates the single outer optional-content wrapper profile.", operator, offset), operator, strconv.FormatInt(offset, 10))
+	return msgOptionalWrapperShape.say(Text("operator", operator), Number("offset", offset))
 }
 
 // OptionalWrapperDefaultRefusal names the plan setting for a proved wrapper.
 func OptionalWrapperDefaultRefusal(option string) Explanation {
-	return explain("optional_wrapper_default", fmt.Sprintf(`The undeclared page wrapper qualifies for removal with the plan setting "optional_content": %q. The default policy refuses it.`, option), option)
-}
-
-// ProvedZeroOffsetDiscardHint explains the preserve refusal and the packet policy choice.
-func ProvedZeroOffsetDiscardHint() Explanation {
-	return explain("proved_zero_offset_discard_hint", `A structure index refers to an unwritten object. Use a v11 plan with "structure": "discard" only if untagged output for the whole packet is acceptable.`)
+	return msgOptionalWrapperDefault.say(Text("option", option))
 }
 
 // SourceEmphasisNormalized identifies the role repaired during source admission.
 func SourceEmphasisNormalized(role string) Explanation {
-	return explain("source_emphasis_normalized", fmt.Sprintf("The explicit %s emphasis role becomes a generic span. Visible bold or italic painting stays the same.", role), role)
-}
-
-// SourceAsideNormalized reports the semantic effect of the source-only fallback.
-func SourceAsideNormalized() Explanation {
-	return explain("source_aside_normalized", "The block Aside became a generic Div grouping. Its distinct aside role was lost.")
+	return msgSourceEmphasisNormalized.say(Text("role", role))
 }

@@ -177,11 +177,11 @@ func readDestinationDefinitions(c context.Context, s *model.Context, restoration
 			return err
 		}
 		if depth > 64 {
-			return refuse(diag.SourceUnsupported, diag.DestinationNameTreeExceedsDepth())
+			return refuse(diag.SourceUnsupported, diag.DestinationNameTreeTooDeep())
 		}
 		if ref, ok := o.(types.IndirectRef); ok {
 			if seen[ref] {
-				return refuse(diag.SourceInvalid, diag.DestinationNameTreeRepeatsANode())
+				return refuse(diag.SourceInvalid, diag.DestinationNameTreeRepeated())
 			}
 			seen[ref] = true
 		}
@@ -211,7 +211,7 @@ func readDestinationDefinitions(c context.Context, s *model.Context, restoration
 			return err
 		}
 		if len(a)%2 != 0 {
-			return refuse(diag.SourceInvalid, diag.OddDestinationNameArray())
+			return refuse(diag.SourceInvalid, diag.DestinationNameArrayOdd())
 		}
 		namesValue := d["Names"]
 		arraySite := site.key("Names").anchor(namesValue, sourceOrigins{})
@@ -236,7 +236,7 @@ func readDestinationDefinitions(c context.Context, s *model.Context, restoration
 				return e
 			}
 			if _, exists := result[name]; exists {
-				return refuse(diag.SourceUnsupported, diag.DuplicateDestinationByteStringKeysAreUnsupported())
+				return refuse(diag.SourceUnsupported, diag.DestinationKeysDuplicated())
 			}
 			dest.sites = []sourceSite{arraySite.index(i + 1)}
 			result[name] = dest
@@ -284,7 +284,7 @@ func readDestinationDefinitions(c context.Context, s *model.Context, restoration
 			return nil, legacySite.name(name).wrap(e)
 		}
 		if existing, ok := result[name]; ok && (existing.page != dest.page || !reflect.DeepEqual(existing.tail, dest.tail)) {
-			return nil, refuse(diag.SourceUnsupported, diag.TheSameDestinationByteNameHasConflictingNameTreeAnd())
+			return nil, refuse(diag.SourceUnsupported, diag.DestinationDefinitionsConflict())
 		}
 		dest.sites = []sourceSite{legacySite.name(name)}
 		if existing, ok := result[name]; ok {

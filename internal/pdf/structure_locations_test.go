@@ -30,7 +30,7 @@ func TestUnusedMalformedClassMapHasActionableProvenance(t *testing.T) {
 			t.Fatal(ds)
 		}
 		f := ds[0]
-		if f.PDFLocation == nil || f.PDFLocation.Object != object || !strings.Contains(f.PDFLocation.Path, "ClassMap") || !strings.Contains(f.Message, "discard") {
+		if f.PDFLocation == nil || f.PDFLocation.Object != object || !strings.Contains(f.PDFLocation.Path, "ClassMap") || !strings.Contains(f.Remedy, "discard") {
 			t.Fatalf("class map attribution: %+v", f)
 		}
 		_, _, ds = Inspect(t.Context(), d.Bytes(), packet.StructureDiscard, []SelectionRequest{{Item: "source"}})

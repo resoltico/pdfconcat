@@ -24,12 +24,12 @@ func resolvePolicies(a pdf.Assembly, predict bool) []diag.Diagnostic {
 			ds = append(ds, d)
 		}
 		if a.Structure != packet.StructureDiscard && p.Occurrence.Facts.HasUncoveredContent {
-			add(diag.SourceStructurePartial, diag.RetainedSourceContentHasIncompleteStructuralCoveragePreservationDoesNot())
+			add(diag.SourceStructurePartial, diag.StructureCoveragePartial())
 			ds[len(ds)-1].PDFLocation = p.Occurrence.Facts.UncoveredLocation
 		}
 		if f.HasFields {
 			if predict && i > 0 {
-				add(diag.FormFieldsRenamed, diag.PredictedPdfcpuMayNamespaceThisLaterFormIncludingDistinctNames())
+				add(diag.FormFieldsRenamed, diag.FieldNamespacingPredicted())
 				ds[len(ds)-1].PDFLocation = f.FieldCollectionLocation
 				diag.AttachEvidence(&ds[len(ds)-1], diag.PredictedFieldScopeEvidence())
 			}
@@ -37,7 +37,7 @@ func resolvePolicies(a pdf.Assembly, predict bool) []diag.Diagnostic {
 		for _, name := range p.Occurrence.Facts.DestNames {
 			if predict && names[name] {
 				for _, location := range p.Occurrence.Facts.DestinationLocations[name] {
-					add(diag.DestinationsRenamed, diag.PredictedCollidingDestinationNamesWillBeRenamedForAffectedOccurrences())
+					add(diag.DestinationsRenamed, diag.DestinationRenamesPredicted())
 					loc := location
 					ds[len(ds)-1].PDFLocation = &loc
 					diag.AttachEvidence(&ds[len(ds)-1], diag.DestinationCollisionEvidence(name))

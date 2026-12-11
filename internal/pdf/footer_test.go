@@ -460,7 +460,7 @@ func TestFooterOverflowAdviceRetainsPartContextAcrossPhysicalViews(t *testing.T)
 				t.Fatal("lower logical overflow was accepted")
 			}
 			d := Diagnostic(err)
-			if d.Code != diag.TextOverflow || !strings.Contains(d.Message, "Increase page_numbers.margin") || !reflect.DeepEqual(d.Items, []string{"/items/1", "/page_numbers"}) || d.File != layout.Parts[0].Source {
+			if d.Code != diag.TextOverflow || !strings.Contains(d.Remedy, "Increase page_numbers.margin") || !reflect.DeepEqual(d.Items, []string{"/items/1", "/page_numbers"}) || d.File != layout.Parts[0].Source {
 				t.Fatalf("physical footer advice/context: %+v", d)
 			}
 		})

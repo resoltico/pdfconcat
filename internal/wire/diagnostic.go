@@ -10,6 +10,7 @@ type Diagnostic struct {
 	Severity         diag.Severity           `json:"severity"`
 	Code             diag.Code               `json:"code"`
 	Message          string                  `json:"message"`
+	Remedy           string                  `json:"remedy,omitempty"`
 	Detail           string                  `json:"detail,omitempty"`
 	PDFLocation      *PDFLocation            `json:"pdf_location,omitempty"`
 	File             string                  `json:"file,omitempty"`
@@ -50,7 +51,7 @@ func projectDiagnostics(findings []diag.Diagnostic) []Diagnostic {
 	diagnostics := make([]Diagnostic, len(findings))
 	for i, d := range findings {
 		view := Diagnostic{
-			Severity: d.Severity, Code: d.Code, Message: d.Message, Detail: d.Detail,
+			Severity: d.Severity, Code: d.Code, Message: d.Message, Remedy: d.Remedy, Detail: d.Detail,
 			PDFLocation: (*PDFLocation)(d.PDFLocation), File: d.File,
 			Items: d.Items, ItemsOmitted: d.ItemsOmitted, Location: (*Location)(d.Location),
 		}

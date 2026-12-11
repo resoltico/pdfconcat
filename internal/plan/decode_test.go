@@ -477,7 +477,7 @@ func TestPlanVersionAndDefaultsContract(t *testing.T) {
 		if len(ds) != 1 || ds[0].Code != tc.code || ds[0].Location.Ref != tc.ref {
 			t.Fatalf("contract refusal: %+v", ds)
 		}
-		if tc.code == diag.PlanVersionUnsupported && ds[0].Message != "Supported plan version is 11." {
+		if tc.code == diag.PlanVersionUnsupported && (ds[0].Message != "The plan version is not supported." || ds[0].Remedy != "Set version to 11.") {
 			t.Fatal(ds[0].Message)
 		}
 
@@ -501,7 +501,7 @@ func TestInitialDocumentSyntaxExplanations(t *testing.T) {
 				t.Fatalf("syntax classification: %+v", ds)
 			}
 			d := ds[0]
-			emptyExplanation := d.Message == "Plan is empty; provide a JSON plan object."
+			emptyExplanation := d.Message == "The plan is empty."
 			if emptyExplanation != tc.empty || d.Message == "" {
 				t.Fatalf("wrong explanation: %+v", d)
 			}

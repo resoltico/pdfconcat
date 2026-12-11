@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changes
+
+- Diagnostics carry their next step in a new `remedy` field, printed after the message as `Remedy:` in text output. [Diagnostic evidence](docs/CLI.md#diagnostic-evidence)
+- Every diagnostic message now comes from one catalog of whole sentences, with counts that agree in number and lengths shown to two decimals. [Message catalog](docs/CLI.md#message-catalog)
+- Native, backend and library error text moved from `message` to `detail`, so `message` no longer varies with the operating system or locale.
+
 ### Fixed
 
 - Publish output and clean up staged files on exFAT and FAT32 volumes on macOS, where a file's identity changes once its data is written. ([#81](https://github.com/resoltico/pdfconcat/issues/81))

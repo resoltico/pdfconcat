@@ -35,7 +35,7 @@ func walkReferences(c context.Context, s *model.Context, origins sourceOrigins, 
 			return types.IndirectRef{}, err
 		}
 		if depth > 128 {
-			return types.IndirectRef{}, site.wrap(refuse(diag.SourceUnsupported, diag.DirectObjectNestingExceeds()))
+			return types.IndirectRef{}, site.wrap(refuse(diag.SourceUnsupported, diag.DirectObjectTooDeep()))
 		}
 		switch v := value.(type) {
 		case types.IndirectRef:

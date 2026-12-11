@@ -550,6 +550,10 @@
         "message": {
           "type": "string"
         },
+        "remedy": {
+          "description": "What the reader can do about this finding, when the catalog gives a remedy.",
+          "type": "string"
+        },
         "file": {
           "type": "string"
         },

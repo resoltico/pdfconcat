@@ -4,10 +4,11 @@
 package packet
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"sort"
+
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 // DefaultFitTolerance is the default absolute match tolerance in points.
@@ -35,7 +36,7 @@ func NormalizeFitTolerance(points float64) (float64, error) {
 // Normalize validates a complete policy, preserving an explicitly exact tolerance.
 func (p FitPolicy) Normalize() (FitPolicy, error) {
 	if !validSize(p.Target, false) {
-		return FitPolicy{}, fmt.Errorf("fitting requires finite page sides from 1 through %g points", MaxSide)
+		return FitPolicy{}, diag.PlanFitSideOutOfRange(MaxSide).Err()
 	}
 	tolerance, err := NormalizeFitTolerance(p.Tolerance)
 	p.Tolerance = tolerance
@@ -54,7 +55,7 @@ type FitDecision struct {
 func DecideFit(source Size, policy *FitPolicy) (FitDecision, error) {
 	positive := func(v float64) bool { return v > 0 && !math.IsNaN(v) && !math.IsInf(v, 0) }
 	if !positive(source.Width) || !positive(source.Height) {
-		return FitDecision{}, errors.New("source physical dimensions must be finite and positive")
+		return FitDecision{}, diag.PlanFitSourceDimensionsInvalid().Err()
 	}
 	d := FitDecision{Source: source, Output: source}
 	if policy == nil {

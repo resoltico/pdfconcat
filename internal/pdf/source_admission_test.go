@@ -73,7 +73,7 @@ func TestWholeSourceRefusalsExplainSeparateOriginalDelivery(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, _, ds := pdf.Inspect(t.Context(), tc.doc.Bytes(), "", nil)
-			if len(ds) != 1 || ds[0].Code != tc.code || !strings.Contains(ds[0].Message, tc.reason) || !strings.Contains(ds[0].Message, "composition") || !strings.Contains(ds[0].Message, "original separately") {
+			if len(ds) != 1 || ds[0].Code != tc.code || !strings.Contains(ds[0].Message, tc.reason) || !strings.Contains(ds[0].Message, "composition") || !strings.Contains(ds[0].Remedy, "original separately") {
 				t.Fatalf("refusal lost reason or safe next step: %+v", ds)
 			}
 		})

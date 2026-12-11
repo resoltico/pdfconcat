@@ -69,7 +69,7 @@ func scanSignatures(c context.Context, s *model.Context) (signatureEvidence, err
 		untypedValue := d["ByteRange"] != nil && d["Contents"] != nil && (d["Filter"] != nil || d["SubFilter"] != nil)
 		if signatureValue || untypedValue || signatureField && populated {
 			e.dicts[dictionaryIdentity(d)] = signatureObject{d, loc}
-			e.note(loc, diag.TheSourceDeclaresASignatureOrTimestampWhoseAssuranceComposition())
+			e.note(loc, diag.SignatureDeclared())
 		}
 		return nil
 	})
@@ -107,7 +107,7 @@ func observeSignatureFields(s *model.Context, roots []*formFieldNode, evidence *
 			if value != nil {
 				loc := *node.site.location()
 				evidence.dicts[dictionaryIdentity(node.dict)] = signatureObject{node.dict, loc}
-				evidence.note(loc, diag.APopulatedSignatureFieldIsUnsupportedBecauseCompositionCannotPreserve())
+				evidence.note(loc, diag.PopulatedSignatureField())
 			}
 		}
 		if err := observeSignatureFields(s, node.kids, evidence); err != nil {
@@ -141,10 +141,11 @@ func (e signatureEvidence) refusal(source bool) error {
 	if e.first == nil {
 		return nil
 	}
-	finding := diag.Report(diag.SourceSigned, e.reason)
+	reason := e.reason
 	if source {
-		diag.AttachEvidence(&finding, diag.SourceSignatureDiscardGuidance(packet.SignaturePolicyMember, string(packet.SignaturesDiscard)))
+		reason = diag.SignedSourceRefusal(reason, packet.SignaturePolicyMember, string(packet.SignaturesDiscard))
 	}
+	finding := diag.Report(diag.SourceSigned, reason)
 	return structureAt(&policyError{finding: finding}, *e.first)
 }
 
@@ -636,7 +637,7 @@ func (p *signatureDiscard) verifyEncodedContent(c context.Context, s *model.Cont
 		}
 		streams := after[i].streams
 		if len(streams) < 2 {
-			return contentFailure(pages[i], i+1, diag.PDFValidationChangedThePageSequenceOrOriginalEncodedContent())
+			return contentFailure(pages[i], i+1, diag.ValidationChangedPages())
 		}
 		after[i].streams = streams[1 : len(streams)-1]
 	}

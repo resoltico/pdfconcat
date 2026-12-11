@@ -162,7 +162,7 @@ func expectedStructureCoverage(a pdf.Assembly) string {
 
 func bindComposition(parts []pdf.Part, prepared []compose.PreparedPart, complete bool) []diag.Diagnostic {
 	failure := func() []diag.Diagnostic {
-		return []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.CompositionFactsDoNotMatchTheirOwningParts())}
+		return []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.CompositionFactsMismatch())}
 	}
 	if len(parts) != len(prepared) {
 		return failure()

@@ -81,7 +81,7 @@ func TestFittedNoRotateWarningsInSummaryAndReport(t *testing.T) {
 					if d.Code.String() != code || d.Severity != "warning" || d.File != source ||
 						d.PDFLocation == nil || d.PDFLocation.Object != objects[i] || d.PDFLocation.Page != 2 ||
 						!slices.Equal(d.Items, []string{"/items/0", "/items/2"}) ||
-						!strings.Contains(d.Message, subtype) || !strings.Contains(d.Message, "original page sizes") {
+						!strings.Contains(d.Message, subtype) || !strings.Contains(d.Remedy, "original page sizes") {
 						t.Fatalf("%s annotation %d: %+v", view.name, i, d)
 					}
 				}

@@ -22,7 +22,7 @@ func TestStagePublicationOnMountedVolume(t *testing.T) {
 		t.Skip("PDFCONCAT_STAGE_VOLUME names no mounted test volume")
 	}
 	dir := filepath.Join(volume, "pdfconcat-stage-check")
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

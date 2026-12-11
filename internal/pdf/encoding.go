@@ -145,10 +145,10 @@ func (d *drawingDecoder) decodeWithBudget(c context.Context, s *model.Context, s
 
 func contentEncodingError(page int, ref types.IndirectRef, err error) error {
 	code := diag.SourceInvalid
-	message := diag.PageContentCouldNotBeDecodedCompletelyObtainAReviewed()
+	message := diag.PageContentTruncated()
 	if errors.Is(err, filter.ErrUnsupportedFilter) {
 		code = diag.SourceUnsupported
-		message = diag.PageContentUsesAnUnsupportedEncodingSupplyAReviewedReadable()
+		message = diag.PageContentEncodingUnsupported()
 	}
 	d := diag.Report(code, message)
 	d.Detail = strings.ToValidUTF8(err.Error(), "�")

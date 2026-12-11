@@ -400,7 +400,7 @@ func TestZeroOffsetDiscardHintRequiresSuccessfulSourceProof(t *testing.T) {
 			if tc.probe != (reader.rewinds > initial.rewinds) {
 				t.Fatalf("unexpected replay decision: initial %d, inspection %d", initial.rewinds, reader.rewinds)
 			}
-			hint := strings.Contains(ds[0].Message, `"structure": "discard"`)
+			hint := strings.Contains(ds[0].Remedy, `"structure": "discard"`)
 			if hint != (tc.ownerSlot != "") {
 				t.Fatal(ds)
 			}
@@ -408,7 +408,7 @@ func TestZeroOffsetDiscardHintRequiresSuccessfulSourceProof(t *testing.T) {
 				return
 			}
 			if ds[0].PDFLocation == nil || ds[0].PDFLocation.Object != 7 || ds[0].PDFLocation.Path != tc.ownerSlot ||
-				!strings.Contains(ds[0].Message, "untagged output for the whole packet") {
+				!strings.Contains(ds[0].Remedy, "untagged output for the whole packet") {
 				t.Fatal(ds)
 			}
 			discard := &hintSnapshotReader{Reader: bytes.NewReader(input)}

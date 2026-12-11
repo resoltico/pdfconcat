@@ -4,10 +4,10 @@
 package packet
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 	"strconv"
+
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 // NumberSpan records one physical range and its first authored numeric label.
@@ -39,7 +39,7 @@ func resolveNumbering(layout *Layout) error {
 	n := *layout.PageNumbers
 	start := n.First()
 	if start < 1 || start > MaxPageIndex {
-		return errors.New("page-number start exceeds the supported page-index range")
+		return diag.PlanPageNumberStartLimit().Err()
 	}
 	consecutive := n.Mode == "consecutive"
 	numbered := int64(0)
@@ -54,8 +54,7 @@ func resolveNumbering(layout *Layout) error {
 			limit := MaxPageIndex - start
 			if offset+additional > limit {
 				firstOffending := p.FirstPage + max(0, limit+1-offset)
-				return fmt.Errorf("page numbering exceeds the limit at physical page %d. Set page_numbers.start to at most %d in %s mode",
-					firstOffending, largestNumberingStart(layout.Parts, n), n.Mode)
+				return diag.PlanNumberingLimit(firstOffending, largestNumberingStart(layout.Parts, n), string(n.Mode)).Err()
 			}
 			first := start + offset
 			span.Start = &first

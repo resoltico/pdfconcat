@@ -162,9 +162,37 @@ func generated(root string) (map[string][]byte, error) {
 		}
 		fmt.Fprintf(&table, "| `%s` | %s | %s | %s |\n", entry.Code, d.Severity, class, strings.ReplaceAll(d.Description, "|", " / "))
 	}
-	products[path] = []byte(before + start + table.String() + end + after)
+	document := before + start + table.String() + end + after
+	before, rest, ok = strings.Cut(document, messagesStart)
+	if !ok {
+		return nil, errors.New("missing messages marker")
+	}
+	_, after, ok = strings.Cut(rest, messagesEnd)
+	if !ok {
+		return nil, errors.New("missing messages end")
+	}
+	var messages strings.Builder
+	messages.WriteString("\n| Message | Remedy |\n| --- | --- |\n")
+	for _, entry := range diag.Catalog() {
+		fmt.Fprintf(&messages, "| %s | %s |\n", markdownCell(entry.Text), markdownCell(entry.Remedy))
+	}
+	products[path] = []byte(before + messagesStart + messages.String() + messagesEnd + after)
 	return products, nil
 }
+
+const (
+	messagesStart = "<!-- BEGIN GENERATED MESSAGES -->"
+	messagesEnd   = "<!-- END GENERATED MESSAGES -->"
+)
+
+// markdownCell keeps catalog text inside one table cell; an empty remedy is a dash.
+func markdownCell(text string) string {
+	if text == "" {
+		return "—"
+	}
+	return strings.NewReplacer("|", "\\|", "\n", " ").Replace(text)
+}
+
 func run(root string, check bool) error {
 	products, err := generated(root)
 	if err != nil {

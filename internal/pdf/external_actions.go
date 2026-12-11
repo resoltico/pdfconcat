@@ -66,7 +66,7 @@ func (o *externalActionObserver) visit(d types.Dict, site sourceSite, kind types
 		site = site.key("URI")
 		if o.base != (sourceSite{}) {
 			evidence := diag.URIBaseEvidence(int64(o.base.ref.ObjectNumber.Value()), int64(o.base.ref.GenerationNumber.Value()), o.base.path, o.assembly)
-			finding = sourceWarning(diag.SourceURIBaseRemoved, diag.SourceURIBaseIsRemovedRetainedRelativeURIActionsMay(), evidence, site)
+			finding = sourceWarning(diag.SourceURIBaseRemoved, diag.URIBaseRemoved(), evidence, site)
 		} else {
 			finding = o.relativeFinding(site, "URI", nil)
 		}

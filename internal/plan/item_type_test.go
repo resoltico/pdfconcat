@@ -35,7 +35,7 @@ func TestInvalidItemTypeExplainsShapesAtExactLocation(t *testing.T) {
 						t.Fatalf("item location changed: %+v", d)
 					}
 					for _, want := range []string{"source object", "page object", "contents object", "group object", `{"source":"source.pdf"}`} {
-						if !strings.Contains(d.Message, want) {
+						if !strings.Contains(d.Message+" "+d.Remedy, want) {
 							t.Fatalf("missing %q in item guidance: %q", want, d.Message)
 						}
 					}

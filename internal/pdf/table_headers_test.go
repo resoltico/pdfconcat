@@ -59,7 +59,7 @@ func TestTableHeaderSelectionsAndSerializedBindings(t *testing.T) {
 					if status != "invalid" || slots[0] == nil || len(slots[0].PageSizes) == 0 {
 						t.Fatalf("dangling selection accepted: %+v", ds)
 					}
-					if len(ds) != 1 || ds[0].Code != diag.SourceUnsupported || !strings.Contains(ds[0].Message, "Include the referenced header pages") {
+					if len(ds) != 1 || ds[0].Code != diag.SourceUnsupported || !strings.Contains(ds[0].Remedy, "Include the referenced header pages") {
 						t.Fatalf("missing remedy: %+v", ds)
 					}
 					for _, selection := range [][]packet.PageRange{nil, {{First: 1, Last: 1}, {First: 3, Last: 3}}} {

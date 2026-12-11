@@ -29,7 +29,7 @@ func ValidateFontName(font *typeset.Font) error {
 			continue
 		}
 		if _, err := hex.DecodeString(name[index+1 : index+3]); err == nil {
-			return refuse(diag.FontInvalid, diag.FontPostScriptNameQContainsALiteralHashFollowedBy(name))
+			return refuse(diag.FontInvalid, diag.FontNameHashEscape(name))
 		}
 	}
 	return nil

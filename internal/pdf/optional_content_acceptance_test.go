@@ -197,7 +197,7 @@ func TestDefaultLayerRefusalWithholdsHintForUnsupportedStaticProfile(t *testing.
 					t.Fatal(result.Diagnostics)
 				}
 				if policy == packet.OptionalContentRefuse && (!strings.Contains(result.Diagnostics[0].Message, "visibility layers") ||
-					!strings.Contains(result.Diagnostics[0].Message, "original separately")) {
+					!strings.Contains(result.Diagnostics[0].Remedy, "original separately")) {
 					t.Fatal(result.Diagnostics)
 				}
 			}
@@ -282,7 +282,7 @@ func TestPdfcpuStampFlattensWithVisibleArtworkAndRepeatedSources(t *testing.T) {
 	if len(defaultPolicy.Diagnostics) != 1 || defaultPolicy.Diagnostics[0].Code != diag.SourceOptionalContent ||
 		!strings.Contains(defaultPolicy.Diagnostics[0].Message, `"optional_content": "flatten-visible-content"`) ||
 		!strings.Contains(defaultPolicy.Diagnostics[0].Message, "This source qualifies") ||
-		!strings.Contains(defaultPolicy.Diagnostics[0].Message, "Deliver the original separately") {
+		!strings.Contains(defaultPolicy.Diagnostics[0].Remedy, "Deliver the original separately") {
 		t.Fatal(defaultPolicy.Diagnostics)
 	}
 	for _, op := range []app.Operation{app.Check, app.Build} {

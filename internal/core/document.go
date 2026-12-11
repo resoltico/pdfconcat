@@ -4,9 +4,10 @@
 package packet
 
 import (
-	"errors"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 // Metadata is authored document identity. Nil fields are absent, including in XMP.
@@ -26,16 +27,16 @@ func ValidateMetadata(m Metadata) error {
 		if s != nil {
 			for _, r := range *s {
 				if r != 9 && r != 10 && r != 13 && (r < 0x20 || r > 0xD7FF) && (r < 0xE000 || r > 0xFFFD) && (r < 0x10000 || r > 0x10FFFF) {
-					return errors.New("metadata contains a character forbidden in XMP XML 1.0")
+					return diag.PlanMetadataForbiddenCharacter().Err()
 				}
 			}
 		}
 		if s != nil && (!utf8.ValidString(*s) || strings.ContainsRune(*s, 0) || utf8.RuneCountInString(*s) > MaxAuthoredFieldRunes) {
-			return errors.New("metadata must be valid UTF-8 without NUL, at most 10000 characters per value")
+			return diag.PlanMetadataInvalid().Err()
 		}
 	}
 	if m.Language != nil && !validLanguageTag(*m.Language) {
-		return errors.New("language must be a syntactically valid BCP 47 tag with unique variants and extension singletons")
+		return diag.PlanLanguageInvalid().Err()
 	}
 	return nil
 }
@@ -59,11 +60,6 @@ func OptionalContentDescription() string {
 	return "Remove proved-empty visibility settings. The opt-in also removes proved-unused always-on group declarations, always-visible Form controls, or bare undeclared whole-page wrappers."
 }
 
-// OptionalContentValueMessage explains the accepted layer policy values.
-func OptionalContentValueMessage() string {
-	return "Optional content must be refuse or flatten-visible-content."
-}
-
 // SignaturePolicy governs admission of source signature state.
 type SignaturePolicy string
 
@@ -84,11 +80,6 @@ func (SignaturePolicy) Values() []string {
 // SignaturesDescription describes the signature policy in the plan schema.
 func SignaturesDescription() string {
 	return "Refuse signature state or discard supported signature state when composing a copy."
-}
-
-// SignaturesValueMessage explains the accepted signature policy values.
-func SignaturesValueMessage() string {
-	return "signatures must be refuse or discard."
 }
 
 // StructurePolicy controls preservation of source semantics.

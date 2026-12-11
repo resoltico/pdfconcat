@@ -542,15 +542,15 @@ func TestMeasuredOverflowAppearsOnceInTextAndJSON(t *testing.T) {
 			t.Fatal(r.Diagnostics)
 		}
 		d := r.Diagnostics[0]
-		if d.Code.String() != "text_overflow" || d.Detail != "" || d.Location == nil || d.Location.Ref != "/items/0/page/text/width" ||
-			strings.Count(d.Message, measurement) != 1 || !strings.Contains(d.Message, "shorten or wrap") {
+		if d.Code.String() != "text_overflow" || strings.Count(d.Detail, measurement) != 1 || d.Location == nil || d.Location.Ref != "/items/0/page/text/width" ||
+			strings.Contains(d.Message, measurement) || !strings.Contains(d.Remedy, "Shorten or wrap") {
 			t.Fatal(d)
 		}
 	}
 	var stdout, stderr bytes.Buffer
 	exit = run(args, strings.NewReader(input), &stdout, &stderr)
 	if exit != 2 || strings.Count(stderr.String(), measurement) != 1 ||
-		!strings.Contains(stderr.String(), "shorten or wrap") || !strings.Contains(stderr.String(), "/items/0/page/text/width") {
+		!strings.Contains(stderr.String(), "Shorten or wrap") || !strings.Contains(stderr.String(), "/items/0/page/text/width") {
 		t.Fatal(exit, stderr.String())
 	}
 }
@@ -643,7 +643,7 @@ func TestInitialPlanSyntaxNamedFileAndStdin(t *testing.T) {
 				if d.Code.String() != "plan_syntax" || d.File != label || d.Location == nil || d.Location.File != label || d.Location.Offset != tc.offset {
 					t.Fatalf("attribution/classification: %+v", d)
 				}
-				emptyExplanation := d.Message == "Plan is empty; provide a JSON plan object."
+				emptyExplanation := d.Message == "The plan is empty."
 				if emptyExplanation != tc.empty || d.Message == "" {
 					t.Fatalf("explanation: %+v", d)
 				}

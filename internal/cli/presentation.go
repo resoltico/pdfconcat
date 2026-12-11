@@ -99,6 +99,9 @@ func reportHint(report *outcome.Report) string {
 func diagnosticText(d app.Diagnostic, report *outcome.Report) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s: %s", d.Severity, d.Code, printableMessage(d.Message))
+	if d.Remedy != "" {
+		fmt.Fprintf(&b, " Remedy: %s", printableMessage(d.Remedy))
+	}
 	if location := d.PDFLocation; location != nil {
 		if location.Object > 0 {
 			fmt.Fprintf(&b, " [PDF object %d]", location.Object)
@@ -109,12 +112,6 @@ func diagnosticText(d app.Diagnostic, report *outcome.Report) string {
 		if location.Path != "" {
 			fmt.Fprintf(&b, " [PDF path %s]", strconv.Quote(location.Path))
 		}
-	}
-	switch d.Code.String() {
-	case "output_required":
-		b.WriteString(" Use -o FILE or plan output.")
-	case "page_size_required":
-		b.WriteString(" Use --fit-to SIZE or an explicit plan page size.")
 	}
 	file := d.File
 	if d.Location != nil && d.Location.File != "" {

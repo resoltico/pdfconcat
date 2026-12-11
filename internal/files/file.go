@@ -21,7 +21,7 @@ type Staged struct {
 	target, temp   string
 	parent         *os.Root
 	parentIdentity fs.FileInfo
-	fileIdentity   fs.FileInfo
+	fileIdentity   fs.FileInfo // observed through the handle after the final sync
 	name           string
 	creationMode   fs.FileMode
 	mode           fs.FileMode
@@ -34,6 +34,10 @@ var ErrDestinationExists = errors.New("publication destination exists")
 
 // ErrStageParentChanged identifies an observed destination directory replacement.
 var ErrStageParentChanged = errors.New("destination parent directory changed during staging")
+
+// statStage observes the owned handle. Tests replace it to model filesystems
+// whose identity changes once data is allocated (exFAT and FAT32 on macOS).
+var statStage = (*os.File).Stat
 
 // Create uses conventional permissions (0666 minus umask). If an incumbent
 // exists, the empty stage adopts its permissions before any bytes are written.
@@ -66,11 +70,12 @@ func Create(target string) (*Staged, error) {
 	}
 	result := &Staged{File: f, target: target, temp: filepath.Join(parentPath, name),
 		parent: parent, parentIdentity: parentIdentity, name: name}
-	info, err := f.Stat()
+	// Some filesystems assign the final identity only when data is allocated, so
+	// the identity is observed at commit or abort, never here.
+	info, err := statStage(f)
 	if err != nil {
 		return nil, errors.Join(err, result.Abort())
 	}
-	result.fileIdentity = info
 	result.creationMode = info.Mode().Perm()
 	result.mode = result.creationMode
 	if existing != nil {
@@ -119,6 +124,9 @@ func (f *Staged) Commit(overwrite bool) (bool, error) {
 		return f.published, errors.New("temporary file is already closed")
 	}
 	if err := f.Sync(); err != nil {
+		return false, err
+	}
+	if err := f.observeIdentity(); err != nil {
 		return false, err
 	}
 	if err := f.closeFile(); err != nil {
@@ -195,7 +203,26 @@ func noReplaceFailure(err error) error {
 
 // Abort closes/removes only the owned temporary name, never the target.
 func (f *Staged) Abort() error {
-	return errors.Join(f.closeFile(), f.removeOwnedName(), f.closeParent())
+	var observed error
+	if !f.closed {
+		// Sync settles a delayed allocation so the name and handle agree. A
+		// failed sync (for example a full disk) does not prevent cleanup.
+		_ = f.Sync()
+		observed = f.observeIdentity()
+	}
+	return errors.Join(observed, f.closeFile(), f.removeOwnedName(), f.closeParent())
+}
+
+// observeIdentity records the owned file's identity through its open handle.
+// It runs after the final sync and immediately before close, when allocation
+// is settled and the handle still proves which file this stage wrote.
+func (f *Staged) observeIdentity() error {
+	info, err := statStage(f.File)
+	if err != nil {
+		return fmt.Errorf("inspect staged file: %w", err)
+	}
+	f.fileIdentity = info
+	return nil
 }
 
 func (f *Staged) closeFile() error {
@@ -214,7 +241,10 @@ func (f *Staged) checkOwnedName() error {
 	if err != nil {
 		return err
 	}
-	if f.fileIdentity != nil && !os.SameFile(info, f.fileIdentity) {
+	if f.fileIdentity == nil {
+		return errors.New("the owned staged file could not be identified; its name is left in place")
+	}
+	if !os.SameFile(info, f.fileIdentity) {
 		return errors.New("staged filename no longer identifies the owned file")
 	}
 	return nil

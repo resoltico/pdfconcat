@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Publish output and clean up staged files on exFAT and FAT32 volumes on macOS, where a file's identity changes once its data is written. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
+
 ### Security
 
 - The executable no longer links HTTP, TLS or process-launching code; pdfcpu's network features compile only with an opt-in tag. [Security](SECURITY.md#input-and-pdf-behaviour)

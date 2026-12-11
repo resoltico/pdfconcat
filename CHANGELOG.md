@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Security
+
+- The executable no longer links HTTP, TLS or process-launching code; pdfcpu's network features compile only with an opt-in tag. [Security](SECURITY.md#input-and-pdf-behaviour)
+
+### Contributors
+
+- Build with Go 1.27.5 and refreshed dependencies, including golangci-lint 2.16 and govulncheck 1.11.
+- Test pdfcpu's network code with `-tags pdfcpu_network`; default fork builds return `ErrNetworkDisabled`. [Provenance](third_party/pdfcpu/PROVENANCE.md)
+
 ## [0.23.0] - 2026-12-02
 
 - Preserve the standard roles of pre-1.5 PDFs when composing them, including in packets with later effective versions. [PDF policy](docs/PDF-POLICY.md#structure-ownership)

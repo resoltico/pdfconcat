@@ -6,13 +6,23 @@
   "files": [
     {
       "path": "go.mod",
-      "sha256": "6441dff33daf87eee687bc94ab76220c7e86de07a4e61abf4d9801ccee24d4e8",
+      "sha256": "c2ac24d7bb58a9ee14c08b2160a0fd29d500881517104c29060cc312fef97816",
       "upstream_sha256": "84cafa715bb4f153155f4f6824b1dbe5bac7f4e3a915af753a7ba51b0c85e1e6"
     },
     {
       "path": "go.sum",
-      "sha256": "a8da05bb22afaacc8e4d67c21b252d36347bdb6c31b41d1c5db8b902d88a0c26",
+      "sha256": "d489df17e4280a7ce9f72ba597a4fb5d7128c94e8eb6b324fc862c2552eae426",
       "upstream_sha256": "7b09d9423f9320b8ce8d38d73d21acbaa5c9ab5abffb14be3bef23b9af0c5fdd"
+    },
+    {
+      "path": "internal/netutil/ip.go",
+      "sha256": "25c440c178214e7a1a621a9afa46fc13216847c8584ddb135918159ce635b060",
+      "upstream_sha256": "0f74f7c4ec048ec42e8150c264ac33e17febb7a5525e9ef5e49e5572b72f6ceb"
+    },
+    {
+      "path": "internal/netutil/ip_test.go",
+      "sha256": "52bcc470c7a6a05137b155c49185b951c1de4de875e3f877f5fb1e879b75ac7b",
+      "upstream_sha256": "6006fdb622b843eef29699093db64abaf356cef8d172be9ed958984b805aa79f"
     },
     {
       "path": "pkg/pdfcpu/encrypted_input_test.go",
@@ -57,6 +67,11 @@
     {
       "path": "pkg/pdfcpu/model/inline_image_exact.go",
       "sha256": "71e1f52994721252bc8b08d69fb8fa971f802b9da983689d4c1e50d38c2f9b42",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/model/network.go",
+      "sha256": "4cf5e8550b630a869e55838e09f623bb1ba07ed84cb75b361105f119e3686b84",
       "upstream_sha256": null
     },
     {
@@ -105,6 +120,46 @@
       "upstream_sha256": null
     },
     {
+      "path": "pkg/pdfcpu/primitives/imageBox.go",
+      "sha256": "6799f1e86ed6a862c8f7a7d513f93f75bad7899552432160baeb55f70a8b0b91",
+      "upstream_sha256": "fc6dd05394d3ad427707b22ee2f7b23e29681487e276550f9ade32ee60cdf6a3"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxHTTP.go",
+      "sha256": "9636cd6feb0ab82e01283526601369f476ac79202a0151978236e732003eb628",
+      "upstream_sha256": "85928cbabb001f5f5ed5aaa045e0cb07eb0bb60a37c924767be967d5574125c6"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxHTTP_test.go",
+      "sha256": "0ed1d307510fab4b31717e6cd5c58121cf3676c68682d868938cfc423940586a",
+      "upstream_sha256": "511981fe0711c18b82cd45581b0598fba6897ff5bdea3d5ab4cec75838ff0cfe"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxOffline.go",
+      "sha256": "44a9c13cbc3568d0d0f1c0deb2aec183cdb3e9c0ffd57cf48abb15c7342c1da5",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxOffline_test.go",
+      "sha256": "9d0c93d67c75a8dd48a334885872da9330d6c03c17ca126379e87551271166f8",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxURL.go",
+      "sha256": "5c7b20ae6f3692c48d7c5f3e965db4490f4c1977d1393b405dec30f9cb2f54b4",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/offline_network_test.go",
+      "sha256": "1db8081f90ec881f53bf82641716bd429a00ecac460f9ac27d365fb24eeef16a",
+      "upstream_sha256": "f6cedeb50b06ab2d86f1857067a8d1d7d291705d5421b035ae6f174ee784dd34"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/pdf.go",
+      "sha256": "3e8bc46a77843ae6577d6ea149409270e7838bcd9405c5819e7571a3a3166c3d",
+      "upstream_sha256": "06bc3b3d71a7cd43cc13b1a51ee8b678d4ef71f11895df10343f844657ae5069"
+    },
+    {
       "path": "pkg/pdfcpu/read.go",
       "sha256": "702912c57bc2cd4f9286d3dc9327a2ff6e780f119e4ea0c31bb1819402eda22e",
       "upstream_sha256": "2677cca296d7d63f603bc141de938f99cabe466b73d5d279fd434f23e00ca64c"
@@ -118,6 +173,71 @@
       "path": "pkg/pdfcpu/read_test.go",
       "sha256": "96ff9b3cf43852c01205725b60624e49409e7931913f1299c46c23343a8354ef",
       "upstream_sha256": "df89fd075e1cecb50c46e0db2e1881a068b57f8cb5ed6a7acb52a62ec2a6aebd"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/cades_flow_test.go",
+      "sha256": "0d1c6fcc0f71be8fb46ed454fc33a99aa14d6e5f4bf8db3e09be3b0636019661",
+      "upstream_sha256": "bb625068f71c2b76397047cebdb0b14f9f81dec251738768203ff69d5f22518a"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/evidence_contract_test.go",
+      "sha256": "87175d6a6e9943338aff745ecccc04a9641a418dba620997af4f0ccd52da5287",
+      "upstream_sha256": "522a91b6cecf612570084f7bfdab4a4d70c76d705c3aa9a641e914c2944dc6f6"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/offline_network_test.go",
+      "sha256": "5a5f96a38f7f42f4863f709e7df2c440cb90768992016ef60faab4c9ea62fdb4",
+      "upstream_sha256": "66b3aed8938ebeecf342f74b7e040410a44b710e2af08d0cb7a6b33ac80c7533"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocate.go",
+      "sha256": "f05ab87cba153b9a7cccde36bf8ef9d1866a748823fcdd6e9db176facfc6b54c",
+      "upstream_sha256": "61748e2e001c6b60fcd5702bc1459d926279a74225fac8b1eb97488e349bd078"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_build_network_test.go",
+      "sha256": "8969ceb437dc0513f49d19887a37e5af6c53a1a5258aabd5072de5c27bb84d98",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_build_offline_test.go",
+      "sha256": "c162263d76f046e25f512f977a47c298e70ed5958b9a9ca7547699138e41d3aa",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_http.go",
+      "sha256": "c7bef8cbf8ae87f82b309d96c7dedfabe9248892a8519e3144b842f62fd933ce",
+      "upstream_sha256": "e03b8f853b287ce6978288dd80e34352d5d019016a7976f5e59a3f619fafabc5"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_http_test.go",
+      "sha256": "da034dea1601b9e1f27be90652a1f76581fc8275993b0fd8b82a5019a5511b78",
+      "upstream_sha256": "67fc0efdf51471480e6f0bfd20d10ee543a9a60398f29a98ac08f721c121f563"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_offline.go",
+      "sha256": "c0a67c914bb55dd94c53810cfc93cb5ce3a624a661e7e7e721263dfa6dd4d752",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_offline_test.go",
+      "sha256": "a29f16594329e8ed44ebca9b38873bca4c7b039dc39a032bb030021b50fea0fa",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_scope_test.go",
+      "sha256": "d0ac2c4ceaa17f5c630768ddc186e9ca434ce802927550684621f18c24908587",
+      "upstream_sha256": "42eb56d560296bac64d91187087598b65b9e0737f317d4d136fb2903c4d70f80"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_url.go",
+      "sha256": "676d13f666f6a32ba6757169aca0e5049934af9cb5ea2ccf084ef365fc3c64a6",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/sign_test.go",
+      "sha256": "0705696364decbc23cd09345427a0a8b358d3202d015eb6c7525b5fe29b30464",
+      "upstream_sha256": "a8f5e45c295ec071dbd3ebf1318a9f1e928dd9df939408a886aa631e4f032fb7"
     },
     {
       "path": "pkg/pdfcpu/types/float_pdf_test.go",
@@ -143,6 +263,46 @@
       "path": "pkg/pdfcpu/validate/info.go",
       "sha256": "443c448aa955baa5076346db366e938ddb9e922d5ac00ab0fde5ea30fa9be837",
       "upstream_sha256": "cf1c8a829de4083f4eec59502e8c074ea1b273751a06423f459d4ef5b34d76f7"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_http.go",
+      "sha256": "fa86cd5d145029246aac0a24b8ffdadf8b2645a8fa2c96dc5dbb2eb900242b2f",
+      "upstream_sha256": "9fd7e998e7d2e966f8099d82c45f020a3455377130f88655b363dc07639e6a0e"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_http_test.go",
+      "sha256": "36bf150338cf7b7966c07e8bd368e4cbe5cd4b2b391cc7605712e614dacd3bbf",
+      "upstream_sha256": "0d6dea3ae22dfbf3da8be151b3883196f9e316e0436a91718e5f10842db524b1"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_offline.go",
+      "sha256": "a48296e28f672b8fd4e813b652ab20bb186ea233660eb4bed5e0223dc07779e8",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_offline_test.go",
+      "sha256": "b1439e9de5233e0b9514bcd154570991e57dce37fc605fc3a0a66bdf15e8c748",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_url.go",
+      "sha256": "4e92cee80c65e5ccdea007b273aed970d6d614052a46ed18d71809f5245a7652",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_url_test.go",
+      "sha256": "0e5b5ced382c301af46c1b11d774c9d89de64d61b490f06b917751e3a1b682bd",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/offline_network_test.go",
+      "sha256": "060c2d3f4b9b9c43693c8b9960f6b92b61c87d91ea30595ceaf946860731b688",
+      "upstream_sha256": "2082ecc3d4690f4fef81716a2763c97e9e4be9b9df3d7ab767be45429f35e0df"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/xReftable.go",
+      "sha256": "2ace0aef57c84b91a1bd417614eccbe16979b85b7fe068cff8d51a490f94d8b1",
+      "upstream_sha256": "d9e48aba54a199d6d0a06ab6507e7fe4eed9be2d0da873e7e5492d43a43810d5"
     },
     {
       "path": "pkg/pdfcpu/zero_offset.go",

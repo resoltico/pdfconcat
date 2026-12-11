@@ -23,8 +23,6 @@ import (
 	"encoding/asn1"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"slices"
 	"time"
 
@@ -53,6 +51,19 @@ const defaultOCSPResponseMaxAge = 24 * time.Hour
 const maxArchivedOCSPFailureCauses = 16
 
 const maxRevocationResponseBytes int64 = 64 << 20
+
+// revocationMethod is the request form of one revocation exchange.
+type revocationMethod int
+
+const (
+	revocationGet  revocationMethod = iota // CRL distribution point download.
+	revocationPost                         // OCSP request.
+)
+
+// revocationFetcher performs one bounded revocation exchange and returns the
+// response body. Its errors name the step and URL. Only builds with the
+// pdfcpu_network tag provide an online implementation (newRevocationFetcher).
+type revocationFetcher func(c context.Context, method revocationMethod, url, contentType string, body []byte) ([]byte, error)
 
 var errRevocationResponseTooLarge = errors.New("revocation response exceeds size limit")
 
@@ -217,8 +228,11 @@ func checkCertAgainstCRL(
 		return archivedDetails, errors.Join(errors.New("CRL: certificate has no distribution point"), archivedErr)
 	}
 
-	client := revocationHTTPClient(time.Duration(conf.TimeoutCRL)*time.Second, conf.AllowedRevocationHosts)
-	currentDetails, err := processCurrentCRLs(c, cert, issuer, client)
+	fetch, err := newRevocationFetcher(time.Duration(conf.TimeoutCRL)*time.Second, conf.AllowedRevocationHosts)
+	if err != nil {
+		return archivedDetails, errors.Join(fmt.Errorf("CRL: %w", err), archivedErr)
+	}
+	currentDetails, err := processCurrentCRLs(c, cert, issuer, fetch)
 	details := mergeRevocationDetails(currentDetails, archivedDetails)
 	if revocationConcluded(currentDetails) {
 		return details, nil
@@ -267,7 +281,7 @@ func processArchivedCRLs(
 func processCurrentCRLs(
 	c context.Context,
 	cert, issuer *x509.Certificate,
-	client *http.Client,
+	fetch revocationFetcher,
 ) (*model.RevocationDetails, error) {
 	if err := contextutil.Check(c); err != nil {
 		return nil, err
@@ -283,7 +297,7 @@ func processCurrentCRLs(
 		if err := c.Err(); err != nil {
 			return nil, err
 		}
-		crl, err := fetchCurrentCRL(c, client, url)
+		crl, err := fetchCurrentCRL(c, fetch, url)
 		if err != nil {
 			if contextErr := c.Err(); contextErr != nil {
 				return nil, contextErr
@@ -339,23 +353,15 @@ func processCurrentCRLs(
 
 func fetchCurrentCRL(
 	c context.Context,
-	client *http.Client,
+	fetch revocationFetcher,
 	url string,
 ) (*x509.RevocationList, error) {
 	if err := validateRevocationURLString(url); err != nil {
 		return nil, fmt.Errorf("CRL: fetch %s: %w", url, err)
 	}
-	req, err := http.NewRequestWithContext(c, http.MethodGet, url, nil)
+	crlData, err := fetch(c, revocationGet, url, "", nil)
 	if err != nil {
-		return nil, fmt.Errorf("CRL: create request for %s: %w", url, err)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("CRL: fetch %s: %w", url, err)
-	}
-	crlData, err := readAndCloseResponse(resp)
-	if err != nil {
-		return nil, fmt.Errorf("CRL: responder %s: %w", url, err)
+		return nil, fmt.Errorf("CRL: %w", err)
 	}
 	crl, err := x509.ParseRevocationList(crlData)
 	if err != nil {
@@ -506,44 +512,6 @@ func boolStatus(ok bool) int {
 	return model.False
 }
 
-func readAndCloseResponseWithLimit(resp *http.Response, maxBytes int64) (bb []byte, err error) {
-	if resp == nil {
-		return nil, errors.New("missing response")
-	}
-	if resp.Body == nil {
-		return nil, errors.New("missing response body")
-	}
-	if maxBytes <= 0 {
-		return nil, fmt.Errorf("invalid response size limit: %d", maxBytes)
-	}
-	defer func() {
-		if closeErr := resp.Body.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close response body: %w", closeErr))
-		}
-	}()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected HTTP status: %d", resp.StatusCode)
-	}
-
-	if resp.ContentLength > maxBytes {
-		return nil, fmt.Errorf("%w: maximum %d bytes", errRevocationResponseTooLarge, maxBytes)
-	}
-
-	bb, err = io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read response body: %w", err)
-	}
-	if int64(len(bb)) > maxBytes {
-		return nil, fmt.Errorf("%w: maximum %d bytes", errRevocationResponseTooLarge, maxBytes)
-	}
-	return bb, nil
-}
-
-func readAndCloseResponse(resp *http.Response) ([]byte, error) {
-	return readAndCloseResponseWithLimit(resp, maxRevocationResponseBytes)
-}
-
 func checkCertViaOCSP(
 	c context.Context,
 	cert, issuer *x509.Certificate,
@@ -575,8 +543,11 @@ func checkCertViaOCSP(
 		return archivedDetails, errors.Join(errors.New("OCSP: certificate has no responder URL"), archivedErr)
 	}
 
-	client := revocationHTTPClient(time.Duration(conf.TimeoutOCSP)*time.Second, conf.AllowedRevocationHosts)
-	rd, err := processCurrentOCSPResponses(c, cert, issuer, client)
+	fetch, err := newRevocationFetcher(time.Duration(conf.TimeoutOCSP)*time.Second, conf.AllowedRevocationHosts)
+	if err != nil {
+		return archivedDetails, errors.Join(fmt.Errorf("OCSP: %w", err), archivedErr)
+	}
+	rd, err := processCurrentOCSPResponses(c, cert, issuer, fetch)
 	details := mergeRevocationDetails(rd, archivedDetails)
 	if revocationConcluded(rd) {
 		return details, nil
@@ -887,7 +858,7 @@ func inconclusiveOCSPReason(candidates []*ocspCandidate, defaultReason string) s
 func processCurrentOCSPResponses(
 	c context.Context,
 	cert, issuer *x509.Certificate,
-	client *http.Client,
+	fetch revocationFetcher,
 ) (*model.RevocationDetails, error) {
 	if err := contextutil.Check(c); err != nil {
 		return nil, err
@@ -908,7 +879,7 @@ func processCurrentOCSPResponses(
 			return nil, err
 		}
 		candidate, err := processCurrentOCSPResponse(
-			c, cert, issuer, client, ocspRequest, ocspURL, now,
+			c, cert, issuer, fetch, ocspRequest, ocspURL, now,
 		)
 		if err != nil {
 			location := fmt.Sprintf("responder %d (%s)", i+1, ocspURL)
@@ -946,7 +917,7 @@ func processCurrentOCSPResponses(
 func processCurrentOCSPResponse(
 	c context.Context,
 	cert, issuer *x509.Certificate,
-	client *http.Client,
+	fetch revocationFetcher,
 	request []byte,
 	ocspURL string,
 	now time.Time,
@@ -957,25 +928,12 @@ func processCurrentOCSPResponse(
 	if err := validateRevocationURLString(ocspURL); err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(c, http.MethodPost, ocspURL, bytes.NewReader(request))
-	if err != nil {
-		return nil, fmt.Errorf("OCSP: create request for %s: %w", ocspURL, err)
-	}
-	req.Header.Set("Content-Type", "application/ocsp-request")
-	resp, err := client.Do(req)
-	if err != nil {
-		if contextErr := c.Err(); contextErr != nil {
-			return nil, contextErr
-		}
-		return nil, fmt.Errorf("OCSP: send request to %s: %w", ocspURL, err)
-	}
-
-	ocspResponseData, err := readAndCloseResponse(resp)
+	ocspResponseData, err := fetch(c, revocationPost, ocspURL, "application/ocsp-request", request)
 	if contextErr := c.Err(); contextErr != nil {
 		return nil, contextErr
 	}
 	if err != nil {
-		return nil, fmt.Errorf("OCSP: responder %s: %w", ocspURL, err)
+		return nil, fmt.Errorf("OCSP: %w", err)
 	}
 
 	ocspResponse, err := ocsp.ParseResponseForCert(

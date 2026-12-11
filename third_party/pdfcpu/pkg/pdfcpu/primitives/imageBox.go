@@ -22,8 +22,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -289,33 +287,7 @@ func (ib *ImageBox) remoteResource(u *url.URL) (io.ReadCloser, error) {
 		return nil, nil
 	}
 
-	client := pdf.imageBoxHTTPClient()
-	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", imageBoxUserAgent)
-	resp, err := client.Do(req)
-	if err != nil {
-		if e, ok := err.(net.Error); ok && e.Timeout() {
-			if log.CLIEnabled() {
-				log.CLI.Printf("timeout: %s\n", ib.Src)
-			}
-			return nil, err
-		}
-		if log.CLIEnabled() {
-			log.CLI.Printf("%v: %s\n", err, ib.Src)
-		}
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
-		if log.CLIEnabled() {
-			log.CLI.Printf("http status %d: %s\n", resp.StatusCode, ib.Src)
-		}
-		return nil, nil
-	}
-	return resp.Body, nil
+	return pdf.fetchImageBoxResource(ib.Src, u)
 }
 
 func (ib *ImageBox) imageResource(pageImages, images model.ImageMap, pageNr int) (*model.ImageResource, error) {

@@ -58,7 +58,9 @@ execution.
 
 ## Input and PDF behaviour
 
-PDFConcat is for trusted local files. It is not a sandbox or sanitizer. Malformed
+PDFConcat is for trusted local files. It is not a sandbox or sanitizer. It performs
+no network I/O and launches no processes: the build links no HTTP, TLS or process
+package, which a [dependency-graph test](internal/architecture/network_test.go) enforces. Malformed
 or highly compressed PDFs can exhaust memory/CPU or trigger fatal runtime limits;
 ordinary panic recovery cannot cover those failures. Use OS resource limits for
 untrusted/large inputs. Retained page and annotation actions can execute in a PDF

@@ -22,7 +22,9 @@ provided. The framework-free packet model lives in `internal/core` (package
 
 The production import DAG is checked by
 [`internal/architecture`](../internal/architecture/dependencies_test.go), including
-negative controls for distinct forbidden properties. Depguard also confines
+negative controls for distinct forbidden properties. A
+[linked-graph test](../internal/architecture/network_test.go) keeps HTTP, TLS and
+process packages out of the command on every release OS. Depguard also confines
 pdfcpu, shaping and native adapters. Third-party source in `third_party/pdfcpu`
 is a separate module, narrowly outside first-party lint and suppression rules.
 Development artifact generators have their own file I/O and are not product

@@ -186,6 +186,26 @@ bindings. Device color operators use them without a named resource operand,
 so the page resource name scan cannot prove them unused.
 
 
+Network access is opt-in at build time. HTTP link checks
+(`validate/link_http.go`), current CRL/OCSP retrieval
+(`sign/revocation_http.go`) and remote image boxes
+(`primitives/imageBoxHTTP.go`) compile only with the `pdfcpu_network` build
+tag. Default builds, including every PDFConcat build, use the
+`*_offline.go`/`imageBoxOffline.go` stubs, which return
+`model.ErrNetworkDisabled`, and link no `net/http` or `crypto/tls`. URL
+validation that needs no connection moved to `link_url.go`,
+`revocation_url.go` and `imageBoxURL.go`, and `internal/netutil` uses only
+`net/netip`. Online CRL/OCSP processing takes a `revocationFetcher`, so its
+evidence logic and tests do not depend on the HTTP client. Embedded CRL and
+OCSP evidence is still assessed. `Configuration.Offline` keeps its upstream
+meaning and selects the offline assessment paths. Tests of the HTTP clients
+carry the tag:
+
+```
+go test -tags pdfcpu_network ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives
+go test ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives ./pkg/pdfcpu/validate -run 'NotCompiled'
+```
+
 The standalone module's `go.mod` and `go.sum` select the refreshed dependencies
 used for fork qualification. Their changes are recorded in the patch manifest.
 The source archive retains those files and the fork tests in the canonical

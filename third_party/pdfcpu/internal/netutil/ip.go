@@ -15,12 +15,10 @@ limitations under the License.
 */
 
 // Package netutil provides address checks for outbound HTTP requests.
+// It uses only net/netip so offline URL validation does not link the network stack.
 package netutil
 
-import (
-	"net"
-	"net/netip"
-)
+import "net/netip"
 
 // These ranges are blocked in addition to the standard private and local ranges.
 var blockedPrefixes = [...]netip.Prefix{
@@ -34,14 +32,13 @@ var blockedPrefixes = [...]netip.Prefix{
 // The well-known NAT64 prefix has a fixed IPv4 suffix (RFC 6052, section 2.2).
 var nat64Prefix = netip.MustParsePrefix("64:ff9b::/96")
 
-// BlockedIP reports whether ip is disallowed for outbound HTTP requests.
+// BlockedAddr reports whether addr is disallowed for outbound HTTP requests.
 // It rejects invalid, private, local and selected special-purpose addresses.
 // Tunneling prefixes are blocked conservatively, including their public destinations.
 // Standard NAT64 uses the embedded IPv4 policy so public destinations remain usable.
 // Network-specific translation and routing cannot be inferred from an IP address.
-func BlockedIP(ip net.IP) bool {
-	addr, ok := netip.AddrFromSlice(ip)
-	if !ok {
+func BlockedAddr(addr netip.Addr) bool {
+	if !addr.IsValid() {
 		return true
 	}
 	addr = addr.Unmap()

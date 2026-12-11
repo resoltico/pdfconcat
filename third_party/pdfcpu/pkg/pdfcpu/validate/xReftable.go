@@ -22,8 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
-	"net/http"
 	"slices"
 	"sort"
 	"strconv"
@@ -1536,24 +1534,6 @@ func linkURLFailure(err error) linkCheckResult {
 	return linkCheckResult{status: status, category: category, reason: err.Error()}
 }
 
-func linkRequestFailure(err error) linkCheckResult {
-	status := "s"
-	category := linkResultNetworkError
-	if errors.Is(err, errLinkTargetBlocked) {
-		status = "b"
-		category = linkResultBlocked
-	} else if e, ok := err.(net.Error); ok && e.Timeout() {
-		status = "t"
-		category = linkResultTimeout
-	}
-	return linkCheckResult{status: status, category: category, reason: err.Error()}
-}
-
-func linkRequestLimit(limit int) linkCheckResult {
-	reason := fmt.Sprintf("HTTP request limit reached (%d)", limit)
-	return linkCheckResult{status: "k", category: linkResultSkipped, reason: reason}
-}
-
 func skippedExternalTarget(target linkTarget) linkCheckResult {
 	reason := fmt.Sprintf("%s target is not opened", target.source)
 	if target.kind == linkTargetExecutable {
@@ -1580,29 +1560,6 @@ func skippedOfflineLink() linkCheckResult {
 		category: linkResultSkipped,
 		reason:   "offline mode: HTTP link was not checked",
 	}
-}
-
-func linkHTTPResult(res *http.Response) linkCheckResult {
-	reason := res.Status
-	if res.StatusCode == http.StatusOK {
-		if reason == "" {
-			reason = "200 OK"
-		}
-		return linkCheckResult{category: linkResultOK, httpStatus: res.StatusCode, reason: reason}
-	}
-	if reason == "" {
-		reason = fmt.Sprintf("HTTP status %d", res.StatusCode)
-	}
-	return linkCheckResult{
-		status:     strconv.Itoa(res.StatusCode),
-		category:   linkResultHTTPStatus,
-		httpStatus: res.StatusCode,
-		reason:     reason,
-	}
-}
-
-func checkLinks(c context.Context, xRefTable *model.XRefTable, client http.Client, pages []int) (bool, error) {
-	return checkLinksWithLimit(c, xRefTable, client, pages, maxLinkHTTPRequests)
 }
 
 func catalogURIBase(xRefTable *model.XRefTable) (string, error) {
@@ -1674,86 +1631,12 @@ func checkLinksOffline(c context.Context, xRefTable *model.XRefTable, pages []in
 	return linkErr, nil
 }
 
-func checkLink(c context.Context, xRefTable *model.XRefTable, client *http.Client, checked map[string]linkCheckResult, page int, uri string, requestLimit int) (bool, error) {
-	target, valid := decodeLinkTarget(xRefTable.URIs[page][uri])
-	if !valid {
-		skippedInvalidLinkTarget().record(xRefTable, page, uri)
-		return true, nil
-	}
-	if target.kind == linkTargetFile || target.kind == linkTargetExecutable {
-		skippedExternalTarget(target).record(xRefTable, page, uri)
-		return true, nil
-	}
-	requestURI, err := linkTargetRequestURL(xRefTable, uri, target)
-	if err != nil {
-		linkURLFailure(err).record(xRefTable, page, uri)
-		return true, nil
-	}
-	if target.kind == linkTargetURIReference {
-		skippedURIReference(target).record(xRefTable, page, uri)
-		return true, nil
-	}
-	if result, ok := checked[requestURI]; ok {
-		result.record(xRefTable, page, uri)
-		return result.failed(), nil
-	}
-	req, err := http.NewRequestWithContext(c, http.MethodGet, requestURI, nil)
-	if err != nil {
-		result := linkURLFailure(err)
-		checked[requestURI] = result
-		result.record(xRefTable, page, uri)
-		return true, nil
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		if cancelErr := contextutil.Check(c); cancelErr != nil {
-			return false, cancelErr
-		}
-		result := linkRequestFailure(err)
-		if errors.Is(err, errLinkRequestLimit) {
-			result = linkRequestLimit(requestLimit)
-		}
-		checked[requestURI] = result
-		result.record(xRefTable, page, uri)
-		return true, nil
-	}
-	result := linkHTTPResult(res)
-	res.Body.Close()
-	checked[requestURI] = result
-	result.record(xRefTable, page, uri)
-	return result.failed(), nil
-}
-
-func checkLinksWithLimit(c context.Context, xRefTable *model.XRefTable, client http.Client, pages []int, requestLimit int) (bool, error) {
-	client.Transport = newLinkRequestBudgetTransport(client.Transport, requestLimit)
-	checked := map[string]linkCheckResult{}
-	var httpErr bool
-	for _, page := range pages {
-		for _, uri := range slices.Sorted(maps.Keys(xRefTable.URIs[page])) {
-			if err := contextutil.Check(c); err != nil {
-				return httpErr, err
-			}
-			if log.CLIEnabled() {
-				log.CLI.Print(".")
-			}
-			failed, err := checkLink(c, xRefTable, &client, checked, page, uri, requestLimit)
-			if err != nil {
-				return httpErr, err
-			}
-			if failed {
-				httpErr = true
-			}
-		}
-	}
-	return httpErr, nil
-}
-
 func checkForBrokenLinks(c context.Context, ctx *model.Context) error {
-	client := linkHTTPClient(time.Duration(ctx.Timeout) * time.Second)
-	return checkForBrokenLinksUsing(c, ctx, client)
+	return assessLinks(c, ctx, checkLinksOnline)
 }
 
-func checkForBrokenLinksUsing(c context.Context, ctx *model.Context, client http.Client) error {
+// assessLinks records link results offline or through the supplied online checker.
+func assessLinks(c context.Context, ctx *model.Context, online func(context.Context, *model.Context, []int) (bool, error)) error {
 	if !ctx.XRefTable.ValidateLinks {
 		return nil
 	}
@@ -1781,7 +1664,7 @@ func checkForBrokenLinksUsing(c context.Context, ctx *model.Context, client http
 	if ctx.Offline {
 		linkErr, err = checkLinksOffline(c, xRefTable, pages)
 	} else {
-		linkErr, err = checkLinks(c, xRefTable, client, pages)
+		linkErr, err = online(c, ctx, pages)
 	}
 	if err != nil {
 		return err

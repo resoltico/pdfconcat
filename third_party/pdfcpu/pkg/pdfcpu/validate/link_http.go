@@ -1,3 +1,6 @@
+//go:build pdfcpu_network
+// +build pdfcpu_network
+
 /*
 Copyright 2026 The pdfcpu Authors.
 
@@ -20,14 +23,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
-	"net/url"
-	"strings"
+	"net/netip"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
+	"github.com/pdfcpu/pdfcpu/internal/contextutil"
 	"github.com/pdfcpu/pdfcpu/internal/netutil"
+	"github.com/pdfcpu/pdfcpu/pkg/log"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 const (
@@ -41,11 +49,7 @@ const (
 	maxLinkHTTPRequests = 100
 )
 
-var (
-	errLinkRequestLimit  = errors.New("HTTP request limit reached")
-	errLinkSchemeSkipped = errors.New("URI scheme is not checked")
-	errLinkTargetBlocked = errors.New("link target blocked by security policy")
-)
+var errLinkRequestLimit = errors.New("HTTP request limit reached")
 
 type linkResolver interface {
 	LookupIPAddr(context.Context, string) ([]net.IPAddr, error)
@@ -83,100 +87,12 @@ func (tr *linkRequestBudgetTransport) CloseIdleConnections() {
 	}
 }
 
-func validateLinkURL(u *url.URL) error {
-	if u == nil {
-		return errors.New("missing link URL")
-	}
-	u.Scheme = strings.ToLower(u.Scheme)
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("%w: URL scheme must be http or https: %s", errLinkTargetBlocked, u.Redacted())
-	}
-	if u.User != nil {
-		return fmt.Errorf("%w: URL must not contain credentials: %s", errLinkTargetBlocked, u.Redacted())
-	}
-	host := u.Hostname()
-	if host == "" {
-		return fmt.Errorf("link URL missing host: %s", u.Redacted())
-	}
-	if ip := net.ParseIP(host); ip != nil && netutil.BlockedIP(ip) {
-		return fmt.Errorf("%w: URL resolves to disallowed address: %s", errLinkTargetBlocked, host)
-	}
-	return nil
-}
-
-func blockedLinkScheme(scheme string) bool {
-	switch scheme {
-	case "data", "file", "javascript", "vbscript":
-		return true
-	}
-	return false
-}
-
-func normalizeLinkRequestURL(u *url.URL) (string, error) {
-	scheme := strings.ToLower(u.Scheme)
-	if blockedLinkScheme(scheme) {
-		return "", fmt.Errorf("%w: URL scheme %q", errLinkTargetBlocked, scheme)
-	}
-	if scheme == "" {
-		return "", fmt.Errorf("%w: relative URI", errLinkSchemeSkipped)
-	}
-	if scheme != "http" && scheme != "https" {
-		return "", fmt.Errorf("%w: URL scheme %q", errLinkSchemeSkipped, scheme)
-	}
-	u.Scheme = scheme
-	if err := validateLinkURL(u); err != nil {
-		return "", err
-	}
-	u.Host = strings.ToLower(u.Host)
-	u.Fragment = ""
-	u.RawFragment = ""
-	return u.String(), nil
-}
-
-func linkRequestURLWithBase(s, base string) (string, error) {
-	u, err := url.Parse(s)
-	if err != nil {
-		return "", fmt.Errorf("parse link URL: %w", err)
-	}
-	if u.IsAbs() || base == "" {
-		return normalizeLinkRequestURL(u)
-	}
-	baseURL, err := url.Parse(base)
-	if err != nil {
-		return "", fmt.Errorf("parse catalog base URI: %w", err)
-	}
-	if _, err := normalizeLinkRequestURL(baseURL); err != nil {
-		return "", fmt.Errorf("catalog base URI: %w", err)
-	}
-	return normalizeLinkRequestURL(baseURL.ResolveReference(u))
-}
-
-func linkRequestURL(s string) (string, error) {
-	return linkRequestURLWithBase(s, "")
-}
-
-func redactedLinkURI(s string) string {
-	u, err := url.Parse(s)
-	if err != nil {
-		// File specifications need not be URIs. Without @ there can be no URI userinfo.
-		if !strings.Contains(s, "@") {
-			return s
-		}
-		// A malformed URI may contain credentials that cannot be reliably isolated.
-		return "[invalid URI]"
-	}
-	if u.User == nil {
-		return s
-	}
-	return u.Redacted()
-}
-
 func validateLinkIPs(host string, ips []net.IPAddr) error {
 	if len(ips) == 0 {
 		return fmt.Errorf("link URL host does not resolve: %s", host)
 	}
 	for _, ip := range ips {
-		if netutil.BlockedIP(ip.IP) {
+		if addr, ok := netip.AddrFromSlice(ip.IP); !ok || netutil.BlockedAddr(addr) {
 			return fmt.Errorf("%w: URL resolves to disallowed address: %s", errLinkTargetBlocked, host)
 		}
 	}
@@ -245,4 +161,132 @@ func linkHTTPClient(timeout time.Duration) http.Client {
 		Timeout:       timeout,
 		CheckRedirect: linkRedirect,
 	}
+}
+
+// checkForBrokenLinksUsing assesses links with an injected HTTP client.
+func checkForBrokenLinksUsing(c context.Context, ctx *model.Context, client http.Client) error {
+	return assessLinks(c, ctx, func(c context.Context, ctx *model.Context, pages []int) (bool, error) {
+		return checkLinks(c, ctx.XRefTable, client, pages)
+	})
+}
+
+// checkLinksOnline checks retained links over HTTP within the request budget.
+func checkLinksOnline(c context.Context, ctx *model.Context, pages []int) (bool, error) {
+	client := linkHTTPClient(time.Duration(ctx.Timeout) * time.Second)
+	return checkLinks(c, ctx.XRefTable, client, pages)
+}
+
+func linkRequestFailure(err error) linkCheckResult {
+	status := "s"
+	category := linkResultNetworkError
+	if errors.Is(err, errLinkTargetBlocked) {
+		status = "b"
+		category = linkResultBlocked
+	} else if e, ok := err.(net.Error); ok && e.Timeout() {
+		status = "t"
+		category = linkResultTimeout
+	}
+	return linkCheckResult{status: status, category: category, reason: err.Error()}
+}
+
+func linkRequestLimit(limit int) linkCheckResult {
+	reason := fmt.Sprintf("HTTP request limit reached (%d)", limit)
+	return linkCheckResult{status: "k", category: linkResultSkipped, reason: reason}
+}
+
+func linkHTTPResult(res *http.Response) linkCheckResult {
+	reason := res.Status
+	if res.StatusCode == http.StatusOK {
+		if reason == "" {
+			reason = "200 OK"
+		}
+		return linkCheckResult{category: linkResultOK, httpStatus: res.StatusCode, reason: reason}
+	}
+	if reason == "" {
+		reason = fmt.Sprintf("HTTP status %d", res.StatusCode)
+	}
+	return linkCheckResult{
+		status:     strconv.Itoa(res.StatusCode),
+		category:   linkResultHTTPStatus,
+		httpStatus: res.StatusCode,
+		reason:     reason,
+	}
+}
+
+func checkLinks(c context.Context, xRefTable *model.XRefTable, client http.Client, pages []int) (bool, error) {
+	return checkLinksWithLimit(c, xRefTable, client, pages, maxLinkHTTPRequests)
+}
+
+func checkLink(c context.Context, xRefTable *model.XRefTable, client *http.Client, checked map[string]linkCheckResult, page int, uri string, requestLimit int) (bool, error) {
+	target, valid := decodeLinkTarget(xRefTable.URIs[page][uri])
+	if !valid {
+		skippedInvalidLinkTarget().record(xRefTable, page, uri)
+		return true, nil
+	}
+	if target.kind == linkTargetFile || target.kind == linkTargetExecutable {
+		skippedExternalTarget(target).record(xRefTable, page, uri)
+		return true, nil
+	}
+	requestURI, err := linkTargetRequestURL(xRefTable, uri, target)
+	if err != nil {
+		linkURLFailure(err).record(xRefTable, page, uri)
+		return true, nil
+	}
+	if target.kind == linkTargetURIReference {
+		skippedURIReference(target).record(xRefTable, page, uri)
+		return true, nil
+	}
+	if result, ok := checked[requestURI]; ok {
+		result.record(xRefTable, page, uri)
+		return result.failed(), nil
+	}
+	req, err := http.NewRequestWithContext(c, http.MethodGet, requestURI, nil)
+	if err != nil {
+		result := linkURLFailure(err)
+		checked[requestURI] = result
+		result.record(xRefTable, page, uri)
+		return true, nil
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		if cancelErr := contextutil.Check(c); cancelErr != nil {
+			return false, cancelErr
+		}
+		result := linkRequestFailure(err)
+		if errors.Is(err, errLinkRequestLimit) {
+			result = linkRequestLimit(requestLimit)
+		}
+		checked[requestURI] = result
+		result.record(xRefTable, page, uri)
+		return true, nil
+	}
+	result := linkHTTPResult(res)
+	res.Body.Close()
+	checked[requestURI] = result
+	result.record(xRefTable, page, uri)
+	return result.failed(), nil
+}
+
+func checkLinksWithLimit(c context.Context, xRefTable *model.XRefTable, client http.Client, pages []int, requestLimit int) (bool, error) {
+	client.Transport = newLinkRequestBudgetTransport(client.Transport, requestLimit)
+	checked := map[string]linkCheckResult{}
+	var httpErr bool
+	for _, page := range pages {
+		for _, uri := range slices.Sorted(maps.Keys(xRefTable.URIs[page])) {
+			if err := contextutil.Check(c); err != nil {
+				return httpErr, err
+			}
+			if log.CLIEnabled() {
+				log.CLI.Print(".")
+			}
+			failed, err := checkLink(c, xRefTable, &client, checked, page, uri, requestLimit)
+			if err != nil {
+				return httpErr, err
+			}
+			if failed {
+				httpErr = true
+			}
+		}
+	}
+	return httpErr, nil
 }

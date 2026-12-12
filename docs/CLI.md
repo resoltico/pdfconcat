@@ -1,4 +1,4 @@
-# Command line and result v11
+# Command line and result v12
 
 PDFConcat combines PDFs directly or follows a JSON assembly plan. Plans add page
 selections, sections, navigation and simple text inserts; see the
@@ -100,8 +100,13 @@ cannot alias an input, even with `--overwrite`; replacement is not appending.
 
 ## Output
 
-Text is the default: stdout holds the result summary, and stderr holds one line
-per diagnostic. With `--json`, stdout holds exactly one capped JSON result and
+Text is the default: stderr holds one line per finding group, written before
+stdout's result summary so errors lead. The summary shows only known facts: a
+preview row appears once one of its facts is known. `check` names the destination
+as `Planned output`; `build` marks an output or report that was not published.
+Paths and messages print verbatim, with only control and bidirectional formatting
+characters escaped as `\u{XXXX}`, so a path can be copied from the terminal.
+With `--json`, stdout holds exactly one capped JSON result and
 stderr is empty unless writing stdout fails. `schema result` covers results,
 reports and JSON version objects. JSON member order is not a consumer contract.
 
@@ -119,7 +124,7 @@ invocation run after parsing.
 
 ```json
 {
-  "format_version": 11,
+  "format_version": 12,
   "command": "build",
   "status": "ok",
   "output": {
@@ -174,8 +179,13 @@ Diagnostic presentation keeps output-publication and report-writing failures
 first, then interruption, other failures, invalid-input errors and warnings.
 Stage/first-use order stays stable within each priority group. This keeps bounded
 publication failures and the cause of the overall outcome visible under caps.
-The summary shows at most 20 diagnostics, with
-`diagnostics_omitted` for the rest. Each diagnostic shows at most 20 consumer
+The summary groups findings that share a code, file and finding kind into one
+entry: `occurrences` counts them, `pdf_pages` and `pdf_objects` hold compact
+inclusive ranges of their original pages and objects, and the entry shows the first
+occurrence's message, with location and detail only when all occurrences share
+them. Findings located in the plan are never grouped. The summary shows at most
+20 groups, with `diagnostics_omitted` for the rest. A full report lists every
+occurrence, each with `occurrences: 1`. Each entry shows at most 20 consumer
 pointers, with `items_omitted`. A full report has no such caps. Omission hints
 distinguish a saved report from an unavailable requested report; they do not
 recommend reading a failed report.
@@ -187,7 +197,7 @@ file, consumer pointers and plan location. Locations have zero-based byte offset
 one-based byte line/column and JSON pointer. Stdin uses a virtual file label.
 Messages may change; branch on code/status rather than matching their prose.
 
-Result v11 applies to `check`, `build`, full reports and `version --json`.
+Result v12 applies to `check`, `build`, full reports and `version --json`.
 Plans use version 11.
 Only `source_signature_discarded` carries `signature_discard`. All seven counts
 are nonnegative integers and include zero.
@@ -313,7 +323,7 @@ contents item or padding span:
 
 ```json
 {
-  "format_version": 11,
+  "format_version": 12,
   "command": "check",
   "status": "ok",
   "output": null,
@@ -521,7 +531,7 @@ cause/parameters, phase and file/site are equivalent. Message rendering and
 opaque backend detail do not define identity; findings without sufficient stable
 identity remain distinct. Different viewer entries therefore
 remain different findings, including when a source is repeated. Full reports
-retain all findings; stdout summaries still apply the documented caps.
+retain all findings; stdout summaries group them and apply the documented caps.
 
 `source_invalid` means parsing or validation failed. `source_unsupported` means
 a supported-fidelity boundary was reached. `source_processing_failed` is a backend

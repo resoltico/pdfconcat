@@ -53,7 +53,7 @@ func TestFittedNoRotateWarningsInSummaryAndReport(t *testing.T) {
 		t.Run(op, func(t *testing.T) {
 			report := filepath.Join(dir, op+".json")
 			summary, exit, _ := invokeJSON(t, []string{op, "--plan", "-", "--base-dir", dir, "-o", filepath.Join(dir, "out.pdf"), "--report", report}, plan)
-			if exit != 0 || summary.FormatVersion != 11 || summary.Output == nil || summary.Output.Published != (op == "build") {
+			if exit != 0 || summary.FormatVersion != 12 || summary.Output == nil || summary.Output.Published != (op == "build") {
 				t.Fatalf("unexpected status or publication: %d %+v", exit, summary)
 			}
 			raw, err := os.ReadFile(report)
@@ -65,11 +65,34 @@ func TestFittedNoRotateWarningsInSummaryAndReport(t *testing.T) {
 			if err := json.Unmarshal(raw, &full); err != nil {
 				t.Fatal(err)
 			}
+			// The summary groups occurrences by code, file and finding kind;
+			// the report keeps every occurrence.
+			occurrences := 0
+			var grouped []int
+			for _, g := range summary.Diagnostics {
+				occurrences += g.Occurrences
+				if g.Code.String() != code || g.File != source || !slices.Equal(g.Items, []string{"/items/0", "/items/2"}) {
+					t.Fatalf("summary group: %+v", g)
+				}
+				if g.Occurrences > 1 {
+					if !slices.Equal(g.PDFPages, [][2]int{{2, 2}}) || g.PDFLocation != nil {
+						t.Fatalf("group ranges: %+v", g)
+					}
+					for _, r := range g.PDFObjects {
+						for o := r[0]; o <= r[1]; o++ {
+							grouped = append(grouped, o)
+						}
+					}
+				}
+			}
+			if occurrences != annotations || summary.DiagnosticsOmitted != 0 || len(summary.Diagnostics) >= annotations || len(grouped) < annotations-2 {
+				t.Fatalf("summary groups: %+v", summary.Diagnostics)
+			}
 			for _, view := range []struct {
 				name  string
 				facts exchange.Result
 				count int
-			}{{"summary", summary, 20}, {"report", full, annotations}} {
+			}{{"report", full, annotations}} {
 				if len(view.facts.Diagnostics) != view.count || view.facts.DiagnosticsOmitted != annotations-view.count {
 					t.Fatalf("%s diagnostic count: %+v", view.name, view.facts.Diagnostics)
 				}
@@ -85,11 +108,6 @@ func TestFittedNoRotateWarningsInSummaryAndReport(t *testing.T) {
 						t.Fatalf("%s annotation %d: %+v", view.name, i, d)
 					}
 				}
-			}
-			if !slices.EqualFunc(summary.Diagnostics, full.Diagnostics[:len(summary.Diagnostics)], func(a, b exchange.Diagnostic) bool {
-				return a.Code == b.Code && a.Message == b.Message && *a.PDFLocation == *b.PDFLocation && slices.Equal(a.Items, b.Items)
-			}) {
-				t.Fatal("summary and report disagree on included fitting warnings")
 			}
 		})
 	}

@@ -88,7 +88,7 @@ func assertChromeAsideFinding(t *testing.T, result exchange.Result, exit, object
 				t.Fatalf("aside warning: %+v", finding)
 			}
 		case diag.SourceStructureEmphasisNormalized:
-			existingEmphasis++
+			existingEmphasis += finding.Occurrences
 		}
 	}
 	if asides != 1 || existingEmphasis != emphasis {

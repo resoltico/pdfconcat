@@ -47,9 +47,9 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		if command.JSON {
 			return render(*failure)
 		}
-		findings, _ := failure.Full().CappedDiagnostics()
-		for _, d := range findings {
-			if _, err := fmt.Fprintln(stderr, diagnosticText(d, nil)); err != nil {
+		groups, _ := failure.Full().SummaryGroups()
+		for _, g := range groups {
+			if _, err := fmt.Fprintln(stderr, diagnosticText(g, nil)); err != nil {
 				return 1
 			}
 		}

@@ -472,7 +472,7 @@ func TestTextPlanLocationsAndInputContext(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	exit := run([]string{"check", "--plan", path}, strings.NewReader(""), &stdout, &stderr)
-	if exit != 2 || stderr.Len() == 0 || !strings.Contains(stderr.String(), strconv.Quote(path)+":3:12") || !strings.Contains(stderr.String(), `[pointer "/items/0"]`) {
+	if exit != 2 || stderr.Len() == 0 || !strings.Contains(stderr.String(), "[file "+path+":3:12]") || !strings.Contains(stderr.String(), `[pointer /items/0]`) {
 		t.Fatalf("located plan error: %d %q %q", exit, stdout.String(), stderr.String())
 	}
 	for _, tc := range []struct{ input, code, file, item string }{
@@ -483,7 +483,7 @@ func TestTextPlanLocationsAndInputContext(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		exit = run([]string{"check", "--plan", "-", "--base-dir", dir}, strings.NewReader(tc.input), &stdout, &stderr)
-		if exit == 0 || stderr.Len() == 0 || !strings.Contains(stderr.String(), tc.code) || !strings.Contains(stderr.String(), tc.item) || tc.file != "" && !strings.Contains(stderr.String(), strconv.Quote(tc.file)) {
+		if exit == 0 || stderr.Len() == 0 || !strings.Contains(stderr.String(), tc.code) || !strings.Contains(stderr.String(), tc.item) || tc.file != "" && !strings.Contains(stderr.String(), "[file "+tc.file+"]") {
 			t.Fatalf("%s context: %d %q %q", tc.code, exit, stdout.String(), stderr.String())
 		}
 	}
@@ -508,7 +508,9 @@ func TestTextLegalControlCharacterSourcePath(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	exit := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr)
-	if exit != 2 || !strings.Contains(stdout.String(), strconv.Quote(source)) || strings.ContainsAny(stdout.String(), "\r\t\x1b") || strings.Count(stdout.String(), "\n") != 2 || strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), strconv.Quote(source)) || strings.ContainsAny(stderr.String(), "\r\t\x1b") {
+	// Text shows the path verbatim, escaping only its control characters.
+	safe := strings.NewReplacer("\n", `\u{A}`, "\r", `\u{D}`, "\t", `\u{9}`, "\x1b", `\u{1B}`).Replace(source)
+	if exit != 2 || strings.ContainsAny(stdout.String(), "\r\t\x1b") || strings.Count(stdout.String(), "\n") > 2 || strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), "[file "+safe+"]") || strings.ContainsAny(stderr.String(), "\r\t\x1b") {
 		t.Fatalf("unsafe filename diagnostic: %d %q %q", exit, stdout.String(), stderr.String())
 	}
 	r, code, _ := invokeJSON(t, []string{"check", source}, "")
@@ -651,7 +653,7 @@ func TestInitialPlanSyntaxNamedFileAndStdin(t *testing.T) {
 					t.Fatalf("root location: %+v", d)
 				}
 				var stdout, stderr bytes.Buffer
-				if code := run(args, strings.NewReader(input), &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "plan_syntax: "+d.Message) || !strings.Contains(stderr.String(), strconv.Quote(label)) {
+				if code := run(args, strings.NewReader(input), &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "plan_syntax: "+d.Message) || !strings.Contains(stderr.String(), "[file "+label+":") {
 					t.Fatalf("text outcome: %d %q %q", code, stdout.String(), stderr.String())
 				}
 			})

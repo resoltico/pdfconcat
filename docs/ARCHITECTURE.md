@@ -16,7 +16,7 @@ provided. The framework-free packet model lives in `internal/core` (package
 | `internal/typeset` | Font value parsing, shaping, wrapping, placement and embedding preparation |
 | `internal/pdf` | PDF graph admission, selection, assembly, serialization and strict output verification from acquired bytes |
 | `internal/files` | Native path semantics, regular-file acquisition, private snapshot storage and staged publication |
-| `internal/wire` | Result v11 projection, streamed report encoding and schema |
+| `internal/wire` | Result v12 projection, streamed report encoding and schema |
 | `internal/legal` | Embedded license notices |
 | `internal/oracle`, `internal/pdffixture` | Test-only independent observations and synthetic PDFs |
 

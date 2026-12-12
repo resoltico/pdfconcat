@@ -109,7 +109,7 @@ func TestJSONAndTextOutcomes(t *testing.T) {
 	if !strings.Contains(b.String(), "build failed") || !strings.Contains(b.String(), "source_unreadable") {
 		t.Fatal(b.String())
 	}
-	validate(t, exchange.Version{FormatVersion: 11, Command: "version", Version: "devel", Go: "go1.27.3", Platform: "linux/amd64"})
+	validate(t, exchange.Version{FormatVersion: exchange.WireVersion, Command: "version", Version: "devel", Go: "go1.27.3", Platform: "linux/amd64"})
 }
 
 func TestTextDiagnosticContextAndSafeCharacters(t *testing.T) {
@@ -127,7 +127,8 @@ func TestTextDiagnosticContextAndSafeCharacters(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := text.String()
-	for _, want := range []string{strconv.Quote(path) + ":3:7", `[pointer "/items/0"]`, `[items "/items/1"]`, `Rīga-Ελλάδα-Київ\n\r\t\x1b.pdf`} {
+	safe := `/abs/Rīga-Ελλάδα-Київ\u{A}\u{D}\u{9}\u{1B}.pdf`
+	for _, want := range []string{"[file " + safe + ":3:7]", `[pointer /items/0]`, `[items /items/1]`, "Output: " + safe + " (not published)", "Report: " + safe + " (not written)"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
 		}
@@ -172,13 +173,14 @@ func TestCompositionPreviewCapsRowsWithoutChangingMachineValues(t *testing.T) {
 	title := "Rīga Ελληνικά Кириллица\n\x1b"
 	r.Sections = []app.Section{{Item: "/items/0", Title: title}}
 	for i := range 25 {
-		r.Parts = append(r.Parts, app.Part{Item: fmt.Sprintf("/items/%d", i+1), Kind: "source", Path: fmt.Sprintf("path%d\n.pdf", i), FieldsRenamed: []app.FieldRename{}})
+		r.Parts = append(r.Parts, app.Part{Item: fmt.Sprintf("/items/%d", i+1), Kind: "source", Path: fmt.Sprintf("path%d\n.pdf", i), OutputPages: &[2]int64{int64(i + 1), int64(i + 1)}, FieldsRenamed: []app.FieldRename{}})
 	}
+	r.Sections[0].TargetPage = new(int64(1))
 	var text bytes.Buffer
 	if err := cli.Render(&text, &text, r, false); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(text.String(), "6 more preview rows; use --report") || strings.Count(text.String(), "Source ") != 19 || strings.ContainsRune(text.String(), '\x1b') || !strings.Contains(text.String(), strconv.Quote(title)) {
+	if !strings.Contains(text.String(), "6 more preview rows; use --report") || strings.Count(text.String(), "Source ") != 19 || strings.ContainsRune(text.String(), '\x1b') || !strings.Contains(text.String(), `Section Rīga Ελληνικά Кириллица\u{A}\u{1B}: target page 1`) || strings.Contains(text.String(), "unknown") {
 		t.Fatalf("unsafe or uncapped preview: %q", text.String())
 	}
 	var machine bytes.Buffer
@@ -344,7 +346,7 @@ func TestOmissionHintsReflectActualReportAvailability(t *testing.T) {
 			if tc.report != nil && strings.Contains(text, "use --report") {
 				t.Fatalf("requested report was replaced with a generic hint: %s", text)
 			}
-			if tc.report != nil && tc.report.Written && !strings.Contains(stdout.String(), "written: true") {
+			if tc.report != nil && tc.report.Written && (!strings.Contains(stdout.String(), "Report: /chosen/report.json\n") || strings.Contains(stdout.String(), "not written")) {
 				t.Fatal("late failure erased visible report state")
 			}
 		})
@@ -363,5 +365,38 @@ func TestPublicationFailuresRemainVisibleWhenPeersAlreadyDetermineOutcome(t *tes
 		if summary.Diagnostics[0].Code.String() != "report_write_failed" || summary.Diagnostics[1].Message != "earlier 0" || summary.Status != full.Status || cli.ExitCode(summary.Status) != cli.ExitCode(full.Status) {
 			t.Fatalf("publication or dominant outcome hidden: %+v", summary)
 		}
+	}
+}
+
+func TestTextGroupsRepeatedFindingsAndOmitsUnknownFacts(t *testing.T) {
+	r := newResult(t, "check")
+	for i, page := range []int{4, 2, 3, 9} {
+		d := diagnostic(t, "warning", "source_uri_base_removed", "Source URI Base is removed.", "/items/0")
+		d.File, d.Identity.Kind = `C:\dev\a b.pdf`, "uri_base_evidence"
+		d.PDFLocation = &app.PDFLocation{Page: page, Object: 20 + i}
+		r.Diagnostics = append(r.Diagnostics, d)
+	}
+	r.Output = &app.Output{Path: `C:\dev\out.pdf`}
+	r.Parts = []app.Part{{Kind: app.PartSource, Item: "/items/0", Path: `C:\dev\a b.pdf`}}
+	r.Sections = []app.Section{{Item: "/items/1", Title: "Unknown"}}
+	var stdout, stderr bytes.Buffer
+	if err := cli.Render(&stdout, &stderr, r, false); err != nil {
+		t.Fatal(err)
+	}
+	want := `warning source_uri_base_removed: Source URI Base is removed. [4 occurrences] [PDF pages 2–4, 9] [PDF objects 20–23] [file C:\dev\a b.pdf] [items /items/0]` + "\n"
+	if stderr.String() != want {
+		t.Fatalf("grouped line:\ngot  %q\nwant %q", stderr.String(), want)
+	}
+	if stdout.String() != "check ok\nPlanned output: C:\\dev\\out.pdf\n" {
+		t.Fatalf("unknown facts or publication state shown: %q", stdout.String())
+	}
+	// Errors are written before the facts, so they lead in a shared terminal.
+	var combined bytes.Buffer
+	r.Diagnostics = append(r.Diagnostics, diagnostic(t, "error", "source_invalid", "Broken."))
+	if err := cli.Render(&combined, &combined, r, false); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(combined.String(), "error source_invalid: Broken.\nwarning ") {
+		t.Fatalf("errors not first: %q", combined.String())
 	}
 }

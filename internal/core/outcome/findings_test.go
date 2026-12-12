@@ -5,6 +5,7 @@ package outcome_test
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/resoltico/pdfconcat/internal/core/diag"
@@ -97,7 +98,7 @@ func TestDistinctConsumersPrecedeSummaryCap(t *testing.T) {
 	}
 	r.Diagnostics = []diag.Diagnostic{diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), items...)}
 	full := r.Full()
-	summary, omitted := full.CappedDiagnostics()
+	summary, omitted := full.SummaryGroups()
 	if omitted != 0 || summary[0].ItemsOmitted != 0 || !reflect.DeepEqual(summary[0].Items, []string{"first", "second", "third"}) {
 		t.Fatalf("duplicate consumers reached the summary: %+v", summary)
 	}
@@ -126,4 +127,41 @@ func TestSignatureDiscardIdentityUsesCounts(t *testing.T) {
 // finding labels a synthetic diagnostic through its detail, which ordering ignores.
 func finding(code diag.Code, label string) diag.Diagnostic {
 	return diag.Report(code, diag.PDFProcessingFailure(label))
+}
+
+func TestSummaryGroupsRepeatedFindingsByCodeFileAndKind(t *testing.T) {
+	occurrence := func(file string, page, object int, item string) diag.Diagnostic {
+		d := diag.Report(diag.SourceURIBaseRemoved, diag.URIBaseEvidence(int64(object), 0, "Catalog.URI.Base", false), item)
+		d.File, d.PDFLocation = file, &diag.PDFLocation{Page: page, Object: object}
+		d.Detail = "object " + strconv.Itoa(object)
+		return d
+	}
+	r := outcome.New("check")
+	for i, page := range []int{3, 1, 2, 5} {
+		r.Diagnostics = append(r.Diagnostics, occurrence("a.pdf", page, 10+i, "/items/0"))
+	}
+	r.Diagnostics = append(r.Diagnostics, occurrence("b.pdf", 1, 7, "/items/1"),
+		diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), "/a"), diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), "/b"))
+	full := r.Full()
+	if len(full.Diagnostics) != 7 {
+		t.Fatalf("full report lost occurrences: %d", len(full.Diagnostics))
+	}
+	groups, omitted := full.SummaryGroups()
+	if omitted != 0 || len(groups) != 4 {
+		t.Fatalf("groups: %+v", groups)
+	}
+	// Errors sort first; groups keep the order of their first occurrence.
+	a := groups[2]
+	if a.File != "a.pdf" || a.Occurrences != 4 || !reflect.DeepEqual(a.Pages, [][2]int{{1, 3}, {5, 5}}) ||
+		!reflect.DeepEqual(a.Objects, [][2]int{{10, 13}}) || a.PDFLocation != nil || a.Detail != "" ||
+		!reflect.DeepEqual(a.Items, []string{"/items/0"}) {
+		t.Fatalf("grouped occurrence: %+v", a)
+	}
+	if b := groups[3]; b.File != "b.pdf" || b.Occurrences != 1 || b.Pages != nil || b.PDFLocation == nil || b.Detail == "" {
+		t.Fatalf("single occurrence changed: %+v", b)
+	}
+	// Findings without a file or identity kind are never merged.
+	if groups[0].Occurrences != 1 || groups[1].Occurrences != 1 {
+		t.Fatalf("unattributed findings merged: %+v", groups[:2])
+	}
 }

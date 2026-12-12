@@ -4,11 +4,13 @@
 
 ### Action required
 
+- Accept result `format_version` 12: summaries group repeated findings with `occurrences`, `pdf_pages` and `pdf_objects`; full reports keep every occurrence. [Output](docs/CLI.md#output)
 - Treat exit 2 as the result of any path problem: missing, denied, in-use, nonregular or refused paths in every role are now `invalid` with typed causes, never exit 1. [Exit status](docs/CLI.md#output)
 - On Windows, rename paths using `< > " | ? *`, control characters or `name:stream`, and destinations ending in a dot or space or named like `CON`. [Paths](docs/PLAN.md#members-and-paths)
 
 ### Changes
 
+- Text output prints findings first, one line per group, shows paths verbatim with only control and bidi characters escaped, omits unknown facts and names `check` destinations `Planned output`.
 - An existing destination that is read-only or open in another program is refused before the build as `output_unavailable` or `report_unavailable`.
 
 - Diagnostics carry their next step in a new `remedy` field, printed after the message as `Remedy:` in text output. [Diagnostic evidence](docs/CLI.md#diagnostic-evidence)

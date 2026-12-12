@@ -63,10 +63,11 @@ no network I/O and launches no processes: the build links no HTTP, TLS or proces
 package, which a [dependency-graph test](internal/architecture/network_test.go) enforces. Malformed
 or highly compressed PDFs can exhaust memory/CPU or trigger fatal runtime limits;
 ordinary panic recovery cannot cover those failures. Use OS resource limits for
-untrusted/large inputs. Retained page and annotation actions can execute in a PDF
-viewer. PDFConcat leaves target lookup and script execution to that viewer.
-Removing document-level scripts and attachments provides no sanitization
-guarantee. Relative external action warnings identify location dependence in
+untrusted/large inputs. Actions that run scripts or launch programs are removed
+from retained content with a warning; other retained actions, such as links and
+form submission, can still act in a PDF viewer, which performs target lookup.
+Removing scripts and attachments provides no sanitization guarantee. See the
+[active content policy](docs/PDF-POLICY.md#active-content). Relative external action warnings identify location dependence in
 the original action operands. See the
 [external action policy](docs/PDF-POLICY.md#external-action-context).
 

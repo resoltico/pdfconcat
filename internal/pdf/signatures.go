@@ -657,10 +657,11 @@ func (p *signatureDiscard) checkFormActions(c context.Context, s *model.Context)
 			return err
 		}
 		bad := refuse(diag.SourceSignatureDiscardUnsupported, diag.SignatureDiscardUnsupported(diag.SignatureVisibility))
+		if actionSubtypes[action].formScript {
+			return structureAt(bad, loc)
+		}
 		var raw types.Object
 		switch action {
-		case "JavaScript", "ImportData":
-			return structureAt(bad, loc)
 		case "Hide":
 			raw = d["T"]
 		case "ResetForm", "SubmitForm":

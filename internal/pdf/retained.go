@@ -115,6 +115,9 @@ func walkRetainedWithRoutes(c context.Context, s *model.Context, origins sourceO
 		site, edge sourceSite
 		route      navigationRoute
 		replace    func(types.Object)
+		// removedChain counts consecutive removed actions reaching this
+		// slot, bounding a Next cycle made only of removed actions.
+		removedChain int
 	}
 	type node struct {
 		ref  types.IndirectRef
@@ -181,6 +184,32 @@ func walkRetainedWithRoutes(c context.Context, s *model.Context, origins sourceO
 					return e
 				}
 				actionKind, _ = kind.(types.Name)
+				if runsCode(d, actionKind) {
+					// The slot keeps the rest of the chain: the next action
+					// takes the removed one's place and is visited in turn.
+					if action != nil {
+						if e := action(d, site, actionKind); e != nil {
+							return e
+						}
+					}
+					next := d["Next"]
+					if prune && current.replace != nil {
+						replace, successor := current.replace, next
+						if value, err := s.Dereference(next); err != nil || value == nil {
+							successor = nil
+						} else if _, array := value.(types.Array); array {
+							// An array cannot take a single action's slot
+							// inside another array; dropping it is conservative.
+							successor = nil
+						}
+						edits = append(edits, func() { replace(successor) })
+					}
+					if current.removedChain < len(s.Table) {
+						pending = append(pending, visit{object: next, role: "action", site: site.key("Next"), edge: site.key("Next"),
+							route: routes.key(current.route, "Next"), replace: current.replace, removedChain: current.removedChain + 1})
+					}
+					continue
+				}
 				if actionKind == "GoTo" {
 					if raw := d["SD"]; raw != nil && (s.PDF20() || prune) {
 						absent, err := absentStructureDestination(s, raw, site.key("SD"))

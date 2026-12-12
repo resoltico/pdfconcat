@@ -4,6 +4,7 @@
 
 ### Action required
 
+- Deliver originals separately if their scripts matter: retained actions that run code or launch programs are now removed with a warning. See [active content](docs/PDF-POLICY.md#active-content).
 - Accept result `format_version` 12: summaries group repeated findings with `occurrences`, `pdf_pages` and `pdf_objects`; full reports keep every occurrence. [Output](docs/CLI.md#output)
 - Treat exit 2 as the result of any path problem: missing, denied, in-use, nonregular or refused paths in every role are now `invalid` with typed causes, never exit 1. [Exit status](docs/CLI.md#output)
 - On Windows, rename paths using `< > " | ? *`, control characters or `name:stream`, and destinations ending in a dot or space or named like `CON`. [Paths](docs/PLAN.md#members-and-paths)

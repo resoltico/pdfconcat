@@ -42,7 +42,8 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Embedded-files index and catalog `AF` | Remove with warning; page FileAttachment annotations remain |
 | Catalog `PageLayout`, `PageMode`, `ViewerPreferences` | Remove before semantic validation, with `source_viewer_settings_removed` per entry whose value differs from the PDF default, including unreadable values |
 | Document Info and catalog-level XMP | Replace/remove. Read PDF 2.0 direct trailer Info without allocating an object number. Metadata attached to retained pages or other objects may remain |
-| Page/annotation actions and scripts | Keep; PDFConcat does not execute them or verify network targets |
+| Retained actions that run code: `JavaScript`, `Launch`, `ImportData`, `RichMediaExecute`, and `Rendition` with a script | Remove from page `AA`, annotation and widget `A`/`AA`, field `AA` and outline actions, with one located `source_active_content_removed` warning per action. A removed action's `Next` successors take its place. See [active content](#active-content) |
+| Other retained actions: `GoTo`, `GoToR`, `URI`, `Named`, `SubmitForm`, `ResetForm` and the like | Keep; PDFConcat does not execute them or verify network targets |
 | Relative external actions and catalog URI Base | Keep retained action operands, remove the source Base and warn about location dependence. See [external action context](#external-action-context). |
 
 ### Optional content
@@ -374,13 +375,30 @@ generated pages may share content and resources while retaining separate
 semantic identities. See [architecture](ARCHITECTURE.md) for construction and
 resource ownership.
 
+## Active content
+
+Until this release, retained page and annotation actions were kept, including
+scripts and program launchers, on the reasoning that PDFConcat does not execute
+them. That left an assembled packet able to carry, for example, a Launch action
+for `calc.exe` without telling the person who assembled it, while catalog
+scripts were already removed with a warning. The policy now treats every action
+that runs code or launches a program the same way wherever it occurs in retained
+content (owner decision, 2026-12-11).
+
+One classification of action subtypes decides this. A Rendition runs code only
+when it carries a `JS` script. When a removed action begins or continues a
+`Next` chain, its single successor takes its slot, so later safe actions
+remain; a successor given as an array is dropped with it. A Link left without
+any target follows the targetless-link removal described below. This is not a
+sanitizer: other content can still behave differently in a viewer.
+
 ## Destination byte identity
 
 Named destinations are byte strings rather than display text. Names that display
 identically but have different byte encodings remain distinct. Collisions receive
 unique ASCII names. References in annotations, outlines, GoTo actions and Next
-chains are rewritten within their source occurrence; JavaScript references are
-not rewritten.
+chains are rewritten within their source occurrence. Scripts that named
+destinations are removed with their actions.
 
 Conflicting targets for the same key in a name tree and legacy dictionary are
 refused. A destination outside its source page tree is omitted. An unusable GoTo

@@ -920,3 +920,12 @@ func OptionalWrapperDefaultRefusal(option string) Explanation {
 func SourceEmphasisNormalized(role string) Explanation {
 	return msgSourceEmphasisNormalized.say(Text("role", role))
 }
+
+var activeActionRemoved = message("active_action_removed",
+	"A {kind} action, which can run code or launch a program, is removed from retained content.",
+	"Deliver the original separately if its scripts or launch actions are needed.")
+
+// ActiveActionRemoved explains the removal of an action that runs code.
+func ActiveActionRemoved(kind string) Explanation {
+	return activeActionRemoved.say(Text("kind", kind))
+}

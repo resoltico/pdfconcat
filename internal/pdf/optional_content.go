@@ -479,14 +479,7 @@ func scanLayerEdges(c context.Context, s *model.Context, origins sourceOrigins, 
 	return nil
 }
 
-func opaqueLayerAction(action types.Name) bool {
-	switch action {
-	case "JavaScript", "Rendition", "RichMediaExecute", "Movie", "Sound", "Launch", "GoTo3DView":
-		return true
-	default:
-		return false
-	}
-}
+func opaqueLayerAction(action types.Name) bool { return actionSubtypes[action].layerOpaque }
 
 func layerContainer(object types.Object) bool {
 	switch object.(type) {

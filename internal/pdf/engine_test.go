@@ -26,6 +26,16 @@ import (
 	"github.com/resoltico/pdfconcat/internal/typeset"
 )
 
+func codeCount(ds []diag.Diagnostic, code diag.Code) int {
+	n := 0
+	for _, d := range ds {
+		if d.Code == code {
+			n++
+		}
+	}
+	return n
+}
+
 func codePresent(ds []diag.Diagnostic, code diag.Code) bool {
 	for _, d := range ds {
 		if d.Code == code {
@@ -1082,8 +1092,10 @@ func TestDestinationByteEncodingsStayDistinct(t *testing.T) {
 	}
 }
 
-func TestPageAndAnnotationScriptsSurviveDocumentActionCleanup(t *testing.T) {
-	const retained = `// retain this action (exactly)
+// Page and annotation scripts are removed like document scripts, once per
+// occurrence, while their owners stay valid and a safe successor keeps its slot.
+func TestPageAndAnnotationScriptsAreRemovedWithDocumentActions(t *testing.T) {
+	const retained = `// page or annotation script
 `
 	const removed = `// remove document action
 `
@@ -1091,7 +1103,7 @@ func TestPageAndAnnotationScriptsSurviveDocumentActionCleanup(t *testing.T) {
 		t.Run(attachment, func(t *testing.T) {
 			doc := pdffixture.Plain("script")
 			doc.Objs = append(doc.Objs,
-				[]byte(fmt.Sprintf("<< /S /JavaScript /JS <%x> >>", []byte(retained))),
+				[]byte(fmt.Sprintf("<< /S /JavaScript /JS <%x> /Next << /S /Named /N /NextPage >> >>", []byte(retained))),
 				[]byte(fmt.Sprintf("<< /S /JavaScript /JS <%x> >>", []byte(removed))))
 			if attachment == "page" {
 				insertEntry(doc, 3, "/AA << /O 6 0 R >>")
@@ -1107,7 +1119,7 @@ func TestPageAndAnnotationScriptsSurviveDocumentActionCleanup(t *testing.T) {
 			}
 			for _, operation := range []app.Operation{app.Check, app.Build} {
 				result := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: operation, WorkingDir: dir, Output: output, Input: app.Items{app.SourceItem{Ref: "first", Path: source}, app.SourceItem{Ref: "repeat", Path: source}}})
-				if result.Status != "ok" || !codePresent(result.Diagnostics, diag.SourceDocumentActionsRemoved) {
+				if result.Status != "ok" || !codePresent(result.Diagnostics, diag.SourceDocumentActionsRemoved) || codeCount(result.Diagnostics, diag.SourceActiveContentRemoved) != 1 {
 					t.Fatalf("%s: %+v", operation, result)
 				}
 				if operation == app.Build && !result.Output.Published {
@@ -1117,11 +1129,14 @@ func TestPageAndAnnotationScriptsSurviveDocumentActionCleanup(t *testing.T) {
 			if pages := qpdfCheck(t, output); pages != 2 {
 				t.Fatal(pages)
 			}
-			scripts := map[string]int{}
+			scripts, named := 0, 0
 			owners := 0
 			for _, dict := range qpdfDictionaries(t, output) {
-				if script, ok := dict["/JS"].(string); ok {
-					scripts[script]++
+				if _, ok := dict["/JS"]; ok {
+					scripts++
+				}
+				if dict["/S"] == "/Named" {
+					named++
 				}
 				if attachment == "page" && dict["/Type"] == "/Page" && dict["/AA"] != nil {
 					owners++
@@ -1141,8 +1156,8 @@ func TestPageAndAnnotationScriptsSurviveDocumentActionCleanup(t *testing.T) {
 					t.Fatal("document JavaScript name tree retained")
 				}
 			}
-			if owners != 2 || len(scripts) != 1 || scripts["u:"+retained] != 2 {
-				t.Fatalf("script bytes or occurrence retention changed: %#v", scripts)
+			if owners != 2 || scripts != 0 || named == 0 {
+				t.Fatalf("scripts=%d named successors=%d owners=%d", scripts, named, owners)
 			}
 		})
 	}

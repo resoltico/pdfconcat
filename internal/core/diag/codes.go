@@ -242,6 +242,7 @@ var (
 	SourcePageLabelsRemoved        = define("source_page_labels_removed", Warning, NoClass, "page labels removed")
 	SourceOutputIntentsRemoved     = define("source_output_intents_removed", Warning, NoClass, "output intents removed; output makes no PDF/A or PDF/X claim")
 	SourceDocumentActionsRemoved   = define("source_document_actions_removed", Warning, NoClass, "`/OpenAction`, catalog `/AA` or document JavaScript removed")
+	SourceActiveContentRemoved     = define("source_active_content_removed", Warning, NoClass, "JavaScript, Launch, ImportData, RichMediaExecute or scripted Rendition action removed from retained pages, annotations, fields or outlines")
 	SourceAttachmentsRemoved       = define("source_attachments_removed", Warning, NoClass, "embedded-files name tree or catalog `/AF` removed (page attachments remain)")
 	WorkingDirectoryUnavailable    = define("working_directory_unavailable", Error, Failed, "The process working directory could not be determined")
 	OutputInspectionFailed         = define("output_inspection_failed", Error, Failed, "The output destination could not be inspected")

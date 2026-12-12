@@ -645,6 +645,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_page_labels_removed` | warning | — | page labels removed |
 | `source_output_intents_removed` | warning | — | output intents removed; output makes no PDF/A or PDF/X claim |
 | `source_document_actions_removed` | warning | — | `/OpenAction`, catalog `/AA` or document JavaScript removed |
+| `source_active_content_removed` | warning | — | JavaScript, Launch, ImportData, RichMediaExecute or scripted Rendition action removed from retained pages, annotations, fields or outlines |
 | `source_attachments_removed` | warning | — | embedded-files name tree or catalog `/AF` removed (page attachments remain) |
 | `working_directory_unavailable` | error | failed | The process working directory could not be determined |
 | `output_inspection_failed` | error | failed | The output destination could not be inspected |
@@ -1035,6 +1036,7 @@ this wording.
 | The undeclared page wrapper qualifies for removal with the plan setting "optional_content": "{option}". The default policy refuses it. | — |
 | The explicit {role} emphasis role becomes a generic span. Visible bold or italic painting stays the same. | — |
 | A structure index refers to an unwritten object. | Use a v11 plan with "structure": "discard" only if untagged output for the whole packet is acceptable. |
+| A {kind} action, which can run code or launch a program, is removed from retained content. | Deliver the original separately if its scripts or launch actions are needed. |
 | The source has signature state with an unproved or conflicting owner. | — |
 | The source has a permission or validation structure that cannot be discarded safely. | — |
 | The signature widget's normal screen and print visibility cannot be preserved as page artwork. | — |

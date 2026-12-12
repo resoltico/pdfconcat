@@ -74,11 +74,26 @@ func TestWindowsNativeCauses(t *testing.T) {
 	}
 }
 
-func TestWindowsNativeNamesAreClassified(t *testing.T) {
+// Windows answers an overlong name with ERROR_INVALID_NAME, so the grammar
+// decides first: a name over 255 UTF-16 code units is too long.
+func TestWindowsOverlongNamesAreTooLong(t *testing.T) {
 	dir := t.TempDir()
-	_, err := os.Open(filepath.Join(dir, strings.Repeat("x", 300)+".pdf"))
-	if got := cause(Classify(err)); got != diag.PathTooLong && got != diag.PathInvalidCharacter {
-		t.Fatalf("overlong leaf: %v classified %d", err, got)
+	for _, tc := range []struct {
+		name string
+		want diag.PathCause
+	}{
+		{strings.Repeat("x", 251) + ".pdf", diag.PathCauseUnknown},
+		{strings.Repeat("x", 252) + ".pdf", diag.PathTooLong},
+		{strings.Repeat("\U0001F600", 128), diag.PathTooLong}, // 256 code units
+		{strings.Repeat("\U0001F600", 127), diag.PathCauseUnknown},
+	} {
+		path := filepath.Join(dir, tc.name)
+		if got := cause(ValidatePath(path)); got != tc.want {
+			t.Errorf("%d-rune name: cause %d, want %d", len([]rune(tc.name)), got, tc.want)
+		}
+		if got := cause(ValidatePath(filepath.Join(path, "child.pdf"))); got != tc.want {
+			t.Errorf("%d-rune directory: cause %d, want %d", len([]rune(tc.name)), got, tc.want)
+		}
 	}
 }
 

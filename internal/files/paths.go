@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
@@ -42,8 +43,19 @@ func ValidatePath(name string) error {
 			return pathError(diag.PathInvalidCharacter, "character not allowed in Windows names")
 		}
 	}
+	// Windows reports an overlong name as invalid syntax, which reads like
+	// a bad character; the grammar says it is too long instead.
+	for part := range strings.FieldsFuncSeq(name[len(volume):], func(r rune) bool { return r == '\\' || r == '/' }) {
+		if len(utf16.Encode([]rune(part))) > maxNameUnits {
+			return pathError(diag.PathTooLong, "name longer than 255 UTF-16 code units")
+		}
+	}
 	return nil
 }
+
+// maxNameUnits is the longest file or directory name NTFS, ReFS, exFAT and
+// FAT long names hold, in UTF-16 code units.
+const maxNameUnits = 255
 
 // ValidateDestination adds the forms Win32 would silently change when
 // creating a file: names ending in a dot or space and device names. An

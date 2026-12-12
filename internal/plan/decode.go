@@ -135,8 +135,11 @@ func (p *decoder) recordLocation(start int64) {
 	p.locations[ref] = diag.Location{File: p.file, Ref: ref, Offset: offset, Line: p.line, Column: int(offset) - p.lastNewline}
 }
 
+// diagnostic reports decoder failures in the core's words. The code, the
+// JSON pointer and the line and column locate the problem; the decoder's own
+// error text is third-party wording and is not shown.
 func (p *decoder) diagnostic(err error, file string) diag.Diagnostic {
-	f := &fault{code: diag.PlanSyntax, explanation: diag.PlanNotJSON().WithDetail(err.Error()), pointer: string(p.d.StackPointer()), offset: p.d.InputOffset()}
+	f := &fault{code: diag.PlanSyntax, explanation: diag.PlanNotJSON(), pointer: string(p.d.StackPointer()), offset: p.d.InputOffset()}
 	var own *fault
 	var syntax *jsontext.SyntacticError
 	var semantic *json.SemanticError
@@ -147,10 +150,10 @@ func (p *decoder) diagnostic(err error, file string) diag.Diagnostic {
 		f.offset = syntax.ByteOffset
 		f.pointer = string(syntax.JSONPointer)
 		if errors.Is(err, jsontext.ErrDuplicateName) {
-			f.code, f.explanation = diag.PlanDuplicateMember, diag.PlanDuplicateName().WithDetail(err.Error())
+			f.code, f.explanation = diag.PlanDuplicateMember, diag.PlanDuplicateName()
 		}
 	case errors.As(err, &semantic):
-		f.code, f.explanation = diag.PlanType, diag.PlanWrongType().WithDetail(err.Error())
+		f.code, f.explanation = diag.PlanType, diag.PlanWrongType()
 		f.offset = semantic.ByteOffset
 		f.pointer = string(semantic.JSONPointer)
 	}

@@ -21,6 +21,7 @@
 - Diagnostics carry their next step in a new `remedy` field, printed after the message as `Remedy:` in text output. [Diagnostic evidence](docs/CLI.md#diagnostic-evidence)
 - Every diagnostic message now comes from one catalog of whole sentences, with counts that agree in number and lengths shown to two decimals. [Message catalog](docs/CLI.md#message-catalog)
 - Native, backend and library error text moved from `message` to `detail`, so `message` no longer varies with the operating system or locale.
+- Plan syntax and type errors no longer repeat the JSON library's own error text; their code, JSON pointer and line and column locate the problem.
 
 ### Fixed
 

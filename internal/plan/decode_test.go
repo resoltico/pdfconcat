@@ -657,3 +657,26 @@ func TestSignaturePolicyPlanContract(t *testing.T) {
 		})
 	}
 }
+
+// Decoder failures use the core's words; the JSON library's error text never
+// reaches a diagnostic.
+func TestDecoderFailuresUseCoreWording(t *testing.T) {
+	for _, input := range []string{
+		`{"version": 11, "version": 11, "items": []}`,
+		"{\"version\": 11, \"items\": [{\"page\": {\"size\": \"A4\"}}]} \x00",
+		`{"version": "eleven", "items": []}`,
+		`{"version": 11, "items": [`,
+	} {
+		_, ds := plan.Decode([]byte(input), "plan.json", t.TempDir(), files.Path)
+		if len(ds) == 0 {
+			t.Fatalf("%q decoded", input)
+		}
+		for _, d := range ds {
+			for _, text := range []string{d.Message, d.Remedy, d.Detail} {
+				if strings.Contains(text, "jsontext") || strings.Contains(text, "json:") {
+					t.Errorf("%q: decoder wording in %+v", input, d)
+				}
+			}
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
@@ -319,6 +320,11 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 			if value, err := s.Dereference(ref); err == nil && value == nil {
 				continue
 			}
+		}
+		// Removing a value that only restates the PDF default changes nothing
+		// a viewer shows, so it is not worth a warning.
+		if viewerDefault(s, key, raw) {
+			continue
 		}
 		d := diag.Report(diag.SourceViewerSettingsRemoved, diag.ViewerSettingsOmitted())
 		d.PDFLocation = &diag.PDFLocation{Object: s.Root.ObjectNumber.Value(), Path: "Catalog." + key}
@@ -726,6 +732,65 @@ func generation(e *model.XRefTableEntry) int {
 
 // liveReference checks identity before dereferencing: the backend's low-level
 // dereference API can resolve an object number despite a generation mismatch.
+// viewerDefaults are the ISO 32000 default values of catalog viewer
+// directives and viewer preferences. A preference without a fixed default,
+// such as Duplex or NumCopies, always differs.
+var viewerDefaults = map[string]string{
+	"PageLayout":            "SinglePage",
+	"PageMode":              "UseNone",
+	"HideToolbar":           "false",
+	"HideMenubar":           "false",
+	"HideWindowUI":          "false",
+	"FitWindow":             "false",
+	"CenterWindow":          "false",
+	"DisplayDocTitle":       "false",
+	"NonFullScreenPageMode": "UseNone",
+	"Direction":             "L2R",
+	"ViewArea":              "CropBox",
+	"ViewClip":              "CropBox",
+	"PrintArea":             "CropBox",
+	"PrintClip":             "CropBox",
+	"PrintScaling":          "AppDefault",
+}
+
+// viewerDefault reports whether a viewer directive restates the default.
+// Unreadable or unexpected values are not defaults.
+func viewerDefault(s *model.Context, key string, raw types.Object) bool {
+	value, err := s.Dereference(raw)
+	if err != nil {
+		return false
+	}
+	if key != "ViewerPreferences" {
+		return scalarDefault(key, value)
+	}
+	preferences, ok := value.(types.Dict)
+	if !ok {
+		return false
+	}
+	for name, entry := range preferences {
+		entry, err := s.Dereference(entry)
+		if err != nil || !scalarDefault(name, entry) {
+			return false
+		}
+	}
+	return true
+}
+
+func scalarDefault(key string, value types.Object) bool {
+	want, ok := viewerDefaults[key]
+	if !ok {
+		return false
+	}
+	switch v := value.(type) {
+	case types.Name:
+		return v.Value() == want
+	case types.Boolean:
+		return strconv.FormatBool(v.Value()) == want
+	default:
+		return false
+	}
+}
+
 func liveReference(s *model.Context, ref types.IndirectRef) bool {
 	e := s.Table[ref.ObjectNumber.Value()]
 	return e != nil && !e.Free && generation(e) == ref.GenerationNumber.Value()

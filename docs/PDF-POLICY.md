@@ -40,7 +40,7 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Source page labels and output intents | Remove with warnings; authored numbering generates output labels; no PDF/A/PDF/X claim |
 | Catalog `OpenAction`/`AA` and JavaScript name tree | Remove with warning |
 | Embedded-files index and catalog `AF` | Remove with warning; page FileAttachment annotations remain |
-| Catalog `PageLayout`, `PageMode`, `ViewerPreferences` | Remove before semantic validation, with `source_viewer_settings_removed` per non-null entry or unresolved reference |
+| Catalog `PageLayout`, `PageMode`, `ViewerPreferences` | Remove before semantic validation, with `source_viewer_settings_removed` per entry whose value differs from the PDF default, including unreadable values |
 | Document Info and catalog-level XMP | Replace/remove. Read PDF 2.0 direct trailer Info without allocating an object number. Metadata attached to retained pages or other objects may remain |
 | Page/annotation actions and scripts | Keep; PDFConcat does not execute them or verify network targets |
 | Relative external actions and catalog URI Base | Keep retained action operands, remove the source Base and warn about location dependence. See [external action context](#external-action-context). |
@@ -143,8 +143,11 @@ references within an array follow the usual null handling.
 
 Source viewer directives do not govern the composed document. Their catalog
 entries are removed whether their values are valid, invalid, direct or indirect.
-Direct and live indirect PDF null are equivalent to absence. Undefined and
-wrong-generation references still produce a warning. Only the catalog references are removed, so
+Direct and live indirect PDF null are equivalent to absence. Removing a value
+that restates the PDF default (`/SinglePage`, `/UseNone`, or viewer preferences
+that each hold their default) is silent, because the composed document behaves
+the same. Other values, preferences without a fixed default such as `Duplex`,
+and undefined, wrong-generation or malformed values produce a warning. Only the catalog references are removed, so
 objects shared with retained content remain intact. This includes the nonstandard
 `/PageLayout /PDLayoutDontCare`. Removal does not excuse parse failures or
 whole-source refusals, including signatures in otherwise discarded objects.

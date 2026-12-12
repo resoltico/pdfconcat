@@ -108,6 +108,7 @@ func composePacket(c context.Context, j packet.Plan, inspected *inspection, oper
 		}
 	}
 	out.diagnostics = append(out.diagnostics, bindComposition(out.assembly.Parts, prepared, !hasErrors(out.diagnostics))...)
+	out.diagnostics = append(out.diagnostics, partialCoverage(out.assembly)...)
 	if !hasErrors(out.diagnostics) {
 		out.assembly.Coverage = expectedStructureCoverage(out.assembly)
 	}

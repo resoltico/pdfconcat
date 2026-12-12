@@ -356,7 +356,9 @@ Result `structure.coverage` is `none` when no semantic content is retained or
 structure is discarded, `partial` when retained content lacks semantic coverage,
 and `complete` when all retained meaningful content is structurally accounted
 for. Known coverage survives later failures; unresolved coverage is null.
-Sources with actual uncovered content are usable with partial-coverage warnings.
+Sources with actual uncovered content are usable. When the packet's coverage is
+`partial`, each such source gets a `source_structure_partial` warning; a packet
+with coverage `none` reports that fact once, without per-source warnings.
 Blank and artifact-only sources are neutral when combined with covered content.
 This does not invent semantics, certify PDF/UA, or replace human
 reading-order/accessibility review.

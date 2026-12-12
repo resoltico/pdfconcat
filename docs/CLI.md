@@ -595,7 +595,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `page_size_too_large` | error | invalid | inherited size above 14,400 pt; give an explicit size |
 | `source_unreadable` | error | failed | source read or temporary snapshot I/O failed |
 | `source_changed` | error | failed | source bytes or readability at assembly differ from inspection |
-| `source_structure_partial` | warning | — | retained source content has incomplete structural coverage |
+| `source_structure_partial` | warning | — | retained source content leaves a partially covered packet incomplete |
 | `source_not_pdf` | error | invalid | source has no recognizable PDF header |
 | `source_input_invalid` | error | invalid | source input is absent, denied, in use or nonregular |
 | `plan_input_invalid` | error | invalid | plan input is absent, denied, in use or nonregular |
@@ -605,7 +605,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_unsupported` | error | invalid | source structure cannot be composed with the supported fidelity guarantees |
 | `source_processing_failed` | error | failed | unexpected inspection or PDF backend failure, including a recovered panic |
 | `source_validation_notice` | warning | — | backend compatibility notice; skipped validation does not establish content removal |
-| `source_viewer_settings_removed` | warning | — | source catalog PageLayout, PageMode or ViewerPreferences removed before validation |
+| `source_viewer_settings_removed` | warning | — | source catalog PageLayout, PageMode or ViewerPreferences with a non-default value removed before validation |
 | `source_damaged` | error | invalid | broken page tree, missing/malformed content streams, or validation changing page order or encoded contents |
 | `source_encrypted` | error | invalid | encrypted, including empty-password encryption |
 | `source_signature_discard_unsupported` | error | invalid | signature state cannot be discarded with proved ownership and appearance fidelity |

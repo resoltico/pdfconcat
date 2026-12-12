@@ -150,7 +150,7 @@ func TestBuildCheckJSONTextAndReport(t *testing.T) {
 		t.Fatal("published digest/size mismatch")
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); code != 0 || !strings.Contains(stderr.String(), "source_structure_partial") || !strings.Contains(stdout.String(), "check ok") {
+	if code := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "check ok") {
 		t.Fatalf("text result %d %q %q", code, stdout.String(), stderr.String())
 	}
 }
@@ -498,7 +498,7 @@ func TestTextLegalControlCharacterSourcePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	if exit := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); exit != 0 || !strings.Contains(stderr.String(), "source_structure_partial") {
+	if exit := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); exit != 0 || stderr.Len() != 0 {
 		t.Fatalf("legal filename rejected: %d %q %q", exit, stdout.String(), stderr.String())
 	}
 	// A refusal must identify the same legal path without printing its controls.

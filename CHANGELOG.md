@@ -10,6 +10,7 @@
 
 ### Changes
 
+- Untagged packets no longer warn per source: `source_structure_partial` appears only with `partial` coverage, and removed viewer settings warn only when they differ from the PDF default.
 - Text output prints findings first, one line per group, shows paths verbatim with only control and bidi characters escaped, omits unknown facts and names `check` destinations `Planned output`.
 - An existing destination that is read-only or open in another program is refused before the build as `output_unavailable` or `report_unavailable`.
 

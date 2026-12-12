@@ -238,7 +238,7 @@ func TestSharedAnnotationBindingsRefuseBeforeFitting(t *testing.T) {
 				// duplicate-entry warning; this keep control preserves that
 				// input property and must not introduce fitting geometry changes.
 				tools := oracle.RequireTools(t)
-				raw, e := exec.CommandContext(t.Context(), tools.QPDF, "--json", output).Output()
+				raw, e := tools.Output(t.Context(), tools.QPDF, "--json", output)
 				var exit *exec.ExitError
 				if !errors.As(e, &exit) || exit.ExitCode() != 3 {
 					t.Fatalf("expected retained duplicate warning, got %v", e)
@@ -555,7 +555,7 @@ func TestCompletePageSizesSurviveRefusalAndLaterWritingFailure(t *testing.T) {
 			r := app.Execute(t.Context(), app.Request{Operation: app.Build, InspectionWorkers: 1, WorkingDir: dir, Fitting: packet.DefaultFitPolicy(target), Output: output, Input: app.Declared{Declaration: packet.Declaration{Items: items}}})
 			want := diag.PageSizeTooLarge
 			if lateWrite {
-				want = diag.OutputWriteFailed
+				want = diag.OutputUnavailable
 			}
 			if !codePresent(r.Diagnostics, want) || r.Output.Published || r.Parts[0].PageSizes == nil {
 				t.Fatal(r.Diagnostics)

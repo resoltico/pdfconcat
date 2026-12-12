@@ -3,11 +3,6 @@
 
 package diag
 
-import (
-	"fmt"
-	"strconv"
-)
-
 // AnnotationIssueKind is a closed observed incompatibility, never rendered wording.
 type AnnotationIssueKind uint8
 
@@ -36,41 +31,49 @@ type AnnotationIssue struct {
 func (i AnnotationIssue) Present() bool { return i.Kind != NoAnnotationIssue }
 
 // PageAnnotationMustBeIndirect describes an invalid page annotation slot.
-func PageAnnotationMustBeIndirect() Explanation {
-	return explain("page_annotation_must_be_indirect", "A page annotation must be an indirect reference to an annotation dictionary.")
+var PageAnnotationMustBeIndirect = fixed("page_annotation_must_be_indirect",
+	"A page annotation must be an indirect reference to an annotation dictionary.", "")
+
+const fittingAnnotationRemedy = "Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes."
+
+var fittingAnnotation = map[AnnotationIssueKind]*Message{
+	RotatedAppearanceMissing: message("annotation_fitting_rotated",
+		"The NoRotate annotation on selected page {page} has no usable normal appearance; baking rotation cannot preserve viewer-generated bounds and pivot.", fittingAnnotationRemedy),
+	TextIconAppearanceMissing: message("annotation_fitting_text_icon",
+		"The Text icon on selected page {page} has no usable normal appearance; its rectangle does not bound the viewer-generated icon, so fitting cannot preserve source clipping.", fittingAnnotationRemedy),
+	CaretAppearanceMissing: message("annotation_fitting_caret",
+		"The Caret on selected page {page} has no usable normal appearance; fitting cannot preserve its viewer-generated symbol through rectangle and inset changes alone.", fittingAnnotationRemedy),
+	CaptionedLineAppearanceMissing: message("annotation_fitting_captioned_line",
+		"The captioned Line on selected page {page} has no usable normal appearance; fitting cannot preserve viewer-generated caption text layout.", fittingAnnotationRemedy),
+	FreeTextAppearanceMissing: message("annotation_fitting_free_text",
+		"The FreeText annotation on selected page {page} has no usable normal appearance; fitting cannot preserve its text layout.", fittingAnnotationRemedy),
+	InteractiveAreaCrossesFrame: message("annotation_fitting_interactive_area",
+		"An interactive annotation hit area on selected page {page} crosses the visible source boundary; fitting cannot preserve its clipped interaction region.", fittingAnnotationRemedy),
+	ArtworkCrossesFrame: message("annotation_fitting_artwork",
+		"An annotation without a usable normal appearance on selected page {page} crosses the visible source boundary; fitting cannot clip viewer-generated artwork or hit areas.", fittingAnnotationRemedy),
 }
+
+var (
+	fittingViewerDependence = message("fitting_annotation_viewer_dependence",
+		`Viewers can differ in the placement or orientation of the "{subtype}" annotation after fitting bakes page rotation.`,
+		"Use original page sizes to keep the source's viewer-dependent behavior.")
+	pdf20AnnotationAppearance = message("pdf20_annotation_appearance",
+		`The PDF 2.0 {subtype} annotation requires an appearance dictionary (AP); source "{source}" requires PDF 2.0 output.`,
+		"Supply complete annotation appearances or assemble the affected source separately.")
+)
 
 // FittingAnnotationRefusal owns each complete product sentence and remedy.
 func FittingAnnotationRefusal(issue AnnotationIssue) Explanation {
-	var text string
-	switch issue.Kind {
-	case RotatedAppearanceMissing:
-		text = fmt.Sprintf("Selected page %d NoRotate annotation has no usable normal appearance; baking rotation cannot preserve viewer-generated bounds and pivot. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case TextIconAppearanceMissing:
-		text = fmt.Sprintf("Selected page %d Text icon has no usable normal appearance; its rectangle does not bound the viewer-generated icon, so fitting cannot preserve source clipping. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case CaretAppearanceMissing:
-		text = fmt.Sprintf("Selected page %d Caret has no usable normal appearance; fitting cannot preserve its viewer-generated symbol through rectangle and inset changes alone. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case CaptionedLineAppearanceMissing:
-		text = fmt.Sprintf("Selected page %d captioned Line has no usable normal appearance; fitting cannot preserve viewer-generated caption text layout. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case FreeTextAppearanceMissing:
-		text = fmt.Sprintf("Selected page %d FreeText has no usable normal appearance; fitting cannot preserve its text layout. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case InteractiveAreaCrossesFrame:
-		text = fmt.Sprintf("Selected page %d Interactive annotation hit area crosses the visible source boundary; fitting cannot preserve its clipped interaction region. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case ArtworkCrossesFrame:
-		text = fmt.Sprintf("Selected page %d annotation without a usable normal appearance crosses the visible source boundary; fitting cannot clip viewer-generated artwork or hit areas. Supply complete normal appearances and keep interactive hit areas inside the source frame, or use original page sizes.", issue.Page)
-	case NoAnnotationIssue, PDF20AppearanceMissing:
+	m, ok := fittingAnnotation[issue.Kind]
+	if !ok {
 		panic("not a fitting incompatibility")
-	default:
-		panic("unknown annotation incompatibility")
 	}
-	return explain("annotation_fitting", text, strconv.Itoa(int(issue.Kind)), strconv.Itoa(issue.Page), issue.Subtype)
+	return m.say(Number("page", int64(issue.Page)))
 }
 
 // FittingAnnotationViewerDependence describes the NoRotate portability advisory.
 func FittingAnnotationViewerDependence(subtype string) Explanation {
-	return explain("fitting_annotation_viewer_dependence", fmt.Sprintf(
-		"Use original page sizes to keep the source's viewer-dependent behavior, since viewers can differ in the placement or orientation of the %s annotation after fitting bakes page rotation.",
-		strconv.QuoteToASCII(subtype)), subtype)
+	return fittingViewerDependence.say(Text("subtype", subtype))
 }
 
 // PDF20AnnotationRefusal owns the output-version incompatibility explanation.
@@ -78,5 +81,5 @@ func PDF20AnnotationRefusal(issue AnnotationIssue, versionSource string) Explana
 	if issue.Kind != PDF20AppearanceMissing {
 		panic("not a PDF 2.0 appearance incompatibility")
 	}
-	return explain("pdf20_annotation_appearance", fmt.Sprintf("PDF 2.0 %s annotation requires an appearance dictionary (AP); source %q requires PDF 2.0 output. Supply complete annotation appearances or assemble the affected source separately.", issue.Subtype, versionSource), issue.Subtype, versionSource)
+	return pdf20AnnotationAppearance.say(Text("subtype", issue.Subtype), Text("source", versionSource))
 }

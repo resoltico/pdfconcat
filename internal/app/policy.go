@@ -23,13 +23,9 @@ func resolvePolicies(a pdf.Assembly, predict bool) []diag.Diagnostic {
 			d.Identity.Phase = "source_compatibility"
 			ds = append(ds, d)
 		}
-		if a.Structure != packet.StructureDiscard && p.Occurrence.Facts.HasUncoveredContent {
-			add(diag.SourceStructurePartial, diag.RetainedSourceContentHasIncompleteStructuralCoveragePreservationDoesNot())
-			ds[len(ds)-1].PDFLocation = p.Occurrence.Facts.UncoveredLocation
-		}
 		if f.HasFields {
 			if predict && i > 0 {
-				add(diag.FormFieldsRenamed, diag.PredictedPdfcpuMayNamespaceThisLaterFormIncludingDistinctNames())
+				add(diag.FormFieldsRenamed, diag.FieldNamespacingPredicted())
 				ds[len(ds)-1].PDFLocation = f.FieldCollectionLocation
 				diag.AttachEvidence(&ds[len(ds)-1], diag.PredictedFieldScopeEvidence())
 			}
@@ -37,7 +33,7 @@ func resolvePolicies(a pdf.Assembly, predict bool) []diag.Diagnostic {
 		for _, name := range p.Occurrence.Facts.DestNames {
 			if predict && names[name] {
 				for _, location := range p.Occurrence.Facts.DestinationLocations[name] {
-					add(diag.DestinationsRenamed, diag.PredictedCollidingDestinationNamesWillBeRenamedForAffectedOccurrences())
+					add(diag.DestinationsRenamed, diag.DestinationRenamesPredicted())
 					loc := location
 					ds[len(ds)-1].PDFLocation = &loc
 					diag.AttachEvidence(&ds[len(ds)-1], diag.DestinationCollisionEvidence(name))
@@ -45,6 +41,27 @@ func resolvePolicies(a pdf.Assembly, predict bool) []diag.Diagnostic {
 			}
 			names[name] = true
 		}
+	}
+	return ds
+}
+
+// partialCoverage explains which retained sources leave a partially covered
+// packet incomplete. A packet without any structure has coverage none, a
+// fact the result states once, so its sources are not warned about.
+func partialCoverage(a pdf.Assembly) []diag.Diagnostic {
+	if expectedStructureCoverage(a) != "partial" {
+		return nil
+	}
+	var ds []diag.Diagnostic
+	for _, p := range a.Parts {
+		if p.Kind != packet.PartSource || !p.Occurrence.Facts.HasUncoveredContent {
+			continue
+		}
+		d := diag.Report(diag.SourceStructurePartial, diag.StructureCoveragePartial(), p.Ref)
+		d.File = p.Source
+		d.Identity.Phase = "source_compatibility"
+		d.PDFLocation = p.Occurrence.Facts.UncoveredLocation
+		ds = append(ds, d)
 	}
 	return ds
 }

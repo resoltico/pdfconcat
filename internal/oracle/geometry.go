@@ -46,7 +46,7 @@ func (d *Document) renderInto(dir string, number int) (image.Image, error) {
 	prefix := filepath.Join(dir, "page")
 	pageArg := strconv.Itoa(number)
 
-	_, stderr, err := run(d.tools.PDFToPPM, "-r", "72", "-cropbox", "-f", pageArg, "-l", pageArg, "-png", d.Path, prefix)
+	_, stderr, err := d.tools.run(d.tools.PDFToPPM, "-r", "72", "-cropbox", "-f", pageArg, "-l", pageArg, "-png", d.Path, prefix)
 	if err != nil {
 		return nil, fmt.Errorf("pdftoppm page %d: %w: %s", number, err, stderr)
 	}

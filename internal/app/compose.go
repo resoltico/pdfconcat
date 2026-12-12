@@ -108,6 +108,7 @@ func composePacket(c context.Context, j packet.Plan, inspected *inspection, oper
 		}
 	}
 	out.diagnostics = append(out.diagnostics, bindComposition(out.assembly.Parts, prepared, !hasErrors(out.diagnostics))...)
+	out.diagnostics = append(out.diagnostics, partialCoverage(out.assembly)...)
 	if !hasErrors(out.diagnostics) {
 		out.assembly.Coverage = expectedStructureCoverage(out.assembly)
 	}
@@ -162,7 +163,7 @@ func expectedStructureCoverage(a pdf.Assembly) string {
 
 func bindComposition(parts []pdf.Part, prepared []compose.PreparedPart, complete bool) []diag.Diagnostic {
 	failure := func() []diag.Diagnostic {
-		return []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.CompositionFactsDoNotMatchTheirOwningParts())}
+		return []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.CompositionFactsMismatch())}
 	}
 	if len(parts) != len(prepared) {
 		return failure()

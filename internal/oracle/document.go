@@ -107,7 +107,7 @@ func Load(tools Tools, path string) (*Document, error) {
 		doc.pages = append(doc.pages, page.Object)
 	}
 
-	text, _, err := run(tools.PDFToText, "-layout", path, "-")
+	text, _, err := tools.run(tools.PDFToText, "-layout", path, "-")
 	if err != nil {
 		return nil, fmt.Errorf("pdftotext %s: %w", path, err)
 	}
@@ -123,7 +123,7 @@ func Load(tools Tools, path string) (*Document, error) {
 // QPDFJSON returns the independent parser's complete object/page dump without interpreting it.
 // Tests can inspect serialized geometry and action graphs beyond the standard expectation checks.
 func QPDFJSON(tools Tools, path string) ([]byte, error) {
-	stdout, stderr, err := run(tools.QPDF, "--json=2", path)
+	stdout, stderr, err := tools.run(tools.QPDF, "--json=2", path)
 	if err != nil && exitCode(err) != qpdfWarningsExit {
 		return nil, fmt.Errorf("qpdf --json=2 %s: %w: %s", path, err, stderr)
 	}
@@ -228,7 +228,7 @@ func (d *Document) FittingForm(page int) (map[string]any, error) {
 			return nil, fmt.Errorf("page %d Contents is not a stream reference", page)
 		}
 		object := strings.ReplaceAll(strings.TrimSuffix(ref, " R"), " ", ",")
-		data, _, err := run(d.tools.QPDF, "--show-object="+object, "--filtered-stream-data", d.Path)
+		data, _, err := d.tools.run(d.tools.QPDF, "--show-object="+object, "--filtered-stream-data", d.Path)
 		if err != nil {
 			return nil, err
 		}
@@ -265,7 +265,7 @@ func (d *Document) FirstLine(number int) string {
 // RawTexts extracts without Poppler's physical-layout spacing heuristic. This preserves explicit
 // spaces in very small text, which -layout may infer away despite the PDF's correct text mapping.
 func (d *Document) RawTexts() ([]string, error) {
-	text, _, err := run(d.tools.PDFToText, "-raw", d.Path, "-")
+	text, _, err := d.tools.run(d.tools.PDFToText, "-raw", d.Path, "-")
 	if err != nil {
 		return nil, fmt.Errorf("extract raw text: %w", err)
 	}

@@ -108,11 +108,17 @@ func (f Roles) inspectTarget(path string, role packet.DestinationRole, preflight
 		return pathEntry{}, nil
 	}
 	facts := packet.DestinationFacts{Path: path, Role: role, Overwrite: f.Overwrite, InputsKnown: f.InputsKnown}
+	if err := ValidateDestination(path); err != nil {
+		facts.Unusable = err
+		return pathEntry{}, packet.CheckDestination(facts)
+	}
 	parent := filepath.Dir(path)
 	dir, err := os.Stat(parent)
 	switch {
 	case missingEntry(err) || err == nil && !dir.IsDir():
 		facts.InvalidParent = parent
+	case isUserCause(err):
+		facts.Unusable = Classify(err)
 	case err != nil:
 		facts.InspectionFailure = err.Error()
 	}
@@ -120,10 +126,15 @@ func (f Roles) inspectTarget(path string, role packet.DestinationRole, preflight
 		return pathEntry{}, packet.CheckDestination(facts)
 	}
 	info, err := os.Lstat(path)
-	if err == nil {
+	switch {
+	case err == nil:
 		facts.Exists = true
 		facts.Regular = info.Mode().IsRegular()
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	case errors.Is(err, fs.ErrNotExist):
+	case isUserCause(err):
+		facts.Unusable = Classify(err)
+		return pathEntry{}, packet.CheckDestination(facts)
+	default:
 		facts.InspectionFailure = err.Error()
 	}
 	if facts.Exists && !facts.Regular {
@@ -161,7 +172,20 @@ func (f Roles) inspectTarget(path string, role packet.DestinationRole, preflight
 			break
 		}
 	}
+	if facts.AliasedInput == "" && facts.IdentityFailure == "" && facts.Exists && facts.Regular && packet.MayReplace(role, f.Overwrite, f.InputsKnown) {
+		// Publication remains the authority; this only spares the work of a
+		// build whose destination is already known to refuse replacement.
+		if err := replaceable(path, info); err != nil {
+			facts.Unusable = Classify(err)
+		}
+	}
 	return target, packet.CheckDestination(facts)
+}
+
+// isUserCause reports a native failure the user can correct.
+func isUserCause(err error) bool {
+	var classified *diag.PathError
+	return errors.As(Classify(err), &classified)
 }
 
 func missingEntry(err error) bool {

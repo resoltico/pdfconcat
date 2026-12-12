@@ -6,22 +6,28 @@ package files
 import (
 	"errors"
 	"os"
-
-	"golang.org/x/sys/windows"
+	"syscall"
 )
 
+// renameNoReplace renames the stage to its sibling target with MoveFileW,
+// which refuses an existing target. Its cross-volume copy never applies
+// because the stage and the target share a directory.
 func renameNoReplace(from, to string) error {
-	a, err := windows.UTF16PtrFromString(from)
+	a, err := syscall.UTF16PtrFromString(from)
 	if err != nil {
 		return err
 	}
-	b, err := windows.UTF16PtrFromString(to)
+	b, err := syscall.UTF16PtrFromString(to)
 	if err != nil {
 		return err
 	}
-	return windows.MoveFileEx(a, b, 0)
+	return syscall.MoveFile(a, b)
 }
 func unsupportedRename(err error) bool {
-	return errors.Is(err, windows.ERROR_NOT_SUPPORTED) || errors.Is(err, windows.ERROR_INVALID_PARAMETER) || errors.Is(err, windows.ERROR_CALL_NOT_IMPLEMENTED)
+	return errors.Is(err, errNotSupported) || errors.Is(err, errInvalidParameter) || errors.Is(err, errCallNotImplemented)
 }
+
+// unsupportedLink reports a file system without hard links.
+func unsupportedLink(err error) bool { return unsupportedRename(err) }
+
 func syncDirectory(*os.Root) error { return nil }

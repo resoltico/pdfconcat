@@ -28,7 +28,7 @@ func VerifyAssembly(c context.Context, data []byte, expected int64, a Assembly) 
 // VerifyReader checks the staged output against the assembly and its navigation.
 func (built Assembled) VerifyReader(c context.Context, reader io.ReadSeeker, expected int64, a Assembly) error {
 	if built.navigation == nil {
-		return refuse(diag.OutputInvalid, diag.TheComposedPDFCouldNotBeVerified())
+		return refuse(diag.OutputInvalid, diag.OutputUnverifiable())
 	}
 	return verify(c, reader, expected, &a, built.navigation, built.strictLayerPages, built.signatures)
 }

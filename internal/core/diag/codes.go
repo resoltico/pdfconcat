@@ -130,6 +130,7 @@ type Diagnostic struct {
 	Severity         Severity
 	Code             Code
 	Message          string
+	Remedy           string
 	Detail           string
 	PDFLocation      *PDFLocation
 	File             string
@@ -158,7 +159,7 @@ var (
 	SourceRelativeActionContext         = define("source_relative_action_context", Warning, NoClass, "a retained relative external action can resolve differently at the packet location")
 	SourceURIBaseRemoved                = define("source_uri_base_removed", Warning, NoClass, "source URI Base is removed; retained relative actions may resolve differently")
 	OutputRequired                      = define("output_required", Error, Invalid, "build requires an output destination")
-	PlanUnreadable                      = define("plan_unreadable", Error, Failed, "plan file or stdin could not be read")
+	PlanUnreadable                      = define("plan_unreadable", Error, Failed, "plan file or stdin could not be read for a reason other than the path")
 	PlanTooLarge                        = define("plan_too_large", Error, Invalid, "plan exceeds 64 MiB")
 	PlanSyntax                          = define("plan_syntax", Error, Invalid, "not one valid JSON object in UTF-8 (incl. trailing data, invalid UTF-8, comments)")
 	PlanVersionUnsupported              = define("plan_version_unsupported", Error, Invalid, "required plan version is missing or unsupported")
@@ -169,7 +170,7 @@ var (
 	PlanValue                           = define("plan_value", Error, Invalid, "value outside its grammar or range (length, colour, size, anchor, count, \u2026)")
 	PlanItemShape                       = define("plan_item_shape", Error, Invalid, "an item object without exactly one supported source, page, group or contents shape")
 	PlanLimit                           = define("plan_limit", Error, Invalid, "nesting, entries, count, authored text or total generated pages over the limit")
-	PathInvalid                         = define("path_invalid", Error, Invalid, "empty path, NUL, Windows drive-relative (`C:x`) or rooted-without-drive (`\\x`)")
+	PathInvalid                         = define("path_invalid", Error, Invalid, "empty path, NUL, Windows drive-relative (`C:x`), rooted-without-drive (`\\x`), disallowed character, stream syntax (`name:stream`) or overlong name; for destinations also a trailing dot or space or a device name")
 	OutputExists                        = define("output_exists", Error, Invalid, "output exists and replacement was not authorized")
 	ReportExists                        = define("report_exists", Error, Invalid, "report exists and replacement was not authorized, or plan inputs are unknown")
 	OutputParentInvalid                 = define("output_parent_invalid", Error, Invalid, "output parent is absent or is not a directory")
@@ -179,7 +180,7 @@ var (
 	OutputIsInput                       = define("output_is_input", Error, Invalid, "output is (or aliases) a plan, font or source file")
 	ReportIsInput                       = define("report_is_input", Error, Invalid, "report is (or aliases) an input")
 	ReportIsOutput                      = define("report_is_output", Error, Invalid, "report and output are the same file")
-	FontUnreadable                      = define("font_unreadable", Error, Failed, "font file could not be read")
+	FontUnreadable                      = define("font_unreadable", Error, Failed, "font file could not be read for a reason other than the path")
 	FontInvalid                         = define("font_invalid", Error, Invalid, "unsupported/damaged static TrueType or CFF1 font, or unsafe PostScript name")
 	FontNotEmbeddable                   = define("font_not_embeddable", Error, Invalid, "`OS/2.fsType` forbids embedding")
 	TextUnsupportedCharacter            = define("text_unsupported_character", Error, Invalid, "character outside the accepted scripts, right-to-left, control or format character")
@@ -189,17 +190,18 @@ var (
 	PageSizeTooLarge                    = define("page_size_too_large", Error, Invalid, "inherited size above 14,400 pt; give an explicit size")
 	SourceUnreadable                    = define("source_unreadable", Error, Failed, "source read or temporary snapshot I/O failed")
 	SourceChanged                       = define("source_changed", Error, Failed, "source bytes or readability at assembly differ from inspection")
-	SourceStructurePartial              = define("source_structure_partial", Warning, "", "retained source content has incomplete structural coverage")
+	SourceStructurePartial              = define("source_structure_partial", Warning, "", "retained source content leaves a partially covered packet incomplete")
 	SourceNotPDF                        = define("source_not_pdf", Error, Invalid, "source has no recognizable PDF header")
-	SourceInputInvalid                  = define("source_input_invalid", Error, Invalid, "source input is absent, denied or nonregular")
-	PlanInputInvalid                    = define("plan_input_invalid", Error, Invalid, "plan input is absent, denied or nonregular")
-	FontInputInvalid                    = define("font_input_invalid", Error, Invalid, "font input is absent, denied or nonregular")
+	SourceInputInvalid                  = define("source_input_invalid", Error, Invalid, "source input is absent, denied, in use or nonregular")
+	PlanInputInvalid                    = define("plan_input_invalid", Error, Invalid, "plan input is absent, denied, in use or nonregular")
+	FontInputInvalid                    = define("font_input_invalid", Error, Invalid, "font input is absent, denied, in use or nonregular")
 	SourceXRefEntryIgnored              = define("source_xref_entry_ignored", Warning, NoClass, "unreferenced zero-offset classic xref entry ignored without changing original source bytes")
 	SourceInvalid                       = define("source_invalid", Error, Invalid, "PDF parsing or validation failed")
 	SourceUnsupported                   = define("source_unsupported", Error, Invalid, "source structure cannot be composed with the supported fidelity guarantees")
 	SourceProcessingFailed              = define("source_processing_failed", Error, Failed, "unexpected inspection or PDF backend failure, including a recovered panic")
+	SourceVersionRaised                 = define("source_version_raised", Warning, NoClass, "source uses keys of a later PDF version than it declares; it is read, and the output written, at that version")
 	SourceValidationNotice              = define("source_validation_notice", Warning, NoClass, "backend compatibility notice; skipped validation does not establish content removal")
-	SourceViewerSettingsRemoved         = define("source_viewer_settings_removed", Warning, NoClass, "source catalog PageLayout, PageMode or ViewerPreferences removed before validation")
+	SourceViewerSettingsRemoved         = define("source_viewer_settings_removed", Warning, NoClass, "source catalog PageLayout, PageMode or ViewerPreferences with a non-default value removed before validation")
 	SourceDamaged                       = define("source_damaged", Error, Invalid, "broken page tree, missing/malformed content streams, or validation changing page order or encoded contents")
 	SourceEncrypted                     = define("source_encrypted", Error, Invalid, "encrypted, including empty-password encryption")
 	SourceSignatureDiscardUnsupported   = define("source_signature_discard_unsupported", Error, Invalid, "signature state cannot be discarded with proved ownership and appearance fidelity")
@@ -241,10 +243,13 @@ var (
 	SourcePageLabelsRemoved        = define("source_page_labels_removed", Warning, NoClass, "page labels removed")
 	SourceOutputIntentsRemoved     = define("source_output_intents_removed", Warning, NoClass, "output intents removed; output makes no PDF/A or PDF/X claim")
 	SourceDocumentActionsRemoved   = define("source_document_actions_removed", Warning, NoClass, "`/OpenAction`, catalog `/AA` or document JavaScript removed")
+	SourceActiveContentRemoved     = define("source_active_content_removed", Warning, NoClass, "JavaScript, Launch, ImportData, RichMediaExecute or scripted Rendition action removed from retained pages, annotations, fields or outlines")
 	SourceAttachmentsRemoved       = define("source_attachments_removed", Warning, NoClass, "embedded-files name tree or catalog `/AF` removed (page attachments remain)")
 	WorkingDirectoryUnavailable    = define("working_directory_unavailable", Error, Failed, "The process working directory could not be determined")
 	OutputInspectionFailed         = define("output_inspection_failed", Error, Failed, "The output destination could not be inspected")
 	ReportInspectionFailed         = define("report_inspection_failed", Error, Failed, "The report destination could not be inspected")
+	OutputUnavailable              = define("output_unavailable", Error, Invalid, "the existing output is read-only, open in another program, or access to it or its folder is denied")
+	ReportUnavailable              = define("report_unavailable", Error, Invalid, "the existing report is read-only, open in another program, or access to it or its folder is denied")
 )
 
 var (
@@ -268,8 +273,8 @@ var SourceRedundantExtGStateType = define("source_redundant_extgstate_type", War
 var SourceRepeatedTrailerInfoRemoved = define("source_repeated_trailer_info_removed", Warning, NoClass,
 	"all repeated Info entries omitted from a single classic source trailer")
 
-// New constructs a diagnostic using its fixed registry severity.
-func New(code Code, message string, items ...string) Diagnostic {
+// newDiagnostic constructs a diagnostic using its fixed registry severity.
+func newDiagnostic(code Code, message string, items ...string) Diagnostic {
 	definition := code.definition
 	if definition == nil {
 		panic("undefined diagnostic: " + code.String())

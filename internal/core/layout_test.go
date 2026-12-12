@@ -6,6 +6,8 @@ package packet
 import (
 	"math"
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -27,12 +29,12 @@ func TestValueGrammars(t *testing.T) {
 			t.Errorf("accepted length %q", s)
 		}
 	}
-	for _, s := range []string{"A3", "A4", "A5", "B4", "B5", "Letter", "Legal", "Tabloid", "1x14400pt", "297x210mm", "inherit"} {
+	for _, s := range []string{"A3", "A4", "a4", "A0", "a10", "B10", "b7", "LETTER", "legal", "TaBloid", "1x14400pt", "297x210mm", "inherit"} {
 		if _, err := ParseSize(s, true); err != nil {
 			t.Errorf("size %q: %v", s, err)
 		}
 	}
-	for _, s := range []string{"a4", "0x1", "1x14400.1", "A4P", "1 x 2", "inherit"} {
+	for _, s := range []string{"A11", "B11", "C4", "A", "0x1", "1x14400.1", "A4P", "1 x 2", "inherit"} {
 		if _, err := ParseSize(s, false); err == nil {
 			t.Errorf("accepted size %q", s)
 		}
@@ -83,7 +85,7 @@ func TestResolveCanvasesAndRanges(t *testing.T) {
 		t.Fatalf("fit %+v %+v", layout, ds)
 	}
 	_, ds = resolvePacket(newPlan("", nil, nil, PageStyle{}, []Item{&PageItem{Style: inherited, Count: 1}}), nil, 0)
-	if len(ds) != 1 || ds[0].Code != diag.PageSizeRequired || !strings.Contains(ds[0].Message, "explicit page size") || !strings.Contains(ds[0].Message, "fitting size") {
+	if len(ds) != 1 || ds[0].Code != diag.PageSizeRequired || !strings.Contains(ds[0].Remedy, "explicit page size") || !strings.Contains(ds[0].Remedy, "fitting size") {
 		t.Fatal(ds)
 	}
 	facts["source"] = SourceFacts{Pages: 1, FirstSize: Size{Width: 14401, Height: 300}, LastSize: b}
@@ -214,7 +216,7 @@ func TestPaddingUsesPreviousPhysicalSheetWhileOtherPagesUseSourceNeighbor(t *tes
 	facts["source"] = SourceFacts{Pages: 1, FirstSize: sourceSize, LastSize: Size{Width: .5, Height: 200}}
 	j = newPlan("", nil, nil, PageStyle{}, []Item{&SourceItem{Ref: "source", Path: "input"}, &GroupItem{Ref: "boundary", StartOn: "odd", Items: []Item{explicitPage("body", sourceSize, 1)}}})
 	layout, ds := resolvePacket(newPlan(j.Output(), j.Fitting(), j.PageNumbers(), j.PageDefaults(), j.Items()), facts, 0)
-	if len(ds) != 1 || ds[0].Items[0] != "boundary" || !strings.Contains(ds[0].Message, "fit") || len(layout.Parts) != 0 {
+	if len(ds) != 1 || ds[0].Items[0] != "boundary" || !strings.Contains(ds[0].Remedy, "Fit") || len(layout.Parts) != 0 {
 		t.Fatalf("unusable parity canvas: %+v %+v", layout, ds)
 	}
 }
@@ -296,5 +298,42 @@ func TestMissingInspectionFactsAreNotMalformedDeclarations(t *testing.T) {
 	_, ds := Resolve(plan, nil, 0)
 	if len(ds) != 1 || ds[0].Code != diag.SourceProcessingFailed || diag.Outcome(ds) != diag.StatusFailed {
 		t.Fatalf("missing inspection data became invalid input: %+v", ds)
+	}
+}
+
+// ISO 216 halves each size across its longer side, rounding down to whole
+// millimetres; A0 is about one square metre and B0 one metre wide.
+func TestPaperTableFollowsISO216(t *testing.T) {
+	mm := func(points float64) float64 { return math.Round(points * 25.4 / 72) }
+	for _, series := range []string{"A", "B"} {
+		for n := range 10 {
+			larger, ok1 := PaperSize(series + strconv.Itoa(n))
+			smaller, ok2 := PaperSize(series + strconv.Itoa(n+1))
+			if !ok1 || !ok2 || mm(smaller.Height) != mm(larger.Width) || mm(smaller.Width) != math.Floor(mm(larger.Height)/2) {
+				t.Errorf("%s%d→%s%d: %v %v", series, n, series, n+1, larger, smaller)
+			}
+		}
+	}
+	if a0, _ := PaperSize("A0"); math.Abs(mm(a0.Width)*mm(a0.Height)-1e6) > 1e4 {
+		t.Errorf("A0 area %v", a0)
+	}
+	if b0, _ := PaperSize("B0"); mm(b0.Width) != 1000 {
+		t.Errorf("B0 width %v", b0)
+	}
+}
+
+// The plan schema's pattern accepts exactly the names PaperSize accepts.
+func TestPaperNamePatternMatchesTable(t *testing.T) {
+	pattern := regexp.MustCompile(PaperNamePattern())
+	for _, name := range []string{"a4", "A10", "b0", "letter", "LEGAL", "tabloid"} {
+		if !pattern.MatchString(name) {
+			t.Errorf("pattern refused %q", name)
+		}
+	}
+	for _, name := range []string{"A11", "C4", "A4 ", "Letters", "a"} {
+		_, known := PaperSize(name)
+		if pattern.MatchString(name) || known {
+			t.Errorf("accepted %q", name)
+		}
 	}
 }

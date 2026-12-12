@@ -39,7 +39,7 @@ func InspectReader(c context.Context, reader io.ReadSeeker, digest [32]byte, siz
 		facts.SHA256 = digest
 		facts.Bytes = size
 		if value := recover(); value != nil {
-			d := diag.Report(diag.SourceProcessingFailed, diag.ThePDFBackendFailedUnexpectedly())
+			d := diag.Report(diag.SourceProcessingFailed, diag.BackendFailed())
 			d.Detail = fmt.Sprint(value)
 			ds = append(ds, d)
 		}
@@ -71,10 +71,10 @@ func InspectReader(c context.Context, reader io.ReadSeeker, digest [32]byte, siz
 		}
 		if !reported {
 			code := diag.SourceStructureOrphaned
-			message := diag.UnboundMarkedContentIDsSupplyNoHierarchyMeaningfulSourceContent()
+			message := diag.UnboundMarkedContent()
 			if policy == packet.StructureDiscard {
 				code = diag.SourceStructureRemoved
-				message = diag.UnboundSourceMarkedContentIDsAreIgnoredByExplicitStructure()
+				message = diag.UnboundMarkedContentIgnored()
 			}
 			d := diag.Report(code, message)
 			d.PDFLocation = facts.UnboundMCIDLocation
@@ -104,7 +104,7 @@ func InspectReader(c context.Context, reader io.ReadSeeker, digest [32]byte, siz
 		}
 		ranges, err := selectionRanges(request.Pages, s.PageCount)
 		if err == nil && !wholeSelection(ranges, s.PageCount) && (facts.HasFields || facts.HasWidgets) {
-			err = refuse(diag.SourceSelectionFormUnsupported, diag.PartialSelectionOfSourcesContainingFormFieldsOrWidgetsIs())
+			err = refuse(diag.SourceSelectionFormUnsupported, diag.PartialSelectionWithForms())
 		}
 		var key analysisKey
 		var fitting *packet.FitPolicy
@@ -246,12 +246,12 @@ func selectionRanges(ranges []packet.PageRange, count int) ([]packet.PageRange, 
 	normalized := []packet.PageRange{}
 	for _, span := range ranges {
 		if span.First < 1 || span.Last < span.First || span.Last > count {
-			return nil, refuse(diag.SourceSelectionOutOfRange, diag.SelectedRangeDDIsOutsideTheSourceSD(int64(span.First), int64(span.Last), int64(count)))
+			return nil, refuse(diag.SourceSelectionOutOfRange, diag.SelectedRangeOutsideSource(int64(span.First), int64(span.Last), int64(count)))
 		}
 		if len(normalized) > 0 {
 			last := &normalized[len(normalized)-1]
 			if span.First <= last.Last {
-				return nil, refuse(diag.SourceSelectionOutOfRange, diag.SelectedRangesMustBeAscendingAndDisjoint())
+				return nil, refuse(diag.SourceSelectionOutOfRange, diag.SelectedRangesOrder())
 			}
 			if span.First == last.Last+1 {
 				last.Last = span.Last

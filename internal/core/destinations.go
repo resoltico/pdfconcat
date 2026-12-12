@@ -4,8 +4,6 @@
 package packet
 
 import (
-	"fmt"
-
 	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
@@ -29,6 +27,9 @@ type DestinationFacts struct {
 	Path                                                            string
 	Exists, Regular, Overwrite, InputsKnown                         bool
 	InvalidParent, AliasedInput, InspectionFailure, IdentityFailure string
+	// Unusable is a classified path failure: refused grammar, or an existing
+	// destination the adapter observed cannot be replaced.
+	Unusable error
 }
 
 // CheckDestination applies product refusal rules to explicit observed facts.
@@ -41,43 +42,48 @@ func CheckDestination(f DestinationFacts) []diag.Diagnostic {
 		notRegular, isInput, inspection, parentInvalid = diag.ReportNotRegular, diag.ReportIsInput, diag.ReportInspectionFailed, diag.ReportParentInvalid
 	}
 	var ds []diag.Diagnostic
-	add := func(code diag.Code, message string) {
-		d := diag.New(code, message)
+	add := func(code diag.Code, e diag.Explanation) {
+		d := diag.Report(code, e)
 		d.File = f.Path
 		ds = append(ds, d)
 	}
+	role := diag.OutputPath
+	if f.Role == ReportDestination {
+		role = diag.ReportPath
+	}
 	switch {
+	case f.Unusable != nil:
+		ds = append(ds, diag.PathFailure(role, inspection, f.Unusable, f.Path))
 	case f.Exists && !f.Regular:
-		add(notRegular, "Destination must be a regular file. Choose a different path.")
+		add(notRegular, diag.DestinationNotRegular())
 	case f.InvalidParent != "":
-		add(parentInvalid, fmt.Sprintf("Destination parent %q must be an existing directory. Choose an existing directory or create it.", f.InvalidParent))
+		add(parentInvalid, diag.DestinationParentInvalid(f.InvalidParent))
 	case !f.Exists && f.InspectionFailure != "":
-		add(inspection, "Cannot inspect destination: "+f.InspectionFailure)
+		add(inspection, diag.PublicationInspectionFailure(f.InspectionFailure))
 	case f.IdentityFailure != "":
-		add(inspection, f.IdentityFailure)
+		add(inspection, diag.DestinationIdentityUnavailable().WithDetail(f.IdentityFailure))
 	case f.AliasedInput != "":
-		add(isInput, fmt.Sprintf("Destination must use a distinct file from input %q. Choose a different filename or directory.", f.AliasedInput))
+		add(isInput, diag.DestinationIsInput(f.AliasedInput))
 	case f.Exists && !MayReplace(f.Role, f.Overwrite, f.InputsKnown):
-		ds = append(ds, destinationExists(f.Role, f.Path, f.InputsKnown,
-			"Destination exists. Choose a new path or use --overwrite to authorize replacement."))
+		ds = append(ds, destinationExists(f.Role, f.Path, f.InputsKnown, diag.DestinationExists()))
 	}
 	return ds
 }
 
 // PublicationDestinationExists explains occupancy proved by atomic no-replace.
 func PublicationDestinationExists(role DestinationRole, path string, inputsKnown bool) diag.Diagnostic {
-	return destinationExists(role, path, inputsKnown, "Destination already exists. Choose a new path.")
+	return destinationExists(role, path, inputsKnown, diag.DestinationPublishedExists())
 }
 
-func destinationExists(role DestinationRole, path string, inputsKnown bool, message string) diag.Diagnostic {
+func destinationExists(role DestinationRole, path string, inputsKnown bool, e diag.Explanation) diag.Diagnostic {
 	code := diag.OutputExists
 	if role == ReportDestination {
 		code = diag.ReportExists
 		if !inputsKnown {
-			message = "Report destination exists and the plan inputs are unknown. Choose a new report path."
+			e = diag.ReportExistsInputsUnknown()
 		}
 	}
-	d := diag.New(code, message)
+	d := diag.Report(code, e)
 	d.File = path
 	return d
 }
@@ -87,7 +93,7 @@ func CheckReportSeparation(same bool, path string) []diag.Diagnostic {
 	if !same {
 		return nil
 	}
-	d := diag.Report(diag.ReportIsOutput, diag.ReportAndOutputMustBeDifferentFiles())
+	d := diag.Report(diag.ReportIsOutput, diag.ReportSameAsOutput())
 	d.File = path
 	return []diag.Diagnostic{d}
 }

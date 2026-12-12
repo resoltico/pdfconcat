@@ -150,7 +150,7 @@ type navigationChange struct {
 }
 
 func (n navigationChange) diagnostic() diag.Diagnostic {
-	return sourceWarning(diag.SourceNavigationRemoved, diag.NavigationTargetsOmittedFromThisSourceOccurrenceWereRemoved(), diag.NavigationEvidence(n.name, int64(n.target.ref.ObjectNumber.Value()), int64(n.target.ref.GenerationNumber.Value()), n.target.path, int64(n.targetPage), n.action, n.outline), n.site)
+	return sourceWarning(diag.SourceNavigationRemoved, diag.OmittedNavigationRemoved(), diag.NavigationEvidence(n.name, int64(n.target.ref.ObjectNumber.Value()), int64(n.target.ref.GenerationNumber.Value()), n.target.path, int64(n.targetPage), n.action, n.outline), n.site)
 }
 func (n navigationChange) key() string {
 	return n.site.describe() + fmt.Sprint("/", n.site.page, "/", n.targetPage, "/", n.name, "/", n.target.describe(), "/", n.action, "/", n.outline)

@@ -76,13 +76,13 @@ func TestFooterOverflowAdviceMatchesFailedPhysicalBounds(t *testing.T) {
 		margin       float64
 		want, absent []string
 	}{
-		{"lower", packet.Size{Width: 300, Height: 200}, 1, 0, []string{"below the physical page", "Increase page_numbers.margin to at least 2.277 pt"}, []string{"Decrease page_numbers.margin"}},
-		{"upper", packet.Size{Width: 300, Height: 20}, 1, 24, []string{"above the physical page", "Decrease page_numbers.margin to at most 10.019 pt"}, []string{"Increase page_numbers.margin"}},
-		{"width", packet.Size{Width: 5, Height: 200}, 1234567890, 24, []string{"width", "reduce page_numbers.size", "increase sheet width"}, []string{"Increase page_numbers.margin", "Decrease page_numbers.margin"}},
+		{"lower", packet.Size{Width: 300, Height: 200}, 1, 0, []string{"below the physical page", "Increase page_numbers.margin to at least 2.28 pt"}, []string{"Decrease page_numbers.margin"}},
+		{"upper", packet.Size{Width: 300, Height: 20}, 1, 24, []string{"above the physical page", "Decrease page_numbers.margin to at most 10.01 pt"}, []string{"Increase page_numbers.margin"}},
+		{"width", packet.Size{Width: 5, Height: 200}, 1234567890, 24, []string{"width", "Reduce page_numbers.size or increase the sheet width"}, []string{"Increase page_numbers.margin", "Decrease page_numbers.margin"}},
 		{"width and lower", packet.Size{Width: 5, Height: 200}, 1234567890, 0, []string{"width", "below the physical page", "Increase page_numbers.margin"}, nil},
-		{"short envelope with lower only", packet.Size{Width: 300, Height: 11}, 1, 0, []string{"below the physical page", "complete logical and ink envelope", "reduce page_numbers.size", "increase sheet height"}, []string{"Increase page_numbers.margin"}},
-		{"short envelope crossing both edges", packet.Size{Width: 300, Height: 5}, 1, 0, []string{"below and above the physical page", "complete logical and ink envelope", "reduce page_numbers.size", "increase sheet height"}, []string{"Increase page_numbers.margin"}},
-		{"width and both vertical edges", packet.Size{Width: 5, Height: 5}, 1234567890, 0, []string{"width", "below and above the physical page", "increase sheet width", "increase sheet height"}, nil},
+		{"short envelope with lower only", packet.Size{Width: 300, Height: 11}, 1, 0, []string{"below the physical page", "complete logical and ink envelope", "Reduce page_numbers.size or increase the sheet height"}, []string{"Increase page_numbers.margin"}},
+		{"short envelope crossing both edges", packet.Size{Width: 300, Height: 5}, 1, 0, []string{"below and above the physical page", "complete logical and ink envelope", "Reduce page_numbers.size or increase the sheet height"}, []string{"Increase page_numbers.margin"}},
+		{"width and both vertical edges", packet.Size{Width: 5, Height: 5}, 1234567890, 0, []string{"width", "below and above the physical page", "increase the sheet width", "increase the sheet height"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := checkNumberPlacement(digits, tc.size, tc.number, tc.margin)
@@ -93,15 +93,16 @@ func TestFooterOverflowAdviceMatchesFailedPhysicalBounds(t *testing.T) {
 			if diagnostic.Code != diag.TextOverflow {
 				t.Fatalf("overflow classification: %+v", diagnostic)
 			}
-			assertFooterMarginHintFits(t, digits, tc.size, tc.number, diagnostic.Message)
+			message := footerAdvice(diagnostic)
+			assertFooterMarginHintFits(t, digits, tc.size, tc.number, message)
 			for _, text := range tc.want {
-				if !strings.Contains(diagnostic.Message, text) {
-					t.Errorf("missing %q in %q", text, diagnostic.Message)
+				if !strings.Contains(message, text) {
+					t.Errorf("missing %q in %q", text, message)
 				}
 			}
 			for _, text := range tc.absent {
-				if strings.Contains(diagnostic.Message, text) {
-					t.Errorf("misleading %q in %q", text, diagnostic.Message)
+				if strings.Contains(message, text) {
+					t.Errorf("misleading %q in %q", text, message)
 				}
 			}
 		})
@@ -110,7 +111,7 @@ func TestFooterOverflowAdviceMatchesFailedPhysicalBounds(t *testing.T) {
 	for _, tc := range []struct {
 		size   packet.Size
 		margin float64
-	}{{packet.Size{Width: 300, Height: 200}, 2.277}, {packet.Size{Width: 300, Height: 20}, 10.019}} {
+	}{{packet.Size{Width: 300, Height: 200}, 2.28}, {packet.Size{Width: 300, Height: 20}, 10.01}} {
 		if err = checkNumberPlacement(digits, tc.size, 1, tc.margin); err != nil {
 			t.Fatalf("recommended margin %g did not fit: %v", tc.margin, err)
 		}
@@ -120,17 +121,12 @@ func TestFooterOverflowAdviceMatchesFailedPhysicalBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	tightSize := packet.Size{Width: 300, Height: tight.Top - tight.Bottom}
-	message := Diagnostic(checkNumberPlacement(tight, tightSize, 1, 0), "").Message
-	_, tail, found := strings.Cut(message, "Increase page_numbers.margin to at least ")
-	if !found {
+	// A tight interval either gets a verified two-decimal margin or the
+	// directional advice; it never gets a rounded bound that does not fit.
+	message := footerAdvice(Diagnostic(checkNumberPlacement(tight, tightSize, 1, 0), ""))
+	assertFooterMarginHintFits(t, tight, tightSize, 1, message)
+	if !strings.Contains(message, "Increase page_numbers.margin") {
 		t.Fatalf("missing tight-interval advice: %s", message)
-	}
-	var minimum float64
-	if _, err = fmt.Sscanf(tail, "%f", &minimum); err != nil {
-		t.Fatal(err)
-	}
-	if err = checkNumberPlacement(tight, tightSize, 1, minimum); err != nil {
-		t.Fatalf("rounded advice left the narrow usable interval: %g: %v", minimum, err)
 	}
 	if err = checkNumberPlacement(digits, packet.Size{Width: 300, Height: math.NaN()}, 1, 24); err == nil || Diagnostic(err, "").Code != diag.TextOverflow {
 		t.Fatalf("nonfinite physical height escaped the guard: %v", err)
@@ -174,9 +170,9 @@ func TestFooterAdviceOmitsNumericalBoundsThatFailExactContainment(t *testing.T) 
 			if err == nil {
 				t.Fatal("expected the initial margin to overflow")
 			}
-			message := Diagnostic(err, "").Message
+			message := footerAdvice(Diagnostic(err, ""))
 			assertFooterMarginHintFits(t, digits, size, 1, message)
-			if !strings.Contains(message, tc.direction+" page_numbers.margin.") || !strings.Contains(message, "reduce page_numbers.size or increase sheet height") {
+			if !strings.Contains(message, tc.direction+" page_numbers.margin.") || !strings.Contains(message, "reduce page_numbers.size or increase the sheet height") {
 				t.Fatalf("missing directional fallback: %s", message)
 			}
 			if strings.Contains(message, "to at least") || strings.Contains(message, "to at most") {
@@ -188,3 +184,6 @@ func TestFooterAdviceOmitsNumericalBoundsThatFailExactContainment(t *testing.T) 
 		})
 	}
 }
+
+// footerAdvice joins the finding's explanation and its remedy.
+func footerAdvice(d diag.Diagnostic) string { return d.Message + " " + d.Remedy }

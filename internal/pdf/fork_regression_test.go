@@ -8,7 +8,6 @@ import (
 	"compress/zlib"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -123,7 +122,7 @@ func TestModelNumericSerializationRoundTripsExactly(t *testing.T) {
 	tools := oracle.RequireTools(t)
 	d := pdffixture.WithBoxes("precision", pdffixture.PageBoxes{}, pdffixture.PageBoxes{Media: "[0 0 612.123456789012345 792]", UserUnit: "1.123456789012345"})
 	path := assembleSourceBytes(t, d.Bytes())
-	raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}

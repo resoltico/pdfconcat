@@ -33,25 +33,30 @@ func InvocationFailure(hint app.Operation, kind InvocationFaultKind, message, re
 	if hint != "" && hint != app.Check && hint != app.Build || !validInvocationText(message) || !validInvocationText(reference) {
 		return invalidInvocation(hint)
 	}
+	r := outcome.New(string(hint))
+	var d diag.Diagnostic
 	switch kind {
-	case UnknownCommand, UnknownOption, MissingValue, InvalidValue, Conflict, MissingInput, WorkingDirectoryUnavailable, PlanUnreadable, Interrupted:
-		r := outcome.New(string(hint))
+	case UnknownCommand, UnknownOption, MissingValue, InvalidValue, Conflict, MissingInput:
 		codes := map[InvocationFaultKind]diag.Code{
 			UnknownCommand: usageUnknownCommand, UnknownOption: usageUnknownOption,
 			MissingValue: usageMissingValue, InvalidValue: usageInvalidValue,
 			Conflict: usageConflict, MissingInput: usageMissingInput,
-			WorkingDirectoryUnavailable: diag.WorkingDirectoryUnavailable,
-			PlanUnreadable:              diag.PlanUnreadable, Interrupted: diag.Interrupted,
 		}
-		d := diag.New(codes[kind], message)
-		if reference != "" {
-			d.Items = []string{reference}
-		}
-		r.Diagnostics = []app.Diagnostic{d}
-		return r.Full()
+		d = diag.Boundary(codes[kind], message)
+	case WorkingDirectoryUnavailable:
+		d = diag.Report(diag.WorkingDirectoryUnavailable, diag.WorkingDirectoryFailure(message))
+	case PlanUnreadable:
+		d = diag.IOFailure(diag.PlanUnreadable, diag.IOCause{NativeDetail: message})
+	case Interrupted:
+		d = diag.Report(diag.Interrupted, diag.InterruptedFailure(message))
 	default:
 		return invalidInvocation(hint)
 	}
+	if reference != "" {
+		d.Items = []string{reference}
+	}
+	r.Diagnostics = []app.Diagnostic{d}
+	return r.Full()
 }
 
 func validInvocationText(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
@@ -60,7 +65,7 @@ func invalidInvocation(hint app.Operation) app.Result {
 		hint = ""
 	}
 	r := outcome.New(string(hint))
-	r.Diagnostics = []diag.Diagnostic{diag.New(diag.RequestInvalid, "Invalid application request.")}
+	r.Diagnostics = []diag.Diagnostic{diag.Report(diag.RequestInvalid, diag.InvalidApplicationRequest())}
 	return r.Full()
 }
 

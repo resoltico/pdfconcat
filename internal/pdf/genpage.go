@@ -290,10 +290,8 @@ func generatedContext(c context.Context, pages []compose.Page, count int, prepar
 		if err = c.Err(); err != nil {
 			return nil, nil, err
 		}
-		page := pages[0]
-		if len(pages) > 1 {
-			page = pages[index]
-		}
+		// One page repeats; otherwise generatedContext checked len(pages) == count.
+		page := pages[min(index, len(pages)-1)]
 		pageDict := types.Dict{"Type": types.Name("Page"), "MediaBox": types.NewNumberArray(0, 0, page.Width, page.Height), "Resources": *resourceRef}
 		pageRef, e := s.IndRefForNewObject(pageDict)
 		if e != nil {

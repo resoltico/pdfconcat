@@ -47,9 +47,9 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		if command.JSON {
 			return render(*failure)
 		}
-		findings, _ := failure.Full().CappedDiagnostics()
-		for _, d := range findings {
-			if _, err := fmt.Fprintln(stderr, diagnosticText(d, nil)); err != nil {
+		groups, _ := failure.Full().SummaryGroups()
+		for _, g := range groups {
+			if _, err := fmt.Fprintln(stderr, diagnosticText(g, nil)); err != nil {
 				return 1
 			}
 		}
@@ -99,13 +99,13 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return query(err)
 	}
 	if host.WorkingDir == nil {
-		return render(InvocationFailure(operationHint(command.Name), WorkingDirectoryUnavailable, "Cannot determine working directory: no host provider.", ""))
+		return render(InvocationFailure(operationHint(command.Name), WorkingDirectoryUnavailable, "no host provider", ""))
 	}
 	cwd, err := host.WorkingDir()
 	if err != nil {
 		message := strings.ToValidUTF8(err.Error(), "�")
 		message = strings.ReplaceAll(message, "\x00", `\x00`)
-		return render(InvocationFailure(operationHint(command.Name), WorkingDirectoryUnavailable, "Cannot determine working directory: "+message, ""))
+		return render(InvocationFailure(operationHint(command.Name), WorkingDirectoryUnavailable, message, ""))
 	}
 
 	var input app.Input

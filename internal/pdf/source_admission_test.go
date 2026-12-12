@@ -39,11 +39,12 @@ func TestSourceAdmissionRefusesMissingAndWrongGenerationContent(t *testing.T) {
 	}
 }
 
-func TestSourceAdmissionRetainsActiveContentAndReportsItsNotice(t *testing.T) {
+func TestSourceAdmissionRemovesActiveContentWithItsNotice(t *testing.T) {
 	doc := insertEntry(pdffixture.Plain("active"), 3, "/AA << /O << /S /JavaScript /JS (void 0;) >> >>")
 	facts, _, ds := pdf.Inspect(t.Context(), doc.Bytes(), "", nil)
-	if status := diag.Outcome(ds); status != "ok" || facts.Pages != 1 || !codePresent(ds, diag.SourceValidationNotice) || codePresent(ds, diag.SourceDamaged) {
-		t.Fatalf("retained active content misclassified: %+v", ds)
+	if status := diag.Outcome(ds); status != "ok" || facts.Pages != 1 || !codePresent(ds, diag.SourceValidationNotice) ||
+		!codePresent(ds, diag.SourceActiveContentRemoved) || codePresent(ds, diag.SourceDamaged) {
+		t.Fatalf("active content misclassified: %+v", ds)
 	}
 	path := assembleSourceBytes(t, doc.Bytes())
 	out, err := oracle.Load(oracle.RequireTools(t), path)
@@ -54,8 +55,8 @@ func TestSourceAdmissionRetainsActiveContentAndReportsItsNotice(t *testing.T) {
 		t.Fatal("page content changed")
 	}
 	raw := run(t, qpdfTool, "--json", path)
-	if !bytes.Contains(raw, []byte(`"/JavaScript"`)) || !bytes.Contains(raw, []byte("void 0;")) {
-		t.Fatal("retained page script was lost")
+	if bytes.Contains(raw, []byte(`"/JavaScript"`)) || bytes.Contains(raw, []byte("void 0;")) {
+		t.Fatal("page script survived composition")
 	}
 }
 
@@ -73,7 +74,7 @@ func TestWholeSourceRefusalsExplainSeparateOriginalDelivery(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, _, ds := pdf.Inspect(t.Context(), tc.doc.Bytes(), "", nil)
-			if len(ds) != 1 || ds[0].Code != tc.code || !strings.Contains(ds[0].Message, tc.reason) || !strings.Contains(ds[0].Message, "composition") || !strings.Contains(ds[0].Message, "original separately") {
+			if len(ds) != 1 || ds[0].Code != tc.code || !strings.Contains(ds[0].Message, tc.reason) || !strings.Contains(ds[0].Message, "composition") || !strings.Contains(ds[0].Remedy, "original separately") {
 				t.Fatalf("refusal lost reason or safe next step: %+v", ds)
 			}
 		})

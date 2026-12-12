@@ -160,7 +160,7 @@ func applyStructureNormalization(c context.Context, s *model.Context, n *structu
 		for _, key := range keys {
 			entry := entries[key]
 			if _, drop := n.stale[key]; drop {
-				d := diag.Report(diag.SourceStructureIndexNormalized, diag.AnUnclaimedStaleParentTreeEntryIsOmittedRetainedSemanticOwnership())
+				d := diag.Report(diag.SourceStructureIndexNormalized, diag.StaleParentTreeEntryOmitted())
 				loc := entry.location
 				d.PDFLocation = &loc
 				diag.AttachEvidence(&d, diag.StaleStructureIndexEvidence(int64(key), fmt.Sprint(entry.value)))
@@ -204,7 +204,7 @@ func applyStructureNormalization(c context.Context, s *model.Context, n *structu
 		if r, ok := cat["StructTreeRoot"].(types.IndirectRef); ok {
 			loc.Object = r.ObjectNumber.Value()
 		}
-		d := diag.Report(diag.SourceStructureIndexNormalized, diag.AnAbsentIDTreeIsDerivedFromUniqueValidatedStructureIDs())
+		d := diag.Report(diag.SourceStructureIndexNormalized, diag.StructureIDTreeDerived())
 		d.PDFLocation = &loc
 		diag.AttachEvidence(&d, diag.DerivedStructureIDsEvidence(int64(len(n.ids))))
 		ds = append(ds, d)

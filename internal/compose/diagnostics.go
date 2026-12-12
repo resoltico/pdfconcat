@@ -22,12 +22,17 @@ func PageNumberDiagnostic(err error, page int64) diag.Diagnostic {
 func diagnosticWidth(err error, item, widthOrigin string, page int64) diag.Diagnostic {
 	var placement placementError
 	if errors.As(err, &placement) {
+		var d diag.Diagnostic
 		if item == "" {
-			return diag.Report(diag.TextOverflow, diag.PageNumberPlacementFailure(page, err.Error()))
+			d = diag.Report(diag.TextOverflow, placement.explanation)
+		} else {
+			d = diag.Report(diag.TextOverflow, placement.explanation, item)
 		}
-		return diag.Report(diag.TextOverflow, diag.PageNumberPlacementFailure(page, err.Error()), item)
+		if page != 0 {
+			diag.AttachEvidence(&d, diag.PageNumberPhysicalPage(page))
+		}
+		return d
 	}
-	code := diag.FontInvalid
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return diag.Report(diag.Interrupted, diag.InterruptedFailure(err.Error()), item)
 	}
@@ -36,23 +41,22 @@ func diagnosticWidth(err error, item, widthOrigin string, page int64) diag.Diagn
 	var overflow *typeset.OverflowError
 	switch {
 	case errors.As(err, &embedding):
-		code = diag.FontNotEmbeddable
+		return diag.Report(diag.FontNotEmbeddable, diag.FontNotEmbeddableFailure(err.Error()), item)
+	case errors.As(err, &text) && text.GlyphMissingOnly():
+		return diag.Report(diag.TextGlyphMissing, diag.TextGlyphMissingFailure(err.Error()), item)
 	case errors.As(err, &text):
-		code = diag.TextUnsupportedCharacter
-		if text.GlyphMissingOnly() {
-			code = diag.TextGlyphMissing
-		}
+		return diag.Report(diag.TextUnsupportedCharacter, diag.TextUnsupportedFailure(err.Error()), item)
 	case errors.Is(err, typeset.ErrShapingFailed):
-		code = diag.AssemblyFailed
+		return diag.Report(diag.AssemblyFailed, diag.TextShapingFailure(err.Error()), item)
 	case errors.As(err, &overflow):
 		if !implicatedWidth(overflow) {
 			widthOrigin = ""
 		}
-		d := diag.Report(diag.TextOverflow, diag.GeneratedTextOverflow(err.Error(), widthOrigin), item)
+		d := diag.Report(diag.TextOverflow, diag.GeneratedTextOverflow(overflow.Measurements(), widthOrigin, overflow.FixedWidthExceedsPage()), item)
 		d.AuthoredRef = widthOrigin
 		return d
 	}
-	return diag.Report(code, diag.GeneratedTextFailure(err.Error()), item)
+	return diag.Report(diag.FontInvalid, diag.FontPreparationFailure(err.Error()), item)
 }
 
 func implicatedWidth(overflow *typeset.OverflowError) bool {

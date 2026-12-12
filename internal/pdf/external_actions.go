@@ -44,8 +44,10 @@ func newExternalActionObserver(s *model.Context, origins sourceOrigins, assembly
 // edited. This observer measures a location dependency on authored bytes.
 func (o *externalActionObserver) visit(d types.Dict, site sourceSite, kind types.Name) error {
 	var finding diag.Diagnostic
-	switch kind {
-	case "URI":
+	switch {
+	case runsCode(d, kind):
+		finding = sourceWarning(diag.SourceActiveContentRemoved, diag.ActiveActionRemoved(string(kind)), diag.SourceEntryOmitted(), site)
+	case kind == "URI":
 		value, defined, err := resolveNavigation(o.source, d["URI"])
 		if !defined && err == nil {
 			return nil
@@ -66,11 +68,11 @@ func (o *externalActionObserver) visit(d types.Dict, site sourceSite, kind types
 		site = site.key("URI")
 		if o.base != (sourceSite{}) {
 			evidence := diag.URIBaseEvidence(int64(o.base.ref.ObjectNumber.Value()), int64(o.base.ref.GenerationNumber.Value()), o.base.path, o.assembly)
-			finding = sourceWarning(diag.SourceURIBaseRemoved, diag.SourceURIBaseIsRemovedRetainedRelativeURIActionsMay(), evidence, site)
+			finding = sourceWarning(diag.SourceURIBaseRemoved, diag.URIBaseRemoved(), evidence, site)
 		} else {
 			finding = o.relativeFinding(site, "URI", nil)
 		}
-	case "GoToR":
+	case kind == "GoToR":
 		keys, relative := relativeRemoteFile(o.source, d["F"])
 		if !relative {
 			return nil

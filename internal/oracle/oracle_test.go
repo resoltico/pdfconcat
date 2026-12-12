@@ -4,6 +4,7 @@
 package oracle_test
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -493,5 +494,13 @@ func TestLinkedAnnotationOwnersExposeAdditionalActions(t *testing.T) {
 	slices.Sort(targets)
 	if !slices.Equal(targets, []int{1, 2}) {
 		t.Fatal(targets)
+	}
+}
+
+// The runner's embedded calibration document is a copy of this fixture.
+func TestCalibrationDocumentIsThePlainFixture(t *testing.T) {
+	data, err := os.ReadFile("calibration.pdf")
+	if err != nil || !bytes.Equal(data, pdffixture.Plain("baseline").Bytes()) {
+		t.Fatalf("calibration.pdf differs from pdffixture.Plain(\"baseline\"): %v", err)
 	}
 }

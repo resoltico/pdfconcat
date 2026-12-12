@@ -78,16 +78,14 @@ func TestSignatureDiscardResult(t *testing.T) {
 				summary, exit, _ := invokeJSON(t, args, plan)
 				wantExit := 0
 				switch {
-				case tc.refused:
+				case tc.refused, tc.fail && op == "build":
 					wantExit = 2
-				case tc.fail && op == "build":
-					wantExit = 1
 				}
 				if exit != wantExit || summary.Output == nil || summary.Output.Published != (op == "build" && wantExit == 0) {
 					t.Fatalf("%s exit %d, want %d and matching publication: %+v", op, exit, wantExit, summary)
 				}
-				if wantExit == 1 && !hasDiagnostic(summary, "output_write_failed") {
-					t.Fatalf("expected staged output failure: %+v", summary.Diagnostics)
+				if tc.fail && op == "build" && !hasDiagnostic(summary, "output_unavailable") {
+					t.Fatalf("expected the read-only output folder to be refused: %+v", summary.Diagnostics)
 				}
 				raw, err := os.ReadFile(report)
 				if err != nil {
@@ -168,7 +166,7 @@ func TestSignatureDiscardResultSchemaRejectsInvalidEvidence(t *testing.T) {
 		t.Fatal(raw)
 	}
 	var stdout bytes.Buffer
-	const detail = "Counts of removed state are populated signature fields (1), widgets (1), signature values (0), document timestamps (1), permission structures (0), validation stores (0) and signature flag entries (0)."
+	const detail = "Removed state: 1 populated signature field, 1 widget, 0 signature values, 1 document timestamp, 0 permission structures, 0 validation stores and 0 signature flag entries."
 	if exit := run(args, strings.NewReader(plan), &stdout, &stderr); exit != 0 ||
 		!strings.Contains(stderr.String(), detail) || summary.Diagnostics[0].Detail != detail {
 		t.Fatalf("text and JSON should show the same counts: %d, %s, %s", exit, &stderr, raw)

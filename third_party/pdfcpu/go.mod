@@ -3,15 +3,15 @@ module github.com/pdfcpu/pdfcpu
 go 1.26.0
 
 require (
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/hhrutter/tiff v1.0.8
-	github.com/mattn/go-runewidth v0.0.31
+	github.com/mattn/go-runewidth v0.0.32
 	github.com/spf13/cobra v1.10.2
 	github.com/xdg-go/stringprep v1.0.5
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/crypto v0.59.0
-	golang.org/x/image v0.48.0
-	golang.org/x/text v0.44.0
+	golang.org/x/crypto v0.61.0
+	golang.org/x/image v0.49.0
+	golang.org/x/text v0.45.0
 )
 
 require (

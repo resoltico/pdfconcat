@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -45,15 +46,22 @@ func corpusHiddenPriority(t *testing.T, binary string) {
 		items = append(items, app.SourceItem{Path: name, Ref: fmt.Sprintf("argv:%d", n+1)})
 	}
 	t.Run("late-report", func(t *testing.T) {
-		denied := corpusReadOnlyDirectory(t)
+		if runtime.GOOS == "windows" {
+			t.Skip("needs a POSIX shell to limit the report's file size")
+		}
+		reports := t.TempDir()
 		for _, format := range []string{"json", "text"} {
 			t.Run(format, func(t *testing.T) {
-				report := filepath.Join(denied, format+".json")
+				report := filepath.Join(reports, format+".json")
 				commandArgs := append(append([]string{}, args...), "--report", report)
 				if format == "json" {
 					commandArgs = append(commandArgs, "--json")
 				}
-				cmd := exec.CommandContext(t.Context(), binary, commandArgs...)
+				// A one-block file size limit makes writing the report fail with
+				// EFBIG, an environment fault rather than a destination the user
+				// can fix, so the failure outranks the invalid sources. The Go
+				// runtime does not die of SIGXFSZ.
+				cmd := exec.CommandContext(t.Context(), "/bin/sh", append([]string{"-c", `ulimit -f 1 && exec "$0" "$@"`, binary}, commandArgs...)...)
 				cmd.Dir = dir
 				var stdout, stderr bytes.Buffer
 				cmd.Stdout = &stdout
@@ -87,12 +95,14 @@ func corpusHiddenPriority(t *testing.T, binary string) {
 				}
 			})
 		}
-		badReport := filepath.Join(denied, "app.json")
+		// A read-only report folder is a destination the user can fix, so it
+		// joins the invalid sources instead of failing.
+		badReport := filepath.Join(corpusReadOnlyDirectory(t), "app.json")
 		full := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: app.Check, Input: app.Items(items), WorkingDir: dir, Report: badReport})
-		if len(full.Diagnostics) != 22 || full.Diagnostics[0].Code.String() != "report_write_failed" || full.Status != "failed" || cli.ExitCode(full.Status) != 1 {
+		if len(full.Diagnostics) != 22 || !code(full, "report_unavailable") || full.Status != "invalid" || cli.ExitCode(full.Status) != 2 {
 			t.Fatal(full)
 		}
-		corpusJSON(t, filepath.Join(dir, "full-failed.json"), full)
+		corpusJSON(t, filepath.Join(dir, "full-unavailable.json"), full)
 	})
 	goodReport := filepath.Join(t.TempDir(), "report.json")
 	good := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: app.Check, Input: app.Items(items), WorkingDir: dir, Report: goodReport})

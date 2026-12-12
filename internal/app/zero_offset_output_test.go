@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -63,7 +62,7 @@ func TestZeroOffsetAdmissionBuildParityAndFidelity(t *testing.T) {
 			if err = tools.Check(path); err != nil {
 				t.Fatal(err)
 			}
-			raw, err := exec.CommandContext(t.Context(), tools.PDFToText, path, "-").Output()
+			raw, err := tools.Output(t.Context(), tools.PDFToText, path, "-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -71,7 +70,7 @@ func TestZeroOffsetAdmissionBuildParityAndFidelity(t *testing.T) {
 				t.Fatal(string(raw))
 			}
 			prefix := filepath.Join(dir, "render")
-			if out, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-r", "30", "-singlefile", path, prefix).CombinedOutput(); err != nil {
+			if out, err := tools.Combined(t.Context(), tools.PDFToPPM, "-r", "30", "-singlefile", path, prefix); err != nil {
 				t.Fatalf("render: %v %s", err, out)
 			}
 			pixels, err := os.ReadFile(prefix + ".ppm")

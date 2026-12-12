@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -74,7 +73,7 @@ func TestContentsInheritedFontsInSerializedPages(t *testing.T) {
 			if err = tools.Check(path); err != nil {
 				t.Fatal(err)
 			}
-			fonts, err := exec.CommandContext(t.Context(), tools.PDFFonts, "-f", "2", "-l", "2", path).Output()
+			fonts, err := tools.Output(t.Context(), tools.PDFFonts, "-f", "2", "-l", "2", path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,7 +83,7 @@ func TestContentsInheritedFontsInSerializedPages(t *testing.T) {
 			if tc.file != "" && strings.Contains(string(fonts), "NotoSans") {
 				t.Fatalf("contents fell back to Noto: %s", fonts)
 			}
-			all, err := exec.CommandContext(t.Context(), tools.PDFFonts, path).Output()
+			all, err := tools.Output(t.Context(), tools.PDFFonts, path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -92,7 +91,7 @@ func TestContentsInheritedFontsInSerializedPages(t *testing.T) {
 				t.Fatalf("font resources not shared across cover/contents/body: %s", all)
 			}
 			if tc.file != "" {
-				body, err := exec.CommandContext(t.Context(), tools.PDFFonts, "-f", "3", "-l", "3", path).Output()
+				body, err := tools.Output(t.Context(), tools.PDFFonts, "-f", "3", "-l", "3", path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -100,7 +99,7 @@ func TestContentsInheritedFontsInSerializedPages(t *testing.T) {
 					t.Fatalf("body/overlay fonts: %s", body)
 				}
 			}
-			raw, err := exec.CommandContext(t.Context(), tools.PDFToHTML, "-xml", "-hidden", "-zoom", "1", "-stdout", path).Output()
+			raw, err := tools.Output(t.Context(), tools.PDFToHTML, "-xml", "-hidden", "-zoom", "1", "-stdout", path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -173,7 +172,7 @@ func TestContentsInheritedFontsInSerializedPages(t *testing.T) {
 			if !slices.Equal(rows, []string{"Contents office", "office annex", "9", "Source annex", "—"}) {
 				t.Fatalf("physical link reading order/labels: %q", rows)
 			}
-			extracted, err := exec.CommandContext(t.Context(), tools.PDFToText, "-f", "2", "-l", "2", path, "-").Output()
+			extracted, err := tools.Output(t.Context(), tools.PDFToText, "-f", "2", "-l", "2", path, "-")
 			if err != nil {
 				t.Fatal(err)
 			}

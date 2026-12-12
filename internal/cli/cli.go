@@ -293,6 +293,9 @@ func wantsJSON(args []string) bool {
 	return false
 }
 
+// docsURL is where the documentation of the released source lives.
+const docsURL = "https://github.com/resoltico/pdfconcat/blob/main/docs"
+
 // Help uses the same option declarations as Parse.
 func Help(command string) string {
 	var b strings.Builder
@@ -327,13 +330,12 @@ func Help(command string) string {
 		fmt.Fprintf(&b, "  %-28s %s\n", names, o.description)
 	}
 	if command == "build" || command == "check" {
-		b.WriteString("\nPlan contents use resolved labels, or an em dash (—) for unnumbered targets; links retain physical targets.\n")
-		b.WriteString("Custom sheet sizes use WIDTHxHEIGHT[unit]. Sizes and tolerances accept pt, mm, cm or in. For example, --fit-to 210x297mm --fit-tolerance 0.5mm.\n")
-		b.WriteString(packet.FittingNavigationDescription() + "\n")
-		b.WriteString(packet.FittingAppearanceDescription() + "\n")
-		b.WriteString(packet.FittingHitAreaDescription() + "\n")
-		b.WriteString("See https://github.com/resoltico/pdfconcat/blob/main/docs/PDF-POLICY.md#fitting\n")
-		fmt.Fprintf(&b, "Plan optional_content accepts %s. %s\n", strings.Join(packet.OptionalContentRefuse.Values(), " or "), packet.OptionalContentDescription())
+		b.WriteString("\nSIZE is a paper name or WIDTHxHEIGHT[unit], such as 210x297mm. " + packet.PaperNamesDescription() + "\n")
+		b.WriteString("Lengths accept pt, mm, cm or in; points when omitted.\n")
+		fmt.Fprintf(&b, "\nExample:\n  pdfconcat %s -o packet.pdf --fit-to A4 cover.pdf --blank report.pdf\n", command)
+		b.WriteString("\nPlans: " + docsURL + "/PLAN.md\n")
+		b.WriteString("Output, reports and exit statuses: " + docsURL + "/CLI.md\n")
+		b.WriteString("What happens to PDF content, including fitting, annotations and layers: " + docsURL + "/PDF-POLICY.md\n")
 	}
 	return b.String()
 }

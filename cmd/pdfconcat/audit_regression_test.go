@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -60,12 +59,35 @@ func TestFittingCLIRejectsNegativeUnderflowAndShowsMetricGrammar(t *testing.T) {
 	if code := run([]string{"help", "build"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatal(stderr.String())
 	}
-	const example = "--fit-to 210x297mm --fit-tolerance 0.5mm"
-	if !strings.Contains(stdout.String(), example) || !strings.Contains(stdout.String(), "WIDTHxHEIGHT[unit]") {
+	if !strings.Contains(stdout.String(), "WIDTHxHEIGHT[unit]") || !strings.Contains(stdout.String(), "mm, cm or in") {
 		t.Fatal(stdout.String())
 	}
-	r, code, raw = invokeJSON(t, append([]string{"check", "--blank"}, strings.Fields(example)...), "")
+	r, code, raw = invokeJSON(t, []string{"check", "--blank", "--fit-to", "210x297mm", "--fit-tolerance", "0.5mm"}, "")
 	if code != 0 || r.Fitting == nil || r.Fitting.Tolerance < 1 {
+		t.Fatal(raw)
+	}
+	// The help's one example runs as written, with its files present.
+	_, example, found := strings.Cut(stdout.String(), "Example:\n  pdfconcat ")
+	line, _, _ := strings.Cut(example, "\n")
+	args := strings.Fields(line)
+	if !found || len(args) < 2 || args[0] != "build" {
+		t.Fatal(stdout.String())
+	}
+	dir := t.TempDir()
+	for i, arg := range args {
+		switch {
+		case strings.HasSuffix(arg, ".pdf") && args[i-1] != "-o":
+			path := filepath.Join(dir, arg)
+			if err := pdffixture.Plain(arg).WriteFile(path); err != nil {
+				t.Fatal(err)
+			}
+			args[i] = path
+		case strings.HasSuffix(arg, ".pdf"):
+			args[i] = filepath.Join(dir, arg)
+		}
+	}
+	r, code, raw = invokeJSON(t, args, "")
+	if code != 0 || !r.Output.Published {
 		t.Fatal(raw)
 	}
 }
@@ -264,8 +286,8 @@ func TestZeroOffsetDiscardHintCheckAndBuild(t *testing.T) {
 				d := r.Diagnostics[0]
 				if d.Code.String() != "source_invalid" || d.File != source || len(d.Items) != 1 || d.PDFLocation == nil ||
 					d.PDFLocation.Object != 6 || d.PDFLocation.Path != "ParentTree" ||
-					!strings.Contains(d.Message, `v11 plan with "structure": "discard"`) ||
-					!strings.Contains(d.Message, "untagged output for the whole packet") ||
+					!strings.Contains(d.Remedy, `v11 plan with "structure": "discard"`) ||
+					!strings.Contains(d.Remedy, "untagged output for the whole packet") ||
 					!strings.Contains(d.Detail, "original reference to zero-offset object 7") {
 					t.Fatal(raw)
 				}
@@ -361,7 +383,7 @@ func TestRequiredFontBindingsUseOriginalDrawingScope(t *testing.T) {
 					}
 				}
 				if tc.missingOwner == 0 {
-					extracted, err := exec.CommandContext(t.Context(), tools.PDFToText, output, "-").Output()
+					extracted, err := tools.Output(t.Context(), tools.PDFToText, output, "-")
 					if err != nil || !bytes.Contains(extracted, []byte("BOUND FONT")) {
 						t.Fatalf("output lost bound text: %q, %v", extracted, err)
 					}
@@ -393,8 +415,8 @@ func TestDefaultSignatureRefusalOffersConditionalPlanGuidance(t *testing.T) {
 		}
 		d := result.Diagnostics[0]
 		if d.Code.String() != "source_signed" || d.PDFLocation == nil || d.PDFLocation.Object != 6 ||
-			d.PDFLocation.Path != "Object" || !strings.Contains(d.Detail, `"signatures": "discard"`) ||
-			!strings.Contains(d.Detail, "whether the source qualifies") {
+			d.PDFLocation.Path != "Object" || !strings.Contains(d.Remedy, `"signatures": "discard"`) ||
+			!strings.Contains(d.Remedy, "whether the source qualifies") {
 			t.Fatalf("structured refusal lost reason, guidance or location: %+v", d)
 		}
 	}

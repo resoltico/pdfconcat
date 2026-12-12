@@ -8,6 +8,8 @@ This is a modified local source distribution of `github.com/pdfcpu/pdfcpu`
 - Upstream: https://github.com/pdfcpu/pdfcpu/tree/v0.16.4 (commit `0f5ac76def20e130ab8ffbf39d378613ff71ff91`)
 - Upstream license: [Apache-2.0](LICENSE.txt); upstream notices and source are retained.
 - PDFConcat modifications: AGPL-3.0-only under [the project terms](../../PROJECT-NOTICE.md).
+- Tracking issue: [#83](https://github.com/resoltico/pdfconcat/issues/83) lists each
+  patch's purpose, upstream status and the check that shows when the fork can go.
 
 The root module replaces pdfcpu with this directory. It is **modified source**,
 not the untouched released module. Build metadata exposes the local replacement;
@@ -185,6 +187,40 @@ Page resource consolidation retains the three default device color space
 bindings. Device color operators use them without a named resource operand,
 so the page resource name scan cannot prove them unused.
 
+
+Network access is opt-in at build time. HTTP link checks
+(`validate/link_http.go`), current CRL/OCSP retrieval
+(`sign/revocation_http.go`) and remote image boxes
+(`primitives/imageBoxHTTP.go`) compile only with the `pdfcpu_network` build
+tag. Default builds, including every PDFConcat build, use the
+`*_offline.go`/`imageBoxOffline.go` stubs, which return
+`model.ErrNetworkDisabled`, and link no `net/http` or `crypto/tls`. URL
+validation that needs no connection moved to `link_url.go`,
+`revocation_url.go` and `imageBoxURL.go`, and `internal/netutil` uses only
+`net/netip`. Online CRL/OCSP processing takes a `revocationFetcher`, so its
+evidence logic and tests do not depend on the HTTP client. Embedded CRL and
+OCSP evidence is still assessed. `Configuration.Offline` keeps its upstream
+meaning and selects the offline assessment paths. Tests of the HTTP clients
+carry the tag:
+
+```
+go test -tags pdfcpu_network ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives
+go test ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives ./pkg/pdfcpu/validate -run 'NotCompiled'
+```
+
+`crypto/x509` imports package `net`, so certificate handling and signature
+validation compile only with the `pdfcpu_signatures` build tag:
+`model/certificate_x509.go`, `pdfcpu/certificate.go`, `pdfcpu/sign.go`,
+`api/certificate.go`, `api/sign.go` and `cli/trust_exec.go`, which registers the
+certificate and `validate signatures` commands. Signature removal and the
+certificate error values moved to untagged files (`api/signature_removal.go`,
+`cli/signature_removal_exec.go`, `pdfcpu/certificate_errors.go`). Tests of the
+tagged code carry the tag:
+
+```
+go vet -tags pdfcpu_signatures,pdfcpu_network ./...
+go test -tags pdfcpu_signatures ./pkg/api ./pkg/pdfcpu ./pkg/pdfcpu/sign ./pkg/cli
+```
 
 The standalone module's `go.mod` and `go.sum` select the refreshed dependencies
 used for fork qualification. Their changes are recorded in the patch manifest.

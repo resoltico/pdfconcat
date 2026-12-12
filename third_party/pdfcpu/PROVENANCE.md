@@ -8,6 +8,8 @@ This is a modified local source distribution of `github.com/pdfcpu/pdfcpu`
 - Upstream: https://github.com/pdfcpu/pdfcpu/tree/v0.16.4 (commit `0f5ac76def20e130ab8ffbf39d378613ff71ff91`)
 - Upstream license: [Apache-2.0](LICENSE.txt); upstream notices and source are retained.
 - PDFConcat modifications: AGPL-3.0-only under [the project terms](../../PROJECT-NOTICE.md).
+- Tracking issue: [#83](https://github.com/resoltico/pdfconcat/issues/83) lists each
+  patch's purpose, upstream status and the check that shows when the fork can go.
 
 The root module replaces pdfcpu with this directory. It is **modified source**,
 not the untouched released module. Build metadata exposes the local replacement;

@@ -109,9 +109,13 @@ A group's `dir` applies to its children; a font declared in that group's
 CLI output/report paths resolve against the working directory.
 
 Paths are joined lexically: `a/link/../b.pdf` becomes `a/b.pdf`. Absolute paths
-remain absolute. Empty/NUL paths are invalid. Windows drive-relative `C:x` and
-rooted-without-drive `\x` are refused; ordinary relative, absolute and UNC paths
-use `filepath` conventions. Input symlinks to regular files are supported.
+remain absolute. Empty/NUL paths are invalid. On Windows, drive-relative `C:x`,
+rooted-without-drive `\x`, the characters `< > " | ? *` and control characters, and
+stream syntax `name:stream` are refused in every path. Output and report paths
+are also refused when a name ends with a dot or space, which Win32 would silently
+remove, or is a device name such as `CON` or `NUL`. Ordinary relative, absolute
+and UNC paths use `filepath` conventions. Input symlinks to regular files are
+supported.
 
 ## Source selections
 

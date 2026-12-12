@@ -95,7 +95,6 @@ func AttachEvidence(d *Diagnostic, e Explanation) {
 
 var (
 	interrupted        = fixed("interrupted", "The operation was interrupted.", "")
-	invalidPath        = fixed("input_path_unusable", "The input path could not be used.", "")
 	fontPreparation    = fixed("font_preparation_failed", "The font could not be prepared for embedding.", "")
 	fontNotEmbeddable  = fixed("font_not_embeddable", "The font's licensing flags do not permit embedding.", "Choose a font that permits embedding.")
 	publicationInspect = fixed("publication_inspection_failed", "The existing destination could not be inspected.", "")
@@ -115,9 +114,6 @@ var (
 
 // InterruptedFailure explains cancellation or deadline evidence, never a path or PDF fault.
 func InterruptedFailure(reason string) Explanation { return interrupted().WithDetail(reason) }
-
-// InvalidPathFailure explains native path-grammar evidence.
-func InvalidPathFailure(reason string) Explanation { return invalidPath().WithDetail(reason) }
 
 // FontPreparationFailure explains font preparation evidence.
 func FontPreparationFailure(reason string) Explanation { return fontPreparation().WithDetail(reason) }

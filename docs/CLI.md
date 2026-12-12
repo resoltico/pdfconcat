@@ -159,8 +159,13 @@ pages. Warnings do not make an outcome invalid.
 | Status | Exit | Meaning |
 | --- | ---: | --- |
 | `ok` | 0 | No errors; warnings possible |
-| `invalid` | 2 | Usage, plan, policy, overflow or destination refusal |
+| `invalid` | 2 | Usage, plan, path, policy, overflow or destination refusal |
 | `failed` | 1 | Environment, backend, verification or publication failure |
+
+A path the user can correct is invalid input in every role (source, plan, font,
+output, report): a refused name, a missing file or folder, a nonregular file,
+denied access, a read-only file or one open in another program. Only faults the
+path does not explain, such as a full disk or a device error, select `failed`.
 | `interrupted` | 130 | Cancelled |
 
 Processing status precedence is interrupted, failed, then invalid. If rendering
@@ -243,6 +248,12 @@ An atomic no-replace collision uses the same exit 2 and destination code as an
 existing target found during preflight (`output_exists` or `report_exists`).
 It advises choosing a fresh path. Replacement advice requires preflight to
 verify a regular destination distinct from all known inputs.
+
+Before any work, preflight also checks that an existing destination it may
+replace can be replaced: a read-only file, a destination folder without write
+access, or (on Windows) a file another program holds open without delete
+sharing selects `output_unavailable` or `report_unavailable`. Publication
+repeats the check and remains the authority.
 
 Existing files are compared by native identity, including hard links. If either
 name is absent, PDFConcat compares their resolved parent directories and checks
@@ -543,7 +554,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_relative_action_context` | warning | — | a retained relative external action can resolve differently at the packet location |
 | `source_uri_base_removed` | warning | — | source URI Base is removed; retained relative actions may resolve differently |
 | `output_required` | error | invalid | build requires an output destination |
-| `plan_unreadable` | error | failed | plan file or stdin could not be read |
+| `plan_unreadable` | error | failed | plan file or stdin could not be read for a reason other than the path |
 | `plan_too_large` | error | invalid | plan exceeds 64 MiB |
 | `plan_syntax` | error | invalid | not one valid JSON object in UTF-8 (incl. trailing data, invalid UTF-8, comments) |
 | `plan_version_unsupported` | error | invalid | required plan version is missing or unsupported |
@@ -554,7 +565,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `plan_value` | error | invalid | value outside its grammar or range (length, colour, size, anchor, count, …) |
 | `plan_item_shape` | error | invalid | an item object without exactly one supported source, page, group or contents shape |
 | `plan_limit` | error | invalid | nesting, entries, count, authored text or total generated pages over the limit |
-| `path_invalid` | error | invalid | empty path, NUL, Windows drive-relative (`C:x`) or rooted-without-drive (`\x`) |
+| `path_invalid` | error | invalid | empty path, NUL, Windows drive-relative (`C:x`), rooted-without-drive (`\x`), disallowed character, stream syntax (`name:stream`) or overlong name; for destinations also a trailing dot or space or a device name |
 | `output_exists` | error | invalid | output exists and replacement was not authorized |
 | `report_exists` | error | invalid | report exists and replacement was not authorized, or plan inputs are unknown |
 | `output_parent_invalid` | error | invalid | output parent is absent or is not a directory |
@@ -564,7 +575,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `output_is_input` | error | invalid | output is (or aliases) a plan, font or source file |
 | `report_is_input` | error | invalid | report is (or aliases) an input |
 | `report_is_output` | error | invalid | report and output are the same file |
-| `font_unreadable` | error | failed | font file could not be read |
+| `font_unreadable` | error | failed | font file could not be read for a reason other than the path |
 | `font_invalid` | error | invalid | unsupported/damaged static TrueType or CFF1 font, or unsafe PostScript name |
 | `font_not_embeddable` | error | invalid | `OS/2.fsType` forbids embedding |
 | `text_unsupported_character` | error | invalid | character outside the accepted scripts, right-to-left, control or format character |
@@ -576,9 +587,9 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_changed` | error | failed | source bytes or readability at assembly differ from inspection |
 | `source_structure_partial` | warning | — | retained source content has incomplete structural coverage |
 | `source_not_pdf` | error | invalid | source has no recognizable PDF header |
-| `source_input_invalid` | error | invalid | source input is absent, denied or nonregular |
-| `plan_input_invalid` | error | invalid | plan input is absent, denied or nonregular |
-| `font_input_invalid` | error | invalid | font input is absent, denied or nonregular |
+| `source_input_invalid` | error | invalid | source input is absent, denied, in use or nonregular |
+| `plan_input_invalid` | error | invalid | plan input is absent, denied, in use or nonregular |
+| `font_input_invalid` | error | invalid | font input is absent, denied, in use or nonregular |
 | `source_xref_entry_ignored` | warning | — | unreferenced zero-offset classic xref entry ignored without changing original source bytes |
 | `source_invalid` | error | invalid | PDF parsing or validation failed |
 | `source_unsupported` | error | invalid | source structure cannot be composed with the supported fidelity guarantees |
@@ -628,6 +639,8 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `working_directory_unavailable` | error | failed | The process working directory could not be determined |
 | `output_inspection_failed` | error | failed | The output destination could not be inspected |
 | `report_inspection_failed` | error | failed | The report destination could not be inspected |
+| `output_unavailable` | error | invalid | the existing output is read-only, open in another program, or access to it or its folder is denied |
+| `report_unavailable` | error | invalid | the existing report is read-only, open in another program, or access to it or its folder is denied |
 | `source_optional_content_empty_removed` | warning | — | composition removes proved-empty optional-content settings |
 | `source_optional_content_declaration_removed` | warning | — | composition removes a proved-unused always-on visibility-group declaration |
 | `source_optional_content_wrappers_removed` | warning | — | composition removes proved undeclared whole-page visibility wrappers and preserves retained artwork |
@@ -663,7 +676,6 @@ this wording.
 | Viewers can differ in the placement or orientation of the "{subtype}" annotation after fitting bakes page rotation. | Use original page sizes to keep the source's viewer-dependent behavior. |
 | The PDF 2.0 {subtype} annotation requires an appearance dictionary (AP); source "{source}" requires PDF 2.0 output. | Supply complete annotation appearances or assemble the affected source separately. |
 | The operation was interrupted. | — |
-| The input path could not be used. | — |
 | The font could not be prepared for embedding. | — |
 | The font's licensing flags do not permit embedding. | Choose a font that permits embedding. |
 | The existing destination could not be inspected. | — |
@@ -703,6 +715,20 @@ this wording.
 | A smaller margin may fit the page number. | Decrease page_numbers.margin. If it still does not fit vertically, reduce page_numbers.size or increase the sheet height. |
 | The measured footer bounds or physical viewport are invalid. | — |
 | The page number belongs to physical page {page}. | — |
+| The path is empty or contains a NUL character. | Give a nonempty path. |
+| The path names a drive without a root, such as C:file, so it depends on that drive's current folder. | Use an absolute path such as C:\folder\file, or an ordinary relative path. |
+| The path starts at the root of the current drive, such as \folder\file, without naming the drive. | Use an absolute path such as C:\folder\file, or an ordinary relative path. |
+| The path contains a character that Windows does not allow in file names. | Remove < > " \| ? * and control characters from the names in the path. |
+| The path uses alternate data stream syntax (name:stream), which does not name a separate file. | Remove the colon from the file name. |
+| A name in the path ends with a dot or space, which Windows would silently remove. | Remove trailing dots and spaces from each name in the path. |
+| A name in the path is reserved by Windows for a device, such as CON or NUL. | Choose a different file name. |
+| The path or a name in it is too long for the file system. | Shorten the path or the names in it. |
+| The file or a folder in its path does not exist. | Check the path for typing errors and that the file exists. |
+| Access is denied, or the file or its folder is read-only. | Grant access, clear the read-only attribute, or choose another location. |
+| Another program has the file open. | Close the file in the other program and run the command again. |
+| A name in the path that must be a folder is a file. | Check the folders in the path. |
+| The path does not name a regular file. | Name a regular file, not a folder, device or pipe. |
+| The path could not be used. | — |
 | A font path must be valid UTF-8 without NUL. | — |
 | A page size must be inherit or 1 to 14400 points per side. | — |
 | Text must be valid UTF-8 without NUL and at most 10000 characters. | — |

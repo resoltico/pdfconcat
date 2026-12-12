@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Treat exit 2 as the result of any path problem: missing, denied, in-use, nonregular or refused paths in every role are now `invalid` with typed causes, never exit 1. [Exit status](docs/CLI.md#output)
+- On Windows, rename paths with `< > " | ? *`, control characters or `name:stream`, and outputs or reports ending in a dot or space or named like `CON`; they are refused as `path_invalid`. [Paths](docs/PLAN.md#members-and-paths)
+
 ### Changes
+
+- An existing destination that is read-only or open in another program is refused before the build as `output_unavailable` or `report_unavailable`.
 
 - Diagnostics carry their next step in a new `remedy` field, printed after the message as `Remedy:` in text output. [Diagnostic evidence](docs/CLI.md#diagnostic-evidence)
 - Every diagnostic message now comes from one catalog of whole sentences, with counts that agree in number and lengths shown to two decimals. [Message catalog](docs/CLI.md#message-catalog)

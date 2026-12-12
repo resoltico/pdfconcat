@@ -5,23 +5,85 @@ package files
 
 import (
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
-// ValidatePath rejects empty/NUL paths and the two ambiguous Windows forms.
+func pathError(cause diag.PathCause, reason string) error {
+	return &diag.PathError{Cause: cause, Err: errors.New(reason)}
+}
+
+// ValidatePath applies the path grammar every role shares: no empty or NUL
+// path and, on Windows, no ambiguous drive forms, characters Win32 refuses
+// in names, or stream syntax, which names no separate file.
 func ValidatePath(name string) error {
 	if name == "" || strings.ContainsRune(name, 0) {
-		return errors.New("path must be nonempty and contain no NUL")
+		return pathError(diag.PathEmpty, "path must be nonempty and contain no NUL")
 	}
-	if runtime.GOOS == "windows" {
-		volume := filepath.VolumeName(name)
-		if volume != "" && !filepath.IsAbs(name) || volume == "" && (strings.HasPrefix(name, `\`) || strings.HasPrefix(name, "/")) {
-			return errors.New("use an absolute or ordinary relative path, not a drive-relative or rooted-without-drive path")
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	volume := filepath.VolumeName(name)
+	if volume != "" && !filepath.IsAbs(name) {
+		return pathError(diag.PathDriveRelative, "drive-relative path")
+	}
+	if volume == "" && (strings.HasPrefix(name, `\`) || strings.HasPrefix(name, "/")) {
+		return pathError(diag.PathRootedWithoutDrive, "rooted path without a drive")
+	}
+	for _, r := range name[len(volume):] {
+		switch {
+		case r == ':':
+			return pathError(diag.PathStreamSyntax, "colon after the volume selects a data stream")
+		case r < 0x20 || strings.ContainsRune(`<>"|?*`, r):
+			return pathError(diag.PathInvalidCharacter, "character not allowed in Windows names")
 		}
 	}
 	return nil
+}
+
+// ValidateDestination adds the forms Win32 would silently change when
+// creating a file: names ending in a dot or space and device names. An
+// output named like that would be published under another name or reach a
+// device while the result claims the requested path.
+func ValidateDestination(name string) error {
+	if err := ValidatePath(name); err != nil || runtime.GOOS != "windows" {
+		return err
+	}
+	for part := range strings.FieldsFuncSeq(name[len(filepath.VolumeName(name)):], func(r rune) bool { return r == '\\' || r == '/' }) {
+		if part == "." || part == ".." {
+			continue
+		}
+		if strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
+			return pathError(diag.PathAlteredName, "name ends with a dot or space")
+		}
+		if reservedDeviceName(part) {
+			return pathError(diag.PathReservedName, "reserved device name")
+		}
+	}
+	return nil
+}
+
+// reservedDeviceName matches Win32 device names, with or without extension
+// and trailing spaces before it, including the superscript-digit ports.
+func reservedDeviceName(part string) bool {
+	stem, _, _ := strings.Cut(part, ".")
+	stem = strings.ToUpper(strings.TrimRight(stem, " "))
+	switch stem {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return true
+	}
+	if len(stem) < 4 || stem[:3] != "COM" && stem[:3] != "LPT" {
+		return false
+	}
+	switch stem[3:] {
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³":
+		return true
+	}
+	return false
 }
 
 // Path resolves lexically, following the host's path conventions.
@@ -36,4 +98,28 @@ func Path(base, name string) (string, error) {
 		return "", errors.New("path base must be absolute")
 	}
 	return filepath.Clean(name), nil
+}
+
+// Classify attaches the cause of a native path failure, leaving environment
+// faults unclassified. An already classified error is returned unchanged.
+func Classify(err error) error {
+	var classified *diag.PathError
+	if err == nil || errors.As(err, &classified) {
+		return err
+	}
+	cause := nativeCause(err)
+	switch {
+	case cause != diag.PathCauseUnknown:
+	case errors.Is(err, ErrNotRegular):
+		cause = diag.PathNotRegular
+	case errors.Is(err, errNotDirectory):
+		cause = diag.PathNotDirectory
+	case errors.Is(err, fs.ErrNotExist):
+		cause = diag.PathNotFound
+	case errors.Is(err, fs.ErrPermission):
+		cause = diag.PathAccessDenied
+	default:
+		return err
+	}
+	return &diag.PathError{Cause: cause, Err: err}
 }

@@ -9,9 +9,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 	"os"
-	"syscall"
 )
 
 // ErrNotRegular identifies an input that cannot be read as a named regular file.
@@ -103,23 +101,4 @@ func readStream(c context.Context, reader io.Reader, limit int64) ([]byte, error
 		}
 	}
 	return b.Bytes(), nil
-}
-
-// InvalidInput recognizes expected caller input failures by typed causes.
-func InvalidInput(err error) bool {
-	return errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrPermission) || errors.Is(err, ErrNotRegular) || errors.Is(err, syscall.ENOTDIR)
-}
-
-// NativeCause separates stable public target context from native path evidence.
-func NativeCause(err error) (bool, error) {
-	var pathError *fs.PathError
-	var linkError *os.LinkError
-	switch {
-	case errors.As(err, &pathError):
-		return true, pathError.Err
-	case errors.As(err, &linkError):
-		return true, linkError.Err
-	default:
-		return false, err
-	}
 }

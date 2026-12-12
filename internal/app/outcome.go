@@ -81,24 +81,32 @@ func ioDiagnostic(code diag.Code, err error, file string) diag.Diagnostic {
 	if d, ok := diag.SourceScratchDiagnostic(err, file); ok {
 		return d
 	}
-	if files.InvalidInput(err) {
-		switch code {
-		case diag.SourceUnreadable, diag.SourceInputInvalid:
-			code = diag.SourceInputInvalid
-		case diag.PlanUnreadable:
-			code = diag.PlanInputInvalid
-		case diag.FontUnreadable, diag.FontInputInvalid:
-			code = diag.FontInputInvalid
-		}
+	if file == "<stdin>" {
+		file = ""
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		code = diag.Interrupted
+		return diag.IOFailure(diag.Interrupted, diag.IOCause{NativeDetail: err.Error(), File: file})
 	}
-	facts := diag.IOCause{NativeDetail: err.Error(), File: file}
-	if file == "<stdin>" {
-		facts.File = ""
+	if role, ok := pathRoles[code]; ok {
+		classified := files.Classify(err)
+		if _, user := diag.PathCode(role, classified); user {
+			return diag.PathFailure(role, code, classified, file)
+		}
 	}
-	return diag.IOFailure(code, facts)
+	return diag.IOFailure(code, diag.IOCause{NativeDetail: err.Error(), File: file})
+}
+
+// pathRoles names the path each I/O failure code is about, so that a
+// classified user-path cause is reported as invalid input for that role.
+var pathRoles = map[diag.Code]diag.PathRole{
+	diag.SourceUnreadable:    diag.SourcePath,
+	diag.SourceInputInvalid:  diag.SourcePath,
+	diag.PlanUnreadable:      diag.PlanPath,
+	diag.FontUnreadable:      diag.FontPath,
+	diag.FontInputInvalid:    diag.FontPath,
+	diag.OutputWriteFailed:   diag.OutputPath,
+	diag.OutputPublishFailed: diag.OutputPath,
+	diag.ReportWriteFailed:   diag.ReportPath,
 }
 
 func noteCancellation(c context.Context, r *outcome.Result) {

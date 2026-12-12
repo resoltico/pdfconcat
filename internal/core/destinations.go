@@ -27,6 +27,9 @@ type DestinationFacts struct {
 	Path                                                            string
 	Exists, Regular, Overwrite, InputsKnown                         bool
 	InvalidParent, AliasedInput, InspectionFailure, IdentityFailure string
+	// Unusable is a classified path failure: refused grammar, or an existing
+	// destination the adapter observed cannot be replaced.
+	Unusable error
 }
 
 // CheckDestination applies product refusal rules to explicit observed facts.
@@ -44,7 +47,13 @@ func CheckDestination(f DestinationFacts) []diag.Diagnostic {
 		d.File = f.Path
 		ds = append(ds, d)
 	}
+	role := diag.OutputPath
+	if f.Role == ReportDestination {
+		role = diag.ReportPath
+	}
 	switch {
+	case f.Unusable != nil:
+		ds = append(ds, diag.PathFailure(role, inspection, f.Unusable, f.Path))
 	case f.Exists && !f.Regular:
 		add(notRegular, diag.DestinationNotRegular())
 	case f.InvalidParent != "":

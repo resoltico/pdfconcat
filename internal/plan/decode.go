@@ -239,7 +239,7 @@ func (p *decoder) path() (string, error) {
 		return "", err
 	}
 	if _, err = p.resolvePath(p.base, s); err != nil {
-		return "", p.fail(diag.PathInvalid, diag.InvalidPathFailure(err.Error()))
+		return "", p.fail(diag.PathInvalid, diag.PathExplanation(err))
 	}
 	return s, nil
 }

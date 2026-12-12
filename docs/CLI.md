@@ -300,7 +300,12 @@ replacement prevents publication.
 
 A crash or forced termination can leave source snapshots and sibling PDF or
 report stages containing document bytes on disk. Later invocations leave these
-files in place. For sensitive jobs, use a private per-job workspace for the
+files in place. A sibling stage is named `.pdfconcat.<random>.tmp`; the leading
+dot hides it on macOS and Linux, and on Windows it carries the hidden and
+temporary attributes until publication. To remove stages left after a forced
+termination, delete matching files beside the destination once no PDFConcat
+process is running, for example `Remove-Item -Force .pdfconcat.*.tmp` in
+PowerShell (`-Force` includes hidden files) or `rm -f .pdfconcat.*.tmp`. For sensitive jobs, use a private per-job workspace for the
 PDF and report destinations and the temporary directory. Before launching
 PDFConcat, point `TMPDIR` on macOS and Linux or `TMP` on Windows to the
 workspace's temporary directory. Each output or report stage stays beside its

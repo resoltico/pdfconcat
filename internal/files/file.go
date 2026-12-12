@@ -27,6 +27,7 @@ type Staged struct {
 	mode           fs.FileMode
 	published      bool
 	closed         bool
+	hidden         bool // the stage carries hideStage's attributes
 }
 
 // ErrDestinationExists identifies rejection by an atomic no-replace operation.
@@ -70,6 +71,7 @@ func Create(target string) (*Staged, error) {
 	}
 	result := &Staged{File: f, target: target, temp: filepath.Join(parentPath, name),
 		parent: parent, parentIdentity: parentIdentity, name: name}
+	result.hidden = hideStage(result.temp)
 	// Some filesystems assign the final identity only when data is allocated, so
 	// commit and abort observe it again after the final sync. This first
 	// observation remains only when a later one cannot be made.
@@ -124,6 +126,12 @@ func (f *Staged) Published() bool { return f.published }
 func (f *Staged) Commit(overwrite bool) (bool, error) {
 	if f.closed {
 		return f.published, errors.New("temporary file is already closed")
+	}
+	if f.hidden {
+		if err := revealStage(f.temp); err != nil {
+			return false, err
+		}
+		f.hidden = false
 	}
 	if err := f.Sync(); err != nil {
 		return false, err

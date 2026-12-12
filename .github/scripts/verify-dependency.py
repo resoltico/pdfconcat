@@ -32,6 +32,20 @@ def valid_hash(value):
     return isinstance(value, str) and SHA256.fullmatch(value) is not None
 
 
+def vendored_packages(vendor):
+    """Return the pdfcpu packages `go mod vendor` copied, or None without a listing."""
+    listing = Path(vendor) / 'modules.txt'
+    if not listing.is_file():
+        return None
+    packages, inside = set(), False
+    for line in listing.read_text(encoding='utf-8').splitlines():
+        if line.startswith('# '):
+            inside = line.split()[1] == MODULE
+        elif inside and line and not line.startswith('##'):
+            packages.add(line.strip())
+    return packages
+
+
 def verify(root, vendor=None):
     root = Path(root)
     version = dependency_version(root)
@@ -45,6 +59,7 @@ def verify(root, vendor=None):
         raise RuntimeError('Local pdfcpu patch provenance is inconsistent.')
     if not isinstance(record.get('files'), list) or not record['files']:
         raise RuntimeError('The pdfcpu patch manifest must declare changed files.')
+    packages = vendored_packages(vendor) if vendor is not None else None
     seen = set()
     for entry in record['files']:
         if (not isinstance(entry, dict) or not isinstance(entry.get('path'), str)
@@ -60,9 +75,13 @@ def verify(root, vendor=None):
         path = fork / relative
         if not path.is_file() or path.resolve() != fork.resolve() / relative or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
             raise RuntimeError(f'Canonical pdfcpu patch source differs: {relative}')
-        # go mod vendor ships package sources. Standalone module metadata and
-        # tests stay in the canonical fork in the source archive.
-        canonical_only = str(relative) in ('go.mod', 'go.sum') or relative.name.endswith('_test.go')
+        # go mod vendor ships the sources of packages the root module imports,
+        # under every build tag. Standalone module metadata, tests and packages
+        # nothing imports (the fork's own CLI) stay in the canonical fork in the
+        # source archive. Without a modules.txt listing every package counts.
+        package = MODULE if str(relative.parent) == '.' else f'{MODULE}/{relative.parent}'
+        canonical_only = (str(relative) in ('go.mod', 'go.sum') or relative.name.endswith('_test.go')
+                          or (packages is not None and package not in packages))
         if vendor is not None and not canonical_only:
             shipped = Path(vendor) / MODULE / relative
             if not shipped.is_file() or shipped.read_bytes() != path.read_bytes():

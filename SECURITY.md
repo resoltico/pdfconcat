@@ -139,8 +139,10 @@ its emitted byte identity through the owned file handle. PDF and report cleanup
 use the original parent directory. An observed parent replacement prevents
 publication. Large source snapshots can spill into the operating system's
 temporary directory. Forced termination can leave stages or snapshots containing
-document bytes. Publication requires native rename or hard-link semantics and,
-on Unix, directory sync. Network shares may lack those guarantees. Output and
+document bytes. Publication requires native rename semantics and, on Unix,
+directory sync. Without an atomic no-replace rename or hard links (exFAT on
+macOS), no-replace publication reserves the destination exclusively first and
+then renames over it, which a concurrent process could race. Network shares may lack those guarantees. Output and
 report publication are independent. See the platform permission details and
 private-workspace guidance under [saved outputs and reports](docs/CLI.md#reports-and-committed-state).
 

@@ -313,7 +313,10 @@ own destination. After the process exits, retain the published files you need
 and clean up the workspace.
 
 Without `--overwrite`, publication uses a no-replace rename with a hard-link
-fallback. With `--overwrite`, publication uses a replacing rename when the
+fallback. Where the file system supports neither, as exFAT on macOS, PDFConcat
+creates the destination exclusively and then renames the stage over that empty
+reservation: an existing destination is still refused, and only a process that
+removes or replaces the reservation in between can lose its file. With `--overwrite`, publication uses a replacing rename when the
 destination rules permit replacement. Reports with unknown inputs still use
 no-replace. On Unix, the containing directory is synced after publication. A
 trailing sync or temp-cleanup failure can coexist with `output.published: true`

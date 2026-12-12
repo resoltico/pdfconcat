@@ -26,4 +26,8 @@ func renameNoReplace(from, to string) error {
 func unsupportedRename(err error) bool {
 	return errors.Is(err, errNotSupported) || errors.Is(err, errInvalidParameter) || errors.Is(err, errCallNotImplemented)
 }
+
+// unsupportedLink reports a file system without hard links.
+func unsupportedLink(err error) bool { return unsupportedRename(err) }
+
 func syncDirectory(*os.Root) error { return nil }

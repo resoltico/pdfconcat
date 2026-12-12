@@ -372,7 +372,7 @@ func TestLinkFallbackStateAndNoClobber(t *testing.T) {
 	unsupported := unsupportedError()
 	rename := func(string, string) error { return unsupported }
 	late := errors.New("temp removal failed")
-	published, err := publish(temp, target, false, rename, os.Link, func(string) error { return late })
+	published, err := publish(f.parent, temp, target, false, rename, os.Link, func(string) error { return late })
 	if !published || !errors.Is(err, late) {
 		t.Fatalf("link state lost after cleanup failure: %v %v", published, err)
 	}
@@ -393,7 +393,7 @@ func TestLinkFallbackStateAndNoClobber(t *testing.T) {
 	if err = os.WriteFile(temp, []byte("different"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	published, err = publish(temp, target, false, rename, os.Link, os.Remove)
+	published, err = publish(f.parent, temp, target, false, rename, os.Link, os.Remove)
 	if published || !errors.Is(err, ErrDestinationExists) || !errors.Is(err, fs.ErrExist) {
 		t.Fatalf("link fallback clobbered target: %v %v", published, err)
 	}
@@ -621,5 +621,42 @@ func TestStageAbortWithBrokenHandleFallsBackToEarlierIdentity(t *testing.T) {
 				t.Fatalf("broken handle prevented cleanup: %v %v", err, statErr)
 			}
 		})
+	}
+}
+
+// Without a no-replace rename or hard links (exFAT on macOS, issue #81),
+// publication reserves the target exclusively and renames over the
+// reservation, so an existing destination is still refused.
+func TestPublishReservesWithoutRenameOrLinkSupport(t *testing.T) {
+	dir := t.TempDir()
+	temp, target := filepath.Join(dir, "stage"), filepath.Join(dir, "target")
+	if err := os.WriteFile(temp, []byte("complete"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = parent.Close() })
+	unsupported := func(string, string) error { return unsupportedError() }
+	published, err := publish(parent, temp, target, false, unsupported, unsupported, os.Remove)
+	if !published || err != nil {
+		t.Fatalf("reserved publication: %v %v", published, err)
+	}
+	if data, e := os.ReadFile(target); e != nil || string(data) != "complete" {
+		t.Fatalf("published target %q %v", data, e)
+	}
+	if _, e := os.Stat(temp); !errors.Is(e, fs.ErrNotExist) {
+		t.Fatalf("stage name remains after publication: %v", e)
+	}
+	if err = os.WriteFile(temp, []byte("different"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	published, err = publish(parent, temp, target, false, unsupported, unsupported, os.Remove)
+	if published || !errors.Is(err, ErrDestinationExists) {
+		t.Fatalf("reservation replaced an existing target: %v %v", published, err)
+	}
+	if data, e := os.ReadFile(target); e != nil || string(data) != "complete" {
+		t.Fatalf("existing target changed to %q %v", data, e)
 	}
 }

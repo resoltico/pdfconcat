@@ -152,7 +152,7 @@ func (f *Staged) Commit(overwrite bool) (bool, error) {
 	if err := f.checkOwnedName(); err != nil {
 		return false, err
 	}
-	published, err := publish(f.temp, f.target, overwrite, renameNoReplace, os.Link, func(string) error {
+	published, err := publish(f.parent, f.temp, f.target, overwrite, renameNoReplace, os.Link, func(string) error {
 		return f.removeOwnedName()
 	})
 	if published && err == nil {
@@ -181,7 +181,7 @@ func (f *Staged) recordPublication(published bool) { f.published = f.published |
 // publish exposes the namespace transition separately from trailing cleanup.
 // Its narrow function arguments let tests check state/error ordering without
 // emulating native permissions, ACLs, consoles or filesystem faults.
-func publish(temp, target string, overwrite bool, noReplace func(string, string) error, link func(string, string) error, remove func(string) error) (bool, error) {
+func publish(parent *os.Root, temp, target string, overwrite bool, noReplace func(string, string) error, link func(string, string) error, remove func(string) error) (bool, error) {
 	if overwrite {
 		if err := os.Rename(temp, target); err != nil {
 			return false, err
@@ -196,10 +196,34 @@ func publish(temp, target string, overwrite bool, noReplace func(string, string)
 		return false, noReplaceFailure(err)
 	}
 	if err = link(temp, target); err != nil {
+		if unsupportedLink(err) {
+			return reserveAndRename(parent, temp, target)
+		}
 		return false, noReplaceFailure(fmt.Errorf("publishing without replacing the destination failed: %w", err))
 	}
 	if err = remove(temp); err != nil {
 		return true, err
+	}
+	return true, nil
+}
+
+// reserveAndRename publishes on file systems with neither an atomic
+// no-replace rename nor hard links, such as exFAT on macOS. Creating the
+// target exclusively refuses an existing destination; the stage then
+// replaces that empty reservation. Only a process that removes or replaces
+// the reservation between the two steps can lose its file. The reservation is
+// made and undone in the stage's own parent directory.
+func reserveAndRename(parent *os.Root, temp, target string) (bool, error) {
+	name := filepath.Base(target)
+	reservation, err := parent.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return false, noReplaceFailure(fmt.Errorf("publishing without replacing the destination failed: %w", err))
+	}
+	if err = reservation.Close(); err == nil {
+		err = os.Rename(temp, target)
+	}
+	if err != nil {
+		return false, errors.Join(fmt.Errorf("publishing over the reserved destination failed: %w", err), parent.Remove(name))
 	}
 	return true, nil
 }

@@ -17,7 +17,6 @@
 - Untagged packets no longer warn per source: `source_structure_partial` appears only with `partial` coverage, and removed viewer settings warn only when they differ from the PDF default.
 - Text output prints findings first, one line per group, shows paths verbatim with only control and bidi characters escaped, omits unknown facts and names `check` destinations `Planned output`.
 - An existing destination that is read-only or open in another program is refused before the build as `output_unavailable` or `report_unavailable`.
-
 - Diagnostics carry their next step in a new `remedy` field, printed after the message as `Remedy:` in text output. [Diagnostic evidence](docs/CLI.md#diagnostic-evidence)
 - Every diagnostic message now comes from one catalog of whole sentences, with counts that agree in number and lengths shown to two decimals. [Message catalog](docs/CLI.md#message-catalog)
 - Native, backend and library error text moved from `message` to `detail`, so `message` no longer varies with the operating system or locale.
@@ -27,7 +26,7 @@
 
 - Accept sources that use keys newer than their declared version, such as AFRelationship under 1.3, reading them at the required version with a `source_version_raised` warning.
 - Accept zero-length encoded page contents, Form XObjects and tiling patterns as empty content instead of refusing them as truncated.
-- Publish and clean up output on macOS exFAT and FAT32 volumes, where file identity changes once written and exFAT lacks hard links. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
+- Publish and clean up output on macOS exFAT and FAT32, where file identity changes once written; lacking hard links, exFAT reserves the name first. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
 
 ### Security
 

@@ -555,7 +555,7 @@ func TestCompletePageSizesSurviveRefusalAndLaterWritingFailure(t *testing.T) {
 			r := app.Execute(t.Context(), app.Request{Operation: app.Build, InspectionWorkers: 1, WorkingDir: dir, Fitting: packet.DefaultFitPolicy(target), Output: output, Input: app.Declared{Declaration: packet.Declaration{Items: items}}})
 			want := diag.PageSizeTooLarge
 			if lateWrite {
-				want = diag.OutputWriteFailed
+				want = diag.OutputUnavailable
 			}
 			if !codePresent(r.Diagnostics, want) || r.Output.Published || r.Parts[0].PageSizes == nil {
 				t.Fatal(r.Diagnostics)

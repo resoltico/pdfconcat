@@ -78,16 +78,14 @@ func TestSignatureDiscardResult(t *testing.T) {
 				summary, exit, _ := invokeJSON(t, args, plan)
 				wantExit := 0
 				switch {
-				case tc.refused:
+				case tc.refused, tc.fail && op == "build":
 					wantExit = 2
-				case tc.fail && op == "build":
-					wantExit = 1
 				}
 				if exit != wantExit || summary.Output == nil || summary.Output.Published != (op == "build" && wantExit == 0) {
 					t.Fatalf("%s exit %d, want %d and matching publication: %+v", op, exit, wantExit, summary)
 				}
-				if wantExit == 1 && !hasDiagnostic(summary, "output_write_failed") {
-					t.Fatalf("expected staged output failure: %+v", summary.Diagnostics)
+				if tc.fail && op == "build" && !hasDiagnostic(summary, "output_unavailable") {
+					t.Fatalf("expected the read-only output folder to be refused: %+v", summary.Diagnostics)
 				}
 				raw, err := os.ReadFile(report)
 				if err != nil {

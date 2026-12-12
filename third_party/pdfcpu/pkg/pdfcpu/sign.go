@@ -1,3 +1,5 @@
+//go:build pdfcpu_signatures
+
 /*
 Copyright 2025 The pdf Authors.
 

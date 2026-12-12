@@ -9,14 +9,13 @@ versions linked into an executable.
 
 | Module | License | Purpose | License copy |
 | --- | --- | --- | --- |
-| `github.com/pdfcpu/pdfcpu` | Apache-2.0; its `pkcs7` package MIT; PDFConcat modifications AGPL-3.0-only | PDF reading, validation, merging, fitting and object types through an in-tree source replacement | [Apache-2.0](licenses/Apache-2.0.txt), [pkcs7](licenses/pdfcpu-pkcs7-MIT.txt), [Adobe font metrics](licenses/Adobe-Core14-AFM-notice.txt) |
+| `github.com/pdfcpu/pdfcpu` | Apache-2.0; PDFConcat modifications AGPL-3.0-only | PDF reading, validation, merging, fitting and object types through an in-tree source replacement | [Apache-2.0](licenses/Apache-2.0.txt), [Adobe font metrics](licenses/Adobe-Core14-AFM-notice.txt) |
 | `github.com/go-text/typesetting` | Unlicense OR BSD-3-Clause (used under BSD-3-Clause); its `harfbuzz` package MIT | OpenType parsing and text shaping | [go-text](licenses/go-text-typesetting-LICENSE.txt), [HarfBuzz port](licenses/go-text-harfbuzz-MIT.txt) |
 | `github.com/clipperhouse/uax29/v2` | MIT | Unicode segmentation | [uax29](licenses/clipperhouse-uax29-MIT.txt) |
 | `github.com/hhrutter/tiff` | BSD-3-Clause | PDF image decoding | [tiff](licenses/hhrutter-tiff-BSD-3-Clause.txt) |
 | `github.com/mattn/go-runewidth` | MIT | Unicode display-width support | [go-runewidth](licenses/mattn-go-runewidth-MIT.txt) |
 | `github.com/xdg-go/stringprep` | Apache-2.0 | PDF password-string handling in the backend | [stringprep](licenses/stringprep-Apache-2.0.txt) |
 | `go.yaml.in/yaml/v3` | MIT AND Apache-2.0 | Backend configuration structures | [LICENSE](licenses/go-yaml-LICENSE.txt), [NOTICE](licenses/go-yaml-NOTICE.txt), [Apache-2.0](licenses/Apache-2.0.txt) |
-| `golang.org/x/crypto` | BSD-3-Clause | Backend cryptographic support | [Go Authors](licenses/go-and-x-BSD-3-Clause.txt) |
 | `golang.org/x/image` | BSD-3-Clause | Font fixed-point arithmetic and image support | [Go Authors](licenses/go-and-x-BSD-3-Clause.txt) |
 | `golang.org/x/sys` | BSD-3-Clause | Native no-replace publication calls | [Go Authors](licenses/go-and-x-BSD-3-Clause.txt) |
 | `golang.org/x/text` | BSD-3-Clause | Unicode direction and encoding support | [Go Authors](licenses/go-and-x-BSD-3-Clause.txt) |
@@ -32,8 +31,7 @@ text](licenses/go-and-x-BSD-3-Clause.txt), as do the LZW packages inside
 copyright notices remain in the separate license copies. The go-yaml combined
 license and NOTICE are both retained.
 
-pdfcpu's `pkcs7` package carries its own MIT license, and go-text's `harfbuzz`
-package, a port of HarfBuzz, carries the MIT license of its authors and of
+go-text's `harfbuzz` package, a port of HarfBuzz, carries the MIT license of its authors and of
 HarfBuzz. pdfcpu also contains font metrics generated from Adobe's Core 14 AFM
 files; the AFM files themselves are not included, and their notice is retained.
 

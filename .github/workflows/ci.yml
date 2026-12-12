@@ -81,8 +81,11 @@ jobs:
           python3 .github/scripts/verify-dependency.py
           python3 -m unittest discover -s .github/scripts -p '*_test.py'
           (cd third_party/pdfcpu && go test ./pkg/pdfcpu ./pkg/pdfcpu/types ./pkg/pdfcpu/model -run 'TestZeroOffsetEntryPolicy|TestEncryptedInputReadPolicy|TestFloatPDFRoundTrip|TestRealLexicalRoundTripAndIntegerRangeRefusal|TestStrictSourceDuplicateSyntax' -count=1)
-          # The network code is opt-in (pdfcpu_network); both configurations must stay valid.
-          (cd third_party/pdfcpu && go vet ./... && go vet -tags pdfcpu_network ./...)
+          # Network (pdfcpu_network) and certificate/signature (pdfcpu_signatures) code is opt-in;
+          # every configuration must stay valid.
+          (cd third_party/pdfcpu && go vet ./... && go vet -tags pdfcpu_network ./... && go vet -tags pdfcpu_signatures ./... && go vet -tags pdfcpu_signatures,pdfcpu_network ./...)
+          (cd third_party/pdfcpu && go test -tags pdfcpu_signatures ./pkg/pdfcpu/sign ./pkg/pdfcpu -run 'Sign|Certificate' -count=1)
+          (cd third_party/pdfcpu && go test -tags pdfcpu_signatures ./pkg/cli -run 'Trust|Certificate|Dispatch' -count=1)
           (cd third_party/pdfcpu && go test ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives -count=1)
           (cd third_party/pdfcpu && go test -tags pdfcpu_network ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives -count=1)
           (cd third_party/pdfcpu && go test ./pkg/pdfcpu/validate -run 'NotCompiled|LinkURL|LinkRequestURL' -count=1)

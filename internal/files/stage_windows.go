@@ -3,14 +3,14 @@
 
 package files
 
-import "golang.org/x/sys/windows"
+import "syscall"
 
 func setAttributes(path string, attributes uint32) error {
-	name, err := windows.UTF16PtrFromString(path)
+	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return err
 	}
-	return windows.SetFileAttributes(name, attributes)
+	return syscall.SetFileAttributes(name, attributes)
 }
 
 // hideStage marks a stage hidden and temporary, so Explorer does not show a
@@ -19,11 +19,11 @@ func setAttributes(path string, attributes uint32) error {
 // refuses them still stages correctly, only visibly. The stage is new and its
 // name random, so the path names the file the stage owns.
 func hideStage(path string) bool {
-	return setAttributes(path, windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_ATTRIBUTE_TEMPORARY) == nil
+	return setAttributes(path, syscall.FILE_ATTRIBUTE_HIDDEN|fileAttributeTemporary) == nil
 }
 
 // revealStage gives a stage the attributes of an ordinary new file before
 // publication, so the published output is neither hidden nor temporary.
 func revealStage(path string) error {
-	return setAttributes(path, windows.FILE_ATTRIBUTE_ARCHIVE)
+	return setAttributes(path, syscall.FILE_ATTRIBUTE_ARCHIVE)
 }

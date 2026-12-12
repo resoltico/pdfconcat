@@ -1,3 +1,5 @@
+//go:build pdfcpu_signatures
+
 /*
 Copyright 2026 The pdfcpu Authors.
 
@@ -110,24 +112,11 @@ func validateSignatures(c context.Context, cmd *Command, operation signatureVali
 	return operation(c, inFile, cmd.BoolVal1, cmd.BoolVal2, cmd.Conf)
 }
 
-func removeSignatures(c context.Context, cmd *Command) ([]string, error) {
-	if err := contextutil.Check(c); err != nil {
-		return nil, err
-	}
-	inFile, err := validatedCommandInFile(cmd, "remove signatures")
-	if err != nil {
-		return nil, err
-	}
-	outFile := optionalCommandString(cmd.OutFile)
-	reportCommandOutputPath(cmd)
-
-	if inFile != "-" && outFile != "-" {
-		return nil, api.RemoveSignaturesFile(c, inFile, outFile, cmd.Conf)
-	}
-
-	rs, w, finalize, err := streamInOutForOperation(c, cmd.Conf, inFile, outFile, "remove signatures")
-	if err != nil {
-		return nil, err
-	}
-	return nil, finalize(api.RemoveSignatures(c, rs, w, cmd.Conf))
+// Certificate and signature-validation commands exist only in builds with the
+// pdfcpu_signatures tag, because crypto/x509 links package net.
+func init() {
+	dispatchTable[model.LISTCERTIFICATES] = listCertificates
+	dispatchTable[model.INSPECTCERTIFICATES] = inspectCertificates
+	dispatchTable[model.IMPORTCERTIFICATES] = importCertificates
+	dispatchTable[model.VALIDATESIGNATURES] = validateSignaturesCommand
 }

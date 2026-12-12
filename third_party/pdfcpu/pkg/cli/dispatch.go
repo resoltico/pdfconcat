@@ -125,10 +125,6 @@ var dispatchTable = map[model.CommandMode]dispatchFunc{
 	model.CHEATSHEETSFONTS:        createCheatSheetsFonts,
 	model.INSTALLFONTS:            installFonts,
 	model.LISTFONTS:               listFonts,
-	model.LISTCERTIFICATES:        listCertificates,
-	model.INSPECTCERTIFICATES:     inspectCertificates,
-	model.IMPORTCERTIFICATES:      importCertificates,
-	model.VALIDATESIGNATURES:      validateSignaturesCommand,
 	model.REMOVESIGNATURES:        removeSignatures,
 }
 

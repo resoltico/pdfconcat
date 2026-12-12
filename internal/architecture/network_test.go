@@ -15,15 +15,10 @@ import (
 
 // Packages that perform network or process I/O. The product reads and writes
 // local files only; their absence is enforced on the linked dependency graph.
-var networkPackages = []string{"net/http", "crypto/tls", "os/exec", "net/smtp", "net/rpc", "net/http/httptrace", "golang.org/x/net/http2"}
+var networkPackages = []string{"net", "net/http", "crypto/tls", "crypto/x509", "os/exec", "net/smtp", "net/rpc", "net/http/httptrace", "golang.org/x/net/http2"}
 
-// Packages allowed to import package net: crypto/x509 uses its address value
-// types for certificate names, and x/sys/windows declares socket structures.
-// Neither opens connections on PDFConcat's behalf.
-var netImporters = []string{"crypto/x509", "golang.org/x/sys/windows"}
-
-// networkViolations lists linked network packages and unexpected importers of
-// package net for one target operating system.
+// networkViolations lists the network packages linked for one target
+// operating system and the packages that import them.
 func networkViolations(t *testing.T, goos, pkg string) []string {
 	t.Helper()
 	cmd := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", pkg)
@@ -45,7 +40,7 @@ func networkViolations(t *testing.T, goos, pkg string) []string {
 		if slices.Contains(networkPackages, fields[0]) {
 			violations = append(violations, "links "+fields[0])
 		}
-		if slices.Contains(fields[1:], "net") && !slices.Contains(netImporters, fields[0]) && !strings.HasPrefix(fields[0], "net/") {
+		if slices.Contains(fields[1:], "net") && !slices.Contains(networkPackages, fields[0]) {
 			violations = append(violations, fields[0]+" imports net")
 		}
 	}
@@ -56,8 +51,10 @@ func networkViolations(t *testing.T, goos, pkg string) []string {
 }
 
 // TestProductLinksNoNetworkStack protects the offline guarantee: the command
-// links no HTTP, TLS or process-launching package on any release OS, and only
-// value-type users import package net.
+// links no network, TLS, certificate or process-launching package on any
+// release OS. pdfcpu's certificate and signature code needs the
+// pdfcpu_signatures tag and x/sys/windows is used only by tests, because
+// crypto/x509 and x/sys/windows both import package net.
 func TestProductLinksNoNetworkStack(t *testing.T) {
 	if testing.Short() {
 		t.Skip("lists the dependency graph with the go command")

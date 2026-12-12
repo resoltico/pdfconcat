@@ -208,6 +208,20 @@ go test -tags pdfcpu_network ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/p
 go test ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives ./pkg/pdfcpu/validate -run 'NotCompiled'
 ```
 
+`crypto/x509` imports package `net`, so certificate handling and signature
+validation compile only with the `pdfcpu_signatures` build tag:
+`model/certificate_x509.go`, `pdfcpu/certificate.go`, `pdfcpu/sign.go`,
+`api/certificate.go`, `api/sign.go` and `cli/trust_exec.go`, which registers the
+certificate and `validate signatures` commands. Signature removal and the
+certificate error values moved to untagged files (`api/signature_removal.go`,
+`cli/signature_removal_exec.go`, `pdfcpu/certificate_errors.go`). Tests of the
+tagged code carry the tag:
+
+```
+go vet -tags pdfcpu_signatures,pdfcpu_network ./...
+go test -tags pdfcpu_signatures ./pkg/api ./pkg/pdfcpu ./pkg/pdfcpu/sign ./pkg/cli
+```
+
 The standalone module's `go.mod` and `go.sum` select the refreshed dependencies
 used for fork qualification. Their changes are recorded in the patch manifest.
 The source archive retains those files and the fork tests in the canonical

@@ -7,7 +7,7 @@ import (
 	"io/fs"
 	"os"
 
-	"golang.org/x/sys/windows"
+	"syscall"
 )
 
 // replaceable reports whether replacing the existing destination is already
@@ -16,17 +16,17 @@ import (
 // probe itself shares everything, so it never blocks another program.
 func replaceable(path string, info fs.FileInfo) error {
 	if info.Mode().Perm()&0o200 == 0 {
-		return &os.PathError{Op: "replace", Path: path, Err: windows.ERROR_ACCESS_DENIED}
+		return &os.PathError{Op: "replace", Path: path, Err: syscall.ERROR_ACCESS_DENIED}
 	}
-	name, err := windows.UTF16PtrFromString(path)
+	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return &os.PathError{Op: "replace", Path: path, Err: err}
 	}
-	handle, err := windows.CreateFile(name, windows.DELETE,
-		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil,
-		windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	handle, err := syscall.CreateFile(name, accessDelete,
+		syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE|syscall.FILE_SHARE_DELETE, nil,
+		syscall.OPEN_EXISTING, syscall.FILE_FLAG_OPEN_REPARSE_POINT|syscall.FILE_FLAG_BACKUP_SEMANTICS, 0)
 	if err != nil {
 		return &os.PathError{Op: "replace", Path: path, Err: err}
 	}
-	return windows.CloseHandle(handle)
+	return syscall.CloseHandle(handle)
 }

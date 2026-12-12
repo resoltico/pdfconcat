@@ -26,7 +26,7 @@
 
 - Accept sources that use keys newer than their declared version, such as AFRelationship under 1.3, reading them at the required version with a `source_version_raised` warning.
 - Accept zero-length encoded page contents, Form XObjects and tiling patterns as empty content instead of refusing them as truncated.
-- Publish and clean up output on macOS exFAT and FAT32, where file identity changes once written; lacking hard links, exFAT reserves the name first. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
+- Publish and clean up output on macOS exFAT and FAT32, where file identity changes once written; exFAT, lacking hard links, reserves the name. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
 
 ### Security
 

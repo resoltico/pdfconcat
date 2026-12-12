@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -269,7 +268,7 @@ func TestSerializedCatalogAndVersions(t *testing.T) {
 		if status := diag.Outcome(ds); status != "ok" {
 			t.Fatal(ds)
 		}
-		raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+		raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -319,7 +318,7 @@ func TestGeneratedItemSharesContentAndFontUnion(t *testing.T) {
 	if count != 130 || content == nil || resource == nil || embeddedPrograms(t, path) != 1 {
 		t.Fatalf("repeated page/font structure: pages=%d", count)
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.PDFToText, "-f", "1", "-l", "1", "-raw", path, "-").Output()
+	raw, err := tools.Output(t.Context(), tools.PDFToText, "-f", "1", "-l", "1", "-raw", path, "-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +458,7 @@ func TestGlyphPruningPreservesPixels(t *testing.T) {
 			var pixels [][]byte
 			for i, path := range []string{original, pruned} {
 				prefix := filepath.Join(dir, fmt.Sprintf("render-%d", i))
-				if out, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-singlefile", "-r", "72", path, prefix).CombinedOutput(); err != nil {
+				if out, err := tools.Combined(t.Context(), tools.PDFToPPM, "-singlefile", "-r", "72", path, prefix); err != nil {
 					t.Fatalf("render: %v %s", err, out)
 				}
 				data, err := os.ReadFile(prefix + ".ppm")
@@ -519,7 +518,7 @@ func TestFontObjectsDeduplicateAcrossDistinctItems(t *testing.T) {
 	if err = pdf.Verify(t.Context(), readPDF(t, path), 4); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +528,7 @@ func TestFontObjectsDeduplicateAcrossDistinctItems(t *testing.T) {
 	if b.Len()-len(doc.Bytes()) >= 30000 {
 		t.Fatalf("short generated text grew output by %d bytes", b.Len()-len(doc.Bytes()))
 	}
-	fontList, err := exec.CommandContext(t.Context(), tools.PDFFonts, path).Output()
+	fontList, err := tools.Output(t.Context(), tools.PDFFonts, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +629,7 @@ func TestFitPhysicalGeometryAndPixels(t *testing.T) {
 		var pixels [][]byte
 		for i, path := range []string{a, b} {
 			prefix := filepath.Join(dir, fmt.Sprintf("render-%d-%d", page, i))
-			out, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), "-singlefile", "-cropbox", "-r", "30", path, prefix).CombinedOutput()
+			out, err := tools.Combined(t.Context(), tools.PDFToPPM, "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), "-singlefile", "-cropbox", "-r", "30", path, prefix)
 			if err != nil {
 				t.Fatalf("fit rendering %v %s", err, out)
 			}
@@ -756,7 +755,7 @@ func TestHybridXFAAndDocumentScriptCachesAreRemoved(t *testing.T) {
 		if status := diag.Outcome(ds); status != "ok" {
 			t.Fatal(ds)
 		}
-		raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+		raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -786,7 +785,7 @@ func TestPageActionsAndRelativeURIBytesSurvive(t *testing.T) {
 	if status := diag.Outcome(ds); status != "ok" || !codePresent(ds, diag.SourceURIBaseRemoved) {
 		t.Fatal(ds)
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -830,7 +829,7 @@ func TestHexFormValuesAndCommentSeparatedReferences(t *testing.T) {
 		if status := diag.Outcome(ds); status != "ok" {
 			t.Fatal(ds)
 		}
-		raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+		raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -882,8 +881,7 @@ func TestEmptyFormDefaultsCannotDisplaceLaterFieldResources(t *testing.T) {
 	if fonts := document.FormDefaultFontNames(); !slices.Equal(fonts, []string{"Helv"}) {
 		t.Fatalf("later form default resources displaced: %v", fonts)
 	}
-	command := exec.CommandContext(t.Context(), tools.PDFToPPM, "-f", "2", "-l", "2", "-singlefile", "-r", "10", path, filepath.Join(t.TempDir(), "form"))
-	output, err := command.CombinedOutput()
+	output, err := tools.Combined(t.Context(), tools.PDFToPPM, "-f", "2", "-l", "2", "-singlefile", "-r", "10", path, filepath.Join(t.TempDir(), "form"))
 	if err != nil || len(output) > 0 {
 		t.Fatalf("later form resources were displaced by empty form defaults: %v %s", err, output)
 	}

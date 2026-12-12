@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -335,7 +334,7 @@ func TestStructureAdmissionPreservesVisibleContentAndNavigation(t *testing.T) {
 						t.Fatalf("source pixels changed: %v %v", difference, e)
 					}
 				}
-				raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", output).Output()
+				raw, err := tools.Output(t.Context(), tools.QPDF, "--json", output)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -108,7 +108,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # go test's own -timeout (25m) expires first, so a hang prints stacks.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,15 +142,42 @@ jobs:
           java -Djava.awt.headless=true -jar "$RUNNER_TEMP/verapdf-installer/verapdf-greenfield-$verapdf_version/verapdf-izpack-installer-$verapdf_version.jar" "$RUNNER_TEMP/verapdf-install.xml"
           "$RUNNER_TEMP/verapdf/verapdf" --version
           echo "$RUNNER_TEMP/verapdf" >> "$GITHUB_PATH"
+      - name: Install independent PDF tools (qpdf, Poppler) on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $qpdfVersion = (Get-Content internal/oracle/qpdf.version -Raw).Trim()
+          $popplerRelease = 'v26.09.0-0'
+          $downloads = @(
+            @{ Repo = 'qpdf/qpdf'; Tag = "v$qpdfVersion"; Asset = "qpdf-$qpdfVersion-msvc64.zip"; Sha256 = 'db87077e683630c1217e0e8f9a20a9749d952ab676e881c3689187763a5de25d'; Program = 'qpdf.exe' },
+            @{ Repo = 'oschwartz10612/poppler-windows'; Tag = $popplerRelease; Asset = 'Release-26.09.0-0.zip'; Sha256 = '7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0'; Program = 'pdftoppm.exe' }
+          )
+          foreach ($download in $downloads) {
+            $archive = Join-Path $env:RUNNER_TEMP $download.Asset
+            gh release download $download.Tag --repo $download.Repo --pattern $download.Asset --output $archive
+            if ($LASTEXITCODE -ne 0) { throw "download failed: $($download.Asset)" }
+            $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -ne $download.Sha256) { throw "checksum mismatch for $($download.Asset): $hash" }
+            $target = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileNameWithoutExtension($download.Asset))
+            Expand-Archive $archive -DestinationPath $target
+            $bin = (Get-ChildItem $target -Recurse -Filter $download.Program | Select-Object -First 1).DirectoryName
+            if (-not $bin) { throw "$($download.Program) not found in $($download.Asset)" }
+            Add-Content -Path $env:GITHUB_PATH -Value $bin
+            & (Join-Path $bin $download.Program) $(if ($download.Program -eq 'qpdf.exe') { '--version' } else { '-v' })
+          }
       - name: Test with race detector (oracle required on Linux)
         if: runner.os != 'Windows'
         env:
           PDFCONCAT_REQUIRE_ORACLE: ${{ runner.os == 'Linux' && '1' || '' }}
           PDFCONCAT_REQUIRE_VERAPDF: ${{ runner.os == 'Linux' && '1' || '' }}
-        run: go test -race -count=1 ./...
-      - name: Test
+        run: go test -race -timeout 25m -count=1 ./...
+      - name: Test (oracle required on Windows)
         if: runner.os == 'Windows'
-        run: go test -count=1 ./...
+        env:
+          PDFCONCAT_REQUIRE_ORACLE: '1'
+        run: go test -timeout 25m -count=1 ./...
 
   media:
     # Issue #81: publication on removable-media filesystems whose file identity

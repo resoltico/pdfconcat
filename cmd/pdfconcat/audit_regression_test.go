@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -384,7 +383,7 @@ func TestRequiredFontBindingsUseOriginalDrawingScope(t *testing.T) {
 					}
 				}
 				if tc.missingOwner == 0 {
-					extracted, err := exec.CommandContext(t.Context(), tools.PDFToText, output, "-").Output()
+					extracted, err := tools.Output(t.Context(), tools.PDFToText, output, "-")
 					if err != nil || !bytes.Contains(extracted, []byte("BOUND FONT")) {
 						t.Fatalf("output lost bound text: %q, %v", extracted, err)
 					}

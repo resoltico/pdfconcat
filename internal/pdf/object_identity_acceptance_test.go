@@ -67,7 +67,7 @@ func TestReopenRejectsPhysicalGenerationMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools := oracle.RequireTools(t)
-	out, err := exec.CommandContext(t.Context(), tools.QPDF, "--check", path).CombinedOutput()
+	out, err := tools.Combined(t.Context(), tools.QPDF, "--check", path)
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 3 || !strings.Contains(string(out), "expected "+number+" 0 obj") {
 		t.Fatalf("qpdf failed to identify the header mismatch: %v\n%s", err, out)
@@ -163,7 +163,7 @@ func TestActiveXRefStreamMatchesEffectiveSelfEntry(t *testing.T) {
 			}
 			if strings.HasPrefix(tc.name, "startxref-") {
 				tools := oracle.RequireTools(t)
-				out, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-object=5,0", path).CombinedOutput()
+				out, err := tools.Combined(t.Context(), tools.QPDF, "--show-object=5,0", path)
 				var exit *exec.ExitError
 				if !errors.As(err, &exit) || exit.ExitCode() != 3 || !bytes.Contains(out, []byte("expected 5 0 obj")) {
 					t.Fatalf("qpdf failed to identify the xref stream header mismatch: %v\n%s", err, out)

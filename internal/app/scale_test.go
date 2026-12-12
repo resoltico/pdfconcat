@@ -80,7 +80,7 @@ func scaleSourceAndGenerated(t *testing.T) {
 			if r.Status != "ok" || r.Output == nil || !r.Output.Published || r.Pages == nil || r.Pages.Total == nil || *r.Pages.Total != scenario.pages {
 				t.Fatalf("scale outcome: %+v", r)
 			}
-			actual, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-npages", r.Output.Path).Output()
+			actual, err := tools.Output(t.Context(), tools.QPDF, "--show-npages", r.Output.Path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -261,12 +261,12 @@ func corpusScaleProfiles(t *testing.T) {
 				if err := tools.Check(r.Output.Path); err != nil {
 					t.Fatal("actual scale PDF integrity:", err)
 				}
-				actual, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-npages", r.Output.Path).Output()
+				actual, err := tools.Output(t.Context(), tools.QPDF, "--show-npages", r.Output.Path)
 				if err != nil || strings.TrimSpace(string(actual)) != strconv.Itoa(pages) {
 					t.Fatalf("independent scale count %s %v", actual, err)
 				}
 				for _, page := range []int{1, pages} {
-					raw, err := exec.CommandContext(t.Context(), tools.PDFToText, "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), r.Output.Path, "-").Output()
+					raw, err := tools.Output(t.Context(), tools.PDFToText, "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), r.Output.Path, "-")
 					if err != nil {
 						t.Fatal(err)
 					}

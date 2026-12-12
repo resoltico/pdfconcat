@@ -34,6 +34,8 @@
 
 ### Contributors
 
+- Tests run qpdf and Poppler through one runner that gives LF text and ignores per-host stderr noise, so the oracle suite passes on Windows; Windows CI now requires it.
+- Run tests with `-timeout 25m`, as CI does. See [CONTRIBUTING.md](CONTRIBUTING.md#build-and-ordinary-tests).
 - Build with Go 1.27.5 and refreshed dependencies, including golangci-lint 2.16 and govulncheck 1.11.
 - Test pdfcpu's network code with `-tags pdfcpu_network`; default fork builds return `ErrNetworkDisabled`. [Provenance](third_party/pdfcpu/PROVENANCE.md)
 

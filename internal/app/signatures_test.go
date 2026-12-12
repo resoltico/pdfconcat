@@ -82,8 +82,8 @@ func verifyIncrementalTimestampDiscard(t *testing.T, fixture string) {
 	output := filepath.Join(dir, "build.pdf")
 	checkSignatureOutput(t, tools, output)
 	for _, page := range []int{1, 2} {
-		original := rasterSignaturePage(t, tools.PDFToPPM, input, page, false)
-		actual := rasterSignaturePage(t, tools.PDFToPPM, output, page, false)
+		original := rasterSignaturePage(t, tools, input, page, false)
+		actual := rasterSignaturePage(t, tools, output, page, false)
 		if !sameSignatureRaster(original, actual) {
 			t.Fatalf("timestamp removal changed page %d", page)
 		}
@@ -94,7 +94,7 @@ func verifyIncrementalTimestampDiscard(t *testing.T, fixture string) {
 
 	// Re-encode the effective document independently as xref and object streams.
 	streamed := filepath.Join(dir, "streamed.pdf")
-	if raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--object-streams=generate", input, streamed).CombinedOutput(); err != nil {
+	if raw, err := tools.Combined(t.Context(), tools.QPDF, "--object-streams=generate", input, streamed); err != nil {
 		t.Fatalf("qpdf xref-stream fixture: %v, %s", err, raw)
 	}
 	plan := fmt.Appendf(nil, `{"version":%d,"signatures":"discard","items":[{"source":"streamed.pdf","pages":[[1,1]]},{"source":"streamed.pdf","pages":[[1,1]]}]}`, app.PlanVersion)
@@ -124,8 +124,8 @@ func verifyGroupedTimestampPages(t *testing.T, tools oracle.Tools, dir, input, k
 	if err := os.WriteFile(changed, mutant, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if sameSignatureRaster(rasterSignaturePage(t, tools.PDFToPPM, input, 2, false),
-		rasterSignaturePage(t, tools.PDFToPPM, changed, 2, false)) {
+	if sameSignatureRaster(rasterSignaturePage(t, tools, input, 2, false),
+		rasterSignaturePage(t, tools, changed, 2, false)) {
 		t.Fatal("screen comparison accepted a changed page mark")
 	}
 	t.Run("print", func(t *testing.T) {
@@ -167,7 +167,7 @@ func verifyGroupedTimestampPages(t *testing.T, tools oracle.Tools, dir, input, k
 			}
 		}
 	}
-	img := rasterSignaturePage(t, tools.PDFToPPM, r.Output.Path, 2, false)
+	img := rasterSignaturePage(t, tools, r.Output.Path, 2, false)
 	// The 595 × 842 pt source is contained in a centered 400 × 400 pt
 	// frame. Its blue mark covers [75,105] on each source axis.
 	if img.Bounds() != image.Rect(0, 0, 400, 400) {
@@ -194,7 +194,7 @@ func checkSignatureOutput(t *testing.T, tools oracle.Tools, path string) {
 	if err := tools.Check(path); err != nil {
 		t.Fatal(err)
 	}
-	graph, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	graph, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,15 +205,14 @@ func checkSignatureOutput(t *testing.T, tools oracle.Tools, path string) {
 	}
 }
 
-func rasterSignaturePage(t *testing.T, renderer, path string, page int, hide bool) image.Image {
+func rasterSignaturePage(t *testing.T, tools oracle.Tools, path string, page int, hide bool) image.Image {
 	t.Helper()
 	num := strconv.Itoa(page)
 	args := []string{"-r", "72", "-f", num, "-l", num, "-cropbox", "-singlefile", "-png"}
 	if hide {
 		args = append(args, "-hide-annotations")
 	}
-	command := exec.CommandContext(t.Context(), renderer, append(args, path)...)
-	data, err := command.Output()
+	data, err := tools.Output(t.Context(), tools.PDFToPPM, append(args, path)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,12 +281,12 @@ func TestSignatureArtworkScreenAndPrint(t *testing.T) {
 		t.Fatalf("build artwork: %+v", result.Diagnostics)
 	}
 	checkSignatureOutput(t, tools, result.Output.Path)
-	screen := rasterSignaturePage(t, tools.PDFToPPM, input, 1, false)
-	if sameSignatureRaster(screen, rasterSignaturePage(t, tools.PDFToPPM, input, 1, true)) {
+	screen := rasterSignaturePage(t, tools, input, 1, false)
+	if sameSignatureRaster(screen, rasterSignaturePage(t, tools, input, 1, true)) {
 		t.Fatal("screen renderer could not observe the fixture's annotation")
 	}
 	for _, page := range []int{1, 2} {
-		if !sameSignatureRaster(screen, rasterSignaturePage(t, tools.PDFToPPM, result.Output.Path, page, false)) {
+		if !sameSignatureRaster(screen, rasterSignaturePage(t, tools, result.Output.Path, page, false)) {
 			t.Fatalf("screen artwork differs on page %d", page)
 		}
 	}
@@ -334,7 +333,7 @@ func TestSignatureArtworkScreenAndPrint(t *testing.T) {
 	// fitted page using the measured screen canvas and original red pixels.
 	red := redSignatureBounds(screen)
 	for _, page := range []int{1, 2} {
-		fit := rasterSignaturePage(t, tools.PDFToPPM, filepath.Join(dir, "first-fit.pdf"), page, false)
+		fit := rasterSignaturePage(t, tools, filepath.Join(dir, "first-fit.pdf"), page, false)
 		drawn := redSignatureBounds(fit)
 		scale := math.Min(float64(fit.Bounds().Dx())/float64(screen.Bounds().Dx()), float64(fit.Bounds().Dy())/float64(screen.Bounds().Dy()))
 		centerX := (float64(fit.Bounds().Dx()) - scale*float64(screen.Bounds().Dx())) / 2
@@ -354,7 +353,7 @@ func TestSignatureArtworkScreenAndPrint(t *testing.T) {
 	if err := source.WriteFile(moved); err != nil {
 		t.Fatal(err)
 	}
-	if sameSignatureRaster(screen, rasterSignaturePage(t, tools.PDFToPPM, moved, 1, false)) {
+	if sameSignatureRaster(screen, rasterSignaturePage(t, tools, moved, 1, false)) {
 		t.Fatal("screen plane did not detect moved artwork")
 	}
 }
@@ -405,8 +404,8 @@ func TestSignatureDiscardUsesLatestEffectiveRevision(t *testing.T) {
 				t.Fatalf("discard effective-revision decision: %v", result.Diagnostics)
 			}
 			checkSignatureOutput(t, tools, result.Output.Path)
-			before := rasterSignaturePage(t, tools.PDFToPPM, input, 1, false)
-			after := rasterSignaturePage(t, tools.PDFToPPM, result.Output.Path, 1, false)
+			before := rasterSignaturePage(t, tools, input, 1, false)
+			after := rasterSignaturePage(t, tools, result.Output.Path, 1, false)
 			if !sameSignatureRaster(before, after) {
 				t.Fatal("final revision artwork changed")
 			}
@@ -455,11 +454,11 @@ func TestSignatureArtworkDerivativesAreReusable(t *testing.T) {
 	refitted := build("refitted.pdf", `"fitting":{"target":"A3"},`+items)
 	for i, path := range []string{flat, fitted, source} {
 		page := i + 1
-		want := rasterSignaturePage(t, tools.PDFToPPM, path, 1, false)
-		if !sameSignatureRaster(want, rasterSignaturePage(t, tools.PDFToPPM, reused, page, false)) {
+		want := rasterSignaturePage(t, tools, path, 1, false)
+		if !sameSignatureRaster(want, rasterSignaturePage(t, tools, reused, page, false)) {
 			t.Fatalf("reuse changed artwork on page %d", page)
 		}
-		if redSignatureBounds(rasterSignaturePage(t, tools.PDFToPPM, refitted, page, false)).Empty() {
+		if redSignatureBounds(rasterSignaturePage(t, tools, refitted, page, false)).Empty() {
 			t.Fatalf("refitting lost artwork on page %d", page)
 		}
 	}
@@ -488,8 +487,8 @@ func TestSignatureArtworkPreservesDefaultColors(t *testing.T) {
 				t.Fatalf("build: %v", r.Diagnostics)
 			}
 			checkSignatureOutput(t, tools, r.Output.Path)
-			before := rasterSignaturePage(t, tools.PDFToPPM, input, 1, false)
-			if !sameSignatureRaster(before, rasterSignaturePage(t, tools.PDFToPPM, r.Output.Path, 1, false)) {
+			before := rasterSignaturePage(t, tools, input, 1, false)
+			if !sameSignatureRaster(before, rasterSignaturePage(t, tools, r.Output.Path, 1, false)) {
 				t.Fatal("screen color changed")
 			}
 			// A changed CalRGB transfer function must be observable.
@@ -499,7 +498,7 @@ func TestSignatureArtworkPreservesDefaultColors(t *testing.T) {
 			if err := fixture.WriteFile(changed); err != nil {
 				t.Fatal(err)
 			}
-			if sameSignatureRaster(before, rasterSignaturePage(t, tools.PDFToPPM, changed, 1, false)) {
+			if sameSignatureRaster(before, rasterSignaturePage(t, tools, changed, 1, false)) {
 				t.Fatal("screen renderer did not observe changed color")
 			}
 			t.Run("print", func(t *testing.T) {
@@ -586,7 +585,7 @@ func TestSignatureDiscardKeepsSurvivingInteractiveFields(t *testing.T) {
 			if err := tools.Check(r.Output.Path); err != nil {
 				t.Fatal(err)
 			}
-			output, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", "--json-key=acroform", r.Output.Path).Output()
+			output, err := tools.Output(t.Context(), tools.QPDF, "--json", "--json-key=acroform", r.Output.Path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -706,7 +705,7 @@ func TestXFAOnlyRefusesAndHybridFormWarns(t *testing.T) {
 		t.Fatalf("hybrid disposition: %v", r.Diagnostics)
 	}
 	tools := oracle.RequireTools(t)
-	out, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", "--json-key=acroform", r.Output.Path).Output()
+	out, err := tools.Output(t.Context(), tools.QPDF, "--json", "--json-key=acroform", r.Output.Path)
 	if err != nil || !bytes.Contains(out, []byte(`"u:shared"`)) {
 		t.Fatalf("hybrid static field lost: %v, %s", err, out)
 	}

@@ -6,7 +6,6 @@ package app_test
 import (
 	"encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -121,7 +120,7 @@ func TestCompositionReportPartitionsPhysicalPacket(t *testing.T) {
 			t.Fatalf("outline/report target mismatch: %+v", section)
 		}
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.PDFToText, "-raw", built.Output.Path, "-").Output()
+	raw, err := tools.Output(t.Context(), tools.PDFToText, "-raw", built.Output.Path, "-")
 	if err != nil {
 		t.Fatal(err)
 	}

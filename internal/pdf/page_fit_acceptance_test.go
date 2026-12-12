@@ -238,7 +238,7 @@ func TestSharedAnnotationBindingsRefuseBeforeFitting(t *testing.T) {
 				// duplicate-entry warning; this keep control preserves that
 				// input property and must not introduce fitting geometry changes.
 				tools := oracle.RequireTools(t)
-				raw, e := exec.CommandContext(t.Context(), tools.QPDF, "--json", output).Output()
+				raw, e := tools.Output(t.Context(), tools.QPDF, "--json", output)
 				var exit *exec.ExitError
 				if !errors.As(e, &exit) || exit.ExitCode() != 3 {
 					t.Fatalf("expected retained duplicate warning, got %v", e)

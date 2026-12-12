@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -628,7 +627,7 @@ func TestOptionalContentWrappersWithSelectionFittingAndRepeatedSources(t *testin
 	tools := oracle.RequireTools(t)
 	if tools.PDFToText != "" {
 		for page, marker := range map[int]string{1: "ORDINARY SOURCE", 3: "WRAPPED SOURCE", 4: "VISIBLE TEXT", 5: "WRAPPED SOURCE"} {
-			got, err := exec.CommandContext(t.Context(), tools.PDFToText, "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), out, "-").Output()
+			got, err := tools.Output(t.Context(), tools.PDFToText, "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), out, "-")
 			if err != nil || !strings.Contains(string(got), marker) {
 				t.Fatalf("page %d: %q, %v", page, got, err)
 			}

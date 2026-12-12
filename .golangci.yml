@@ -136,7 +136,7 @@ linters:
         text: "G304:"
         linters: [gosec]
       # Oracle executables are discovered programs with fixed argument arrays; this is test-only infrastructure.
-      - path: internal/oracle/tools.go
+      - path: internal/oracle/runner.go
         text: "G204:"
         linters: [gosec]
       # Product tests intentionally read/write temporary fixtures and execute native tools; no shell commands are constructed.

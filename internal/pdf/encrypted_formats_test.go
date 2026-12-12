@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -42,7 +41,7 @@ func TestEncryptedInputPolicyAcrossSecurityHandlers(t *testing.T) {
 					args := []string{"--allow-weak-crypto", "--object-streams=" + streams, "--encrypt", password, "synthetic-owner", cipher.bits}
 					args = append(args, cipher.options...)
 					args = append(args, "--", source, encrypted)
-					if output, err := exec.CommandContext(t.Context(), tools.QPDF, args...).CombinedOutput(); err != nil {
+					if output, err := tools.Combined(t.Context(), tools.QPDF, args...); err != nil {
 						t.Fatalf("qpdf encryption fixture: %v %s", err, output)
 					}
 					data, err := os.ReadFile(encrypted)

@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -202,7 +201,7 @@ func TestZeroOffsetEffectiveRevisionPrecedence(t *testing.T) {
 func TestExceptionalStreamRevisionRefused(t *testing.T) {
 	tools := oracle.RequireTools(t)
 	output := t.TempDir() + "/streams.pdf"
-	if raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--object-streams=generate", "testdata/xref/clean.pdf", output).CombinedOutput(); err != nil {
+	if raw, err := tools.Combined(t.Context(), tools.QPDF, "--object-streams=generate", "testdata/xref/clean.pdf", output); err != nil {
 		t.Fatalf("valid compressed control: %v %s", err, raw)
 	}
 	data := readPDF(t, output)

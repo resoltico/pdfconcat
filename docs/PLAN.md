@@ -418,8 +418,8 @@ the target size. Without a source or `fitting.target`, give an explicit size. In
 generated sides must be 1–14,400 pt; source-only pages are not subject to that
 generated-size limit.
 
-Paper names are portrait: `A3`, `A4`, `A5`, `B4`, `B5`, `Letter`, `Legal`,
-`Tabloid`. Use dimensions such as `297x210mm` for landscape. Each generated side
+Paper names are portrait and match in any letter case: ISO 216 `A0`–`A10` and
+`B0`–`B10`, `Letter`, `Legal` and `Tabloid`. Use dimensions such as `297x210mm` for landscape. Each generated side
 is 1–14,400 pt. Lengths are JSON numbers in points or decimal strings with an
 optional `pt`, `mm`, `cm`, `in` suffix; omitted units mean points. Strings contain
 no spaces or exponents. Offsets stay within ±14,400 pt. `fitting.target` accepts the same

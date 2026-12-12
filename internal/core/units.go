@@ -70,17 +70,89 @@ func Length(text string) (float64, error) {
 	return n, nil
 }
 
+// Paper is a named portrait paper size.
+type Paper struct {
+	Name string
+	Size Size
+}
+
+func millimetres(width, height float64) Size { return Size{width * 72 / 25.4, height * 72 / 25.4} }
+
+// Papers is the one table of paper names: ISO 216 A0–A10 and B0–B10, then
+// US Letter, Legal and Tabloid. Names match without regard to ASCII case.
+var Papers = []Paper{
+	{"A0", millimetres(841, 1189)}, {"A1", millimetres(594, 841)}, {"A2", millimetres(420, 594)},
+	{"A3", millimetres(297, 420)}, {"A4", millimetres(210, 297)}, {"A5", millimetres(148, 210)},
+	{"A6", millimetres(105, 148)}, {"A7", millimetres(74, 105)}, {"A8", millimetres(52, 74)},
+	{"A9", millimetres(37, 52)}, {"A10", millimetres(26, 37)},
+	{"B0", millimetres(1000, 1414)}, {"B1", millimetres(707, 1000)}, {"B2", millimetres(500, 707)},
+	{"B3", millimetres(353, 500)}, {"B4", millimetres(250, 353)}, {"B5", millimetres(176, 250)},
+	{"B6", millimetres(125, 176)}, {"B7", millimetres(88, 125)}, {"B8", millimetres(62, 88)},
+	{"B9", millimetres(44, 62)}, {"B10", millimetres(31, 44)},
+	{"Letter", Size{612, 792}}, {"Legal", Size{612, 1008}}, {"Tabloid", Size{792, 1224}},
+}
+
+// PaperSize finds a paper name, ignoring ASCII case only so that the match
+// never depends on locale or Unicode case folding.
+func PaperSize(name string) (Size, bool) {
+	for _, paper := range Papers {
+		if asciiEqualFold(paper.Name, name) {
+			return paper.Size, true
+		}
+	}
+	return Size{}, false
+}
+
+func asciiEqualFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		x, y := a[i], b[i]
+		if 'A' <= x && x <= 'Z' {
+			x += 'a' - 'A'
+		}
+		if 'A' <= y && y <= 'Z' {
+			y += 'a' - 'A'
+		}
+		if x != y {
+			return false
+		}
+	}
+	return true
+}
+
+// PaperNamesDescription lists the paper names for help and schemas.
+func PaperNamesDescription() string {
+	return "Paper names are portrait and match in any letter case: A0–A10, B0–B10 (ISO 216), Letter, Legal and Tabloid."
+}
+
+// PaperNamePattern is a schema pattern matching exactly the paper names in any ASCII case.
+func PaperNamePattern() string {
+	var b strings.Builder
+	b.WriteString("^(")
+	for i, paper := range Papers {
+		if i > 0 {
+			b.WriteByte('|')
+		}
+		for _, r := range paper.Name {
+			if 'A' <= r && r <= 'Z' || 'a' <= r && r <= 'z' {
+				b.WriteString("[" + strings.ToUpper(string(r)) + strings.ToLower(string(r)) + "]")
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteString(")$")
+	return b.String()
+}
+
 // ParseSize accepts portrait paper names or explicit dimensions.
 func ParseSize(text string, inherit bool) (Size, error) {
 	if text == "inherit" && inherit {
 		return Size{}, nil
 	}
-	paper := map[string]Size{
-		"A3": {297 * 72 / 25.4, 420 * 72 / 25.4}, "A4": {210 * 72 / 25.4, 297 * 72 / 25.4}, "A5": {148 * 72 / 25.4, 210 * 72 / 25.4},
-		"B4": {250 * 72 / 25.4, 353 * 72 / 25.4}, "B5": {176 * 72 / 25.4, 250 * 72 / 25.4},
-		"Letter": {612, 792}, "Legal": {612, 1008}, "Tabloid": {792, 1224},
-	}
-	if size, ok := paper[text]; ok {
+	if size, ok := PaperSize(text); ok {
 		return size, nil
 	}
 	m := dimensions.FindStringSubmatch(text)

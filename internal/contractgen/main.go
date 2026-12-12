@@ -100,6 +100,8 @@ func generated(root string) (map[string][]byte, error) {
 		"$defs/page/properties/text/properties/overflow/enum": packet.Overflow("").Values(),
 	}
 	values["properties/version/const"] = plan.Version
+	values["$defs/paperName/pattern"] = packet.PaperNamePattern()
+	values["$defs/paperName/description"] = packet.PaperNamesDescription()
 	values["properties/"+packet.SignaturePolicyMember+"/enum"] = packet.SignaturesRefuse.Values()
 	values["properties/"+packet.SignaturePolicyMember+"/default"] = packet.SignaturesRefuse
 	values["properties/"+packet.SignaturePolicyMember+"/description"] = packet.SignaturesDescription()

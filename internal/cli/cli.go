@@ -328,6 +328,7 @@ func Help(command string) string {
 	}
 	if command == "build" || command == "check" {
 		b.WriteString("\nPlan contents use resolved labels, or an em dash (—) for unnumbered targets; links retain physical targets.\n")
+		b.WriteString(packet.PaperNamesDescription() + "\n")
 		b.WriteString("Custom sheet sizes use WIDTHxHEIGHT[unit]. Sizes and tolerances accept pt, mm, cm or in. For example, --fit-to 210x297mm --fit-tolerance 0.5mm.\n")
 		b.WriteString(packet.FittingNavigationDescription() + "\n")
 		b.WriteString(packet.FittingAppearanceDescription() + "\n")

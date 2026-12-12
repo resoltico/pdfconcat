@@ -11,6 +11,7 @@
 
 ### Changes
 
+- Paper names match in any letter case and cover ISO 216 A0–A10 and B0–B10, besides Letter, Legal and Tabloid, in plans and `--fit-to`. See [plan sizes](docs/PLAN.md).
 - Untagged packets no longer warn per source: `source_structure_partial` appears only with `partial` coverage, and removed viewer settings warn only when they differ from the PDF default.
 - Text output prints findings first, one line per group, shows paths verbatim with only control and bidi characters escaped, omits unknown facts and names `check` destinations `Planned output`.
 - An existing destination that is read-only or open in another program is refused before the build as `output_unavailable` or `report_unavailable`.

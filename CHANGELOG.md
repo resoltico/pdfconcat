@@ -11,6 +11,7 @@
 
 ### Changes
 
+- `help build` and `help check` list options, size syntax and one example, and link to the documentation for plans, output and PDF policy instead of repeating policy prose.
 - On Windows, staged `.pdfconcat.*.tmp` files are hidden and temporary until publication. See [cleanup after forced termination](docs/CLI.md).
 - Paper names match in any letter case and cover ISO 216 A0–A10 and B0–B10, besides Letter, Legal and Tabloid, in plans and `--fit-to`. See [plan sizes](docs/PLAN.md).
 - Untagged packets no longer warn per source: `source_structure_partial` appears only with `partial` coverage, and removed viewer settings warn only when they differ from the PDF default.

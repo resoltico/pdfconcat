@@ -604,6 +604,7 @@ Warning class is empty (shown as —); warnings never select an error outcome.
 | `source_invalid` | error | invalid | PDF parsing or validation failed |
 | `source_unsupported` | error | invalid | source structure cannot be composed with the supported fidelity guarantees |
 | `source_processing_failed` | error | failed | unexpected inspection or PDF backend failure, including a recovered panic |
+| `source_version_raised` | warning | — | source uses keys of a later PDF version than it declares; it is read, and the output written, at that version |
 | `source_validation_notice` | warning | — | backend compatibility notice; skipped validation does not establish content removal |
 | `source_viewer_settings_removed` | warning | — | source catalog PageLayout, PageMode or ViewerPreferences with a non-default value removed before validation |
 | `source_damaged` | error | invalid | broken page tree, missing/malformed content streams, or validation changing page order or encoded contents |
@@ -1037,6 +1038,7 @@ this wording.
 | The explicit {role} emphasis role becomes a generic span. Visible bold or italic painting stays the same. | — |
 | A structure index refers to an unwritten object. | Use a v11 plan with "structure": "discard" only if untagged output for the whole packet is acceptable. |
 | A {kind} action, which can run code or launch a program, is removed from retained content. | Deliver the original separately if its scripts or launch actions are needed. |
+| The PDF declares version {declared} but uses keys of version {required}, so it is read as version {required}. | — |
 | The source has signature state with an unproved or conflicting owner. | — |
 | The source has a permission or validation structure that cannot be discarded safely. | — |
 | The signature widget's normal screen and print visibility cannot be preserved as page artwork. | — |

@@ -199,6 +199,7 @@ var (
 	SourceInvalid                       = define("source_invalid", Error, Invalid, "PDF parsing or validation failed")
 	SourceUnsupported                   = define("source_unsupported", Error, Invalid, "source structure cannot be composed with the supported fidelity guarantees")
 	SourceProcessingFailed              = define("source_processing_failed", Error, Failed, "unexpected inspection or PDF backend failure, including a recovered panic")
+	SourceVersionRaised                 = define("source_version_raised", Warning, NoClass, "source uses keys of a later PDF version than it declares; it is read, and the output written, at that version")
 	SourceValidationNotice              = define("source_validation_notice", Warning, NoClass, "backend compatibility notice; skipped validation does not establish content removal")
 	SourceViewerSettingsRemoved         = define("source_viewer_settings_removed", Warning, NoClass, "source catalog PageLayout, PageMode or ViewerPreferences with a non-default value removed before validation")
 	SourceDamaged                       = define("source_damaged", Error, Invalid, "broken page tree, missing/malformed content streams, or validation changing page order or encoded contents")

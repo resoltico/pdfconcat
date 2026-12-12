@@ -21,6 +21,8 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Cross-reference and physical object identity | Refuse `source_invalid` for a mismatched reachable object or active stream header, or for a compressed entry that selects the wrong object |
 | Effective cross-reference entry zero | Require a free entry after xref sections are resolved. Refuse an occupied entry as `source_damaged` |
 | Catalog version | Require a live object of the requested generation for an indirect `Version`. A live null supplies no override, and a valid newer version takes precedence over the header |
+| Key newer than the declared version | Read the source at the version the key requires, with one located `source_version_raised` warning; the output version follows. Other parse and validation failures still refuse |
+| Zero-length encoded page contents, Form XObjects and tiling patterns | Rewrite as unfiltered empty streams without a warning, as qpdf, Poppler and Acrobat read them as empty. Other streams are not rewritten |
 | Parse/validation failure | Refuse `source_invalid`, with backend detail and object attribution when available |
 | Repeated dictionary keys | Refuse `source_invalid` outside the [source-only syntax exceptions](#parsing-and-numeric-precision) for redundant ExtGState type entries and repeated classic-trailer Info |
 | Unsupported structure or fidelity boundary | Refuse `source_unsupported` |
@@ -456,7 +458,8 @@ merged parent chains and reports the mappings.
 
 ### Output version and annotation appearances
 
-The effective output version is the maximum of PDF 1.7 and every source version.
+The effective output version is the maximum of PDF 1.7 and every source version,
+including a version raised because the source uses newer keys than it declares.
 Both preflight and assembly apply the same form and fitting compatibility rules.
 
 Individually valid sources can become incompatible when combined into PDF 2.0

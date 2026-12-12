@@ -929,3 +929,12 @@ var activeActionRemoved = message("active_action_removed",
 func ActiveActionRemoved(kind string) Explanation {
 	return activeActionRemoved.say(Text("kind", kind))
 }
+
+var sourceVersionRaised = message("source_version_raised",
+	"The PDF declares version {declared} but uses keys of version {required}, so it is read as version {required}.",
+	"")
+
+// SourceVersionRaisedTo explains reading a source at the version its keys require.
+func SourceVersionRaisedTo(declared, required string) Explanation {
+	return sourceVersionRaised.say(Text("declared", declared), Text("required", required))
+}

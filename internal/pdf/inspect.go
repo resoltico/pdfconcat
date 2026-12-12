@@ -126,7 +126,44 @@ type SourcePolicies struct {
 	Signatures      packet.SignaturePolicy
 }
 
-func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePolicies) (s *model.Context, origins sourceOrigins, ds []diag.Diagnostic, err error) {
+// readSourceReader treats a key the declared version predates as evidence that
+// the source really is a later version, not as damage. Validation can leave a
+// partly validated context behind, so each retry reads the source afresh at
+// the required version. Versions strictly rise and are bounded by the newest
+// one the validator knows. Policy follows the error type, never its text. One
+// warning names the final version and the key that required it.
+func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePolicies) (*model.Context, sourceOrigins, []diag.Diagnostic, error) {
+	var minimum *model.Version
+	var raised *diag.Diagnostic
+	declared := ""
+	for {
+		s, origins, ds, err := readSourceAt(c, reader, policies, minimum)
+		var version *model.VersionRequirementError
+		if !errors.As(err, &version) || s == nil || s.XRefTable == nil || version.RequiredVersion <= s.XRefTable.Version() || version.RequiredVersion > model.V20 {
+			if raised != nil {
+				ds = append([]diag.Diagnostic{*raised}, ds...)
+			}
+			return s, origins, ds, err
+		}
+		if declared == "" {
+			declared = s.XRefTable.Version().String()
+		}
+		if _, seekErr := reader.Seek(0, io.SeekStart); seekErr != nil {
+			return s, origins, ds, seekErr
+		}
+		required := version.RequiredVersion
+		minimum = &required
+		d := diag.Report(diag.SourceVersionRaised, diag.SourceVersionRaisedTo(declared, required.String()))
+		d.Detail = strings.ToValidUTF8(version.Element, "�")
+		var attributed *model.ValidationError
+		if errors.As(err, &attributed) && attributed.ObjectNumber() > 0 {
+			d.PDFLocation = &diag.PDFLocation{Object: attributed.ObjectNumber()}
+		}
+		raised = &d
+	}
+}
+
+func readSourceAt(c context.Context, reader io.ReadSeeker, policies SourcePolicies, minimum *model.Version) (s *model.Context, origins sourceOrigins, ds []diag.Diagnostic, err error) {
 	defer func() {
 		if value := recover(); value != nil {
 			err = pdfFailure(diag.SourceProcessingFailed, diag.BackendFailed(), fmt.Errorf("%v", value))
@@ -174,6 +211,9 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	if err != nil {
 		return s, origins, ds, err
 	}
+	if minimum != nil {
+		s.RootVersion = minimum
+	}
 	if err := checkDiscardedTrailerInfoReferences(c, s); err != nil {
 		return s, origins, ds, err
 	}
@@ -197,6 +237,9 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		return s, origins, ds, e
 	}
 	s.PageCount = len(pages)
+	if e := normalizeEmptyDrawingStreams(c, s, pages); e != nil {
+		return s, origins, ds, e
+	}
 	originalContent, e := observePageContent(c, s, pages)
 	if e != nil {
 		return s, origins, ds, e

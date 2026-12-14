@@ -851,7 +851,7 @@ this wording.
 | Unknown {kind} "{value}". | — |
 | An unexpected failure occurred. | — |
 | The destination is not a regular file. | Choose a different path. |
-| The destination exists. | Choose a new path or use --overwrite to authorize replacement. |
+| The destination exists. | Choose a new path or authorize replacement. |
 | The destination already exists. | Choose a new path. |
 | The report destination exists and the plan inputs are unknown. | Choose a new report path. |
 | The destination's file identity could not be established. | — |
@@ -1062,7 +1062,7 @@ this wording.
 | The original page graphics state cannot be safely isolated from the signature artwork. | — |
 | The signature appearance reaches the {limit}-byte closing-token lookahead limit. | — |
 | The appearance slot references PDF object {object} with generation {generation}. | — |
-| The source may qualify for an unsigned copy. | If you deliver the original separately and want an unsigned copy, set "{member}": "{policy}" in a plan and run pdfconcat check --plan FILE to see whether the source qualifies. |
+| The source may qualify for an unsigned copy. | If you deliver the original separately and want an unsigned copy, set "{member}": "{policy}" in a plan and check that plan to see whether the source qualifies. |
 | The source contains XFA form content without a usable static form. | Supply a PDF with a static form rendition. |
 | Composition discards the listed source signature state. Any retained signature mark becomes static page artwork. | Use the original for authentication. |
 | Removed state: {fields, plural, one {# populated signature field} other {# populated signature fields}}, {widgets, plural, one {# widget} other {# widgets}}, {values, plural, one {# signature value} other {# signature values}}, {timestamps, plural, one {# document timestamp} other {# document timestamps}}, {permissions, plural, one {# permission structure} other {# permission structures}}, {stores, plural, one {# validation store} other {# validation stores}} and {flags, plural, one {# signature flag entry} other {# signature flag entries}}. | — |

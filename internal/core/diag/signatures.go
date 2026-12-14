@@ -48,7 +48,7 @@ var (
 		"The appearance slot references PDF object {object} with generation {generation}.", "")
 	signatureDiscardGuidance = message("source_signature_discard_guidance",
 		"The source may qualify for an unsigned copy.",
-		`If you deliver the original separately and want an unsigned copy, set "{member}": "{policy}" in a plan and run pdfconcat check --plan FILE to see whether the source qualifies.`)
+		`If you deliver the original separately and want an unsigned copy, set "{member}": "{policy}" in a plan and check that plan to see whether the source qualifies.`)
 	// XFAWithoutStaticFields explains why an XFA-only source cannot be composed.
 	XFAWithoutStaticFields = fixed("xfa_without_static_fields",
 		"The source contains XFA form content without a usable static form.", "Supply a PDF with a static form rendition.")

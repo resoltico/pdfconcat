@@ -270,7 +270,7 @@ var (
 	DestinationNotRegular = fixed("destination_not_regular", "The destination is not a regular file.", "Choose a different path.")
 	// DestinationExists reports an occupied destination without replacement authority.
 	DestinationExists = fixed("destination_exists", "The destination exists.",
-		"Choose a new path or use --overwrite to authorize replacement.")
+		"Choose a new path or authorize replacement.")
 	// DestinationPublishedExists reports occupancy proved at publication.
 	DestinationPublishedExists = fixed("destination_published_exists", "The destination already exists.", "Choose a new path.")
 	// ReportExistsInputsUnknown reports an occupied report path when the plan inputs are unknown.

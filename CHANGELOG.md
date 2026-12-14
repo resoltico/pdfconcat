@@ -22,6 +22,7 @@
 - Native, backend and library error text moved from `message` to `detail`, so `message` no longer varies with the operating system or locale.
 - Plan syntax and type errors no longer repeat the JSON library's own error text; their code, JSON pointer and line and column locate the problem.
 - A failed write to standard output prints `error: Writing to standard output failed.` on stderr with the native error as detail. [CLI](docs/CLI.md#output)
+- The `destination_exists` and `source_signature_discard_guidance` remedies name the capability, not command-line syntax. [Message catalog](docs/CLI.md#message-catalog)
 
 ### Fixed
 

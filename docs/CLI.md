@@ -110,9 +110,10 @@ With `--json`, stdout holds exactly one capped JSON result and
 stderr is empty unless writing stdout fails. `schema result` covers results,
 reports and JSON version objects. JSON member order is not a consumer contract.
 
-A stdout write failure, including a closed pipe reader, returns exit 1. A diagnostic
-is written when stderr is available; no diagnostic delivery is guaranteed when
-stderr is also broken. Any PDF or report already published remains saved. Its
+A stdout write failure, including a closed pipe reader, returns exit 1. When
+stderr is available it receives `error: Writing to standard output failed.` with
+the operating system's error as `[detail …]`; nothing is guaranteed when stderr
+is also broken. Any PDF or report already published remains saved. Its
 saved processing facts do not imply that the final stdout summary was delivered.
 
 In text mode, usage errors print diagnostics and a help hint on stderr, with

@@ -95,10 +95,6 @@ linters:
       - path: internal/pdf/compatibility_test.go
         text: "Duplicate words"
         linters: [dupword]
-      # stderr is the last best-effort error channel; recursively reporting its own error cannot help.
-      - path: internal/cli/run.go
-        text: "Error return value of `fmt.Fprintln`"
-        linters: [errcheck]
       # Read-only input close errors do not change the captured bytes; no write durability is claimed.
       - path: internal/files/read.go
         text: "Error return value of `f.Close`"

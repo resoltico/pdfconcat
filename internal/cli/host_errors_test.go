@@ -88,3 +88,28 @@ func TestStdinAcquisitionFailureDoesNotWriteReport(t *testing.T) {
 		}
 	}
 }
+
+type failingStdout struct{ err error }
+
+func (w failingStdout) Write([]byte) (int, error) { return 0, w.err }
+
+// A failed write to standard output is reported in the CLI's own words with
+// the native error as detail; other failures keep their own text.
+func TestStdoutFailureIsNamedOnStderr(t *testing.T) {
+	native := errors.New("write |1: broken pipe")
+	host := cli.Host{InspectionWorkers: 1, BuildMetadata: cli.BuildMetadata{Version: "v1.2.3", Commit: "c", Go: "go", Platform: "p"}}
+	for _, args := range [][]string{{"version"}, {"version", "--json"}, {"help"}, {"schema", "plan"}, {"licenses"}, {"check", "--json", "missing.pdf"}} {
+		var stderr bytes.Buffer
+		host.WorkingDir = func() (string, error) { return t.TempDir(), nil }
+		exit := cli.Run(t.Context(), args, nil, failingStdout{native}, &stderr, host)
+		want := "error: Writing to standard output failed. [detail write |1: broken pipe]\n"
+		if exit != 1 || !strings.HasSuffix(stderr.String(), want) {
+			t.Errorf("%v: exit %d, stderr %q, want suffix %q", args, exit, stderr.String(), want)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	host.BuildMetadata.Commit = "bad\x00commit"
+	if exit := cli.Run(t.Context(), []string{"version"}, nil, &stdout, &stderr, host); exit != 1 || stderr.String() != "error: invalid version metadata\n" {
+		t.Errorf("non-write failure: exit %d, stderr %q", exit, stderr.String())
+	}
+}

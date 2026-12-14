@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/resoltico/pdfconcat/internal/oracle"
@@ -77,8 +78,8 @@ func TestExecutableStdoutFailurePreservesPublication(t *testing.T) {
 					t.Fatalf("exit=%d want=%d err=%v stderr=%q", exit, want, err, stderr.String())
 				}
 				if closed {
-					if stderr.Len() == 0 {
-						t.Fatal("stdout failure produced no diagnostic on working stderr")
+					if !strings.Contains(stderr.String(), "error: Writing to standard output failed. [detail ") {
+						t.Fatalf("stdout failure not named on working stderr: %q", stderr.String())
 					}
 				} else {
 					if stderr.Len() != 0 {

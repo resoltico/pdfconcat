@@ -36,10 +36,21 @@ func operationHint(name string) app.Operation {
 // Run adapts arguments, streams and host capabilities to the shared app.
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, host Host) int {
 	command, failure := Parse(args)
+	out := &recordingWriter{w: stdout}
+	stdout = out
+	// failed reports what kept the command from delivering its output. No
+	// result can carry it, so the CLI words it; stderr may be broken too.
+	failed := func(err error) int {
+		if out.err != nil {
+			_, _ = fmt.Fprintf(stderr, "error: Writing to standard output failed. [detail %s]\n", terminalSafe(out.err.Error()))
+		} else {
+			_, _ = fmt.Fprintf(stderr, "error: %s\n", terminalSafe(err.Error()))
+		}
+		return 1
+	}
 	render := func(r app.Result) int {
 		if err := renderFinal(stdout, stderr, r, command.JSON); err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
+			return failed(err)
 		}
 		return ExitCode(r.Status)
 	}
@@ -64,8 +75,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	query := func(err error) int {
 		if err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
+			return failed(err)
 		}
 		return 0
 	}
@@ -103,9 +113,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	cwd, err := host.WorkingDir()
 	if err != nil {
-		message := strings.ToValidUTF8(err.Error(), "�")
-		message = strings.ReplaceAll(message, "\x00", `\x00`)
-		return render(InvocationFailure(operationHint(command.Name), WorkingDirectoryUnavailable, message, ""))
+		return render(InvocationFailure(operationHint(command.Name), WorkingDirectoryUnavailable, hostErrorText(err), ""))
 	}
 
 	var input app.Input
@@ -117,7 +125,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 				if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 					kind = Interrupted
 				}
-				return render(InvocationFailure(operationHint(command.Name), kind, strings.ReplaceAll(strings.ToValidUTF8(err.Error(), "�"), "\x00", `\x00`), ""))
+				return render(InvocationFailure(operationHint(command.Name), kind, hostErrorText(err), ""))
 			}
 			input = app.PlanBytes{Data: data, Label: "<stdin>", BaseDir: command.BaseDir}
 		} else {
@@ -149,4 +157,25 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		request.Detail = app.SummaryResult
 	}
 	return render(app.Execute(ctx, request))
+}
+
+// recordingWriter keeps the first error its writer returned, so a failed
+// write to standard output can be told apart from other failures.
+type recordingWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (r *recordingWriter) Write(p []byte) (int, error) {
+	n, err := r.w.Write(p)
+	if err != nil && r.err == nil {
+		r.err = err
+	}
+	return n, err
+}
+
+// hostErrorText makes a host error's text valid invocation text: valid UTF-8
+// with NUL spelled out.
+func hostErrorText(err error) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(err.Error(), "\uFFFD"), "\x00", `\x00`)
 }

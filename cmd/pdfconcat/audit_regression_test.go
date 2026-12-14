@@ -404,7 +404,7 @@ func TestDefaultSignatureRefusalOffersConditionalPlanGuidance(t *testing.T) {
 		if exit := run(args, strings.NewReader(plan), &stdout, &stderr); exit != 2 {
 			t.Fatalf("refusal exit %d: %s", exit, stderr.String())
 		}
-		for _, want := range []string{"source_signed", "PDF object 6", "deliver the original separately", "signatures", "discard", "pdfconcat check --plan FILE", "whether the source qualifies"} {
+		for _, want := range []string{"source_signed", "PDF object 6", "deliver the original separately", "signatures", "discard", "check that plan", "whether the source qualifies"} {
 			if !strings.Contains(stderr.String(), want) {
 				t.Fatalf("text refusal lacks %q: %s", want, stderr.String())
 			}

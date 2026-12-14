@@ -21,12 +21,15 @@
 - Every diagnostic message now comes from one catalog of whole sentences, with counts that agree in number and lengths shown to two decimals. [Message catalog](docs/CLI.md#message-catalog)
 - Native, backend and library error text moved from `message` to `detail`, so `message` no longer varies with the operating system or locale.
 - Plan syntax and type errors no longer repeat the JSON library's own error text; their code, JSON pointer and line and column locate the problem.
+- A failed write to standard output prints `error: Writing to standard output failed.` on stderr with the native error as detail. [CLI](docs/CLI.md#output)
+- The `destination_exists` and `source_signature_discard_guidance` remedies name the capability, not command-line syntax. [Message catalog](docs/CLI.md#message-catalog)
 
 ### Fixed
 
 - Accept sources that use keys newer than their declared version, such as AFRelationship under 1.3, reading them at the required version with a `source_version_raised` warning.
 - Accept zero-length encoded page contents, Form XObjects and tiling patterns as empty content instead of refusing them as truncated.
 - Publish and clean up output on macOS exFAT and FAT32, where file identity changes once written; exFAT, lacking hard links, reserves the name. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
+- A failed report write shows the native cause in `detail`, without the JSON encoder's `jsontext: write error:` prefix. ([#84](https://github.com/resoltico/pdfconcat/issues/84))
 
 ### Security
 
@@ -38,6 +41,7 @@
 - Run tests with `-timeout 25m`, as CI does. See [CONTRIBUTING.md](CONTRIBUTING.md#build-and-ordinary-tests).
 - Build with Go 1.27.5 and refreshed dependencies, including golangci-lint 2.16 and govulncheck 1.11.
 - Test pdfcpu's network code with `-tags pdfcpu_network` and its certificate and signature code with `-tags pdfcpu_signatures`. [Provenance](third_party/pdfcpu/PROVENANCE.md)
+- `verify-dependency.py --complete` checks that the pdfcpu patch manifest lists exactly the files the fork changes; CI runs it. [Provenance](third_party/pdfcpu/PROVENANCE.md)
 
 ## [0.23.0] - 2026-12-02
 

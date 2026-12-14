@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Ervins Strauhmanis
+import hashlib
 import importlib.util
 import json
 from pathlib import Path, PurePosixPath
@@ -75,3 +76,25 @@ class DependencySourceTest(unittest.TestCase):
             (vendor / 'modules.txt').write_text(listing + f'{module.MODULE}/{unvendored}\n')
             with self.assertRaisesRegex(RuntimeError, 'lost the canonical patch: pkg/cli/'):
                 module.verify(ROOT, vendor)
+
+    def test_completeness_requires_exactly_the_changed_files(self):
+        sha = lambda data: hashlib.sha256(data).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            fork, upstream = Path(directory) / 'fork', Path(directory) / 'upstream'
+            for tree, files in ((upstream, {'a.go': b'a', 'b.go': b'b'}),
+                                (fork, {'a.go': b'A', 'b.go': b'b', 'new.go': b'n', 'PROVENANCE.md': b'p'})):
+                tree.mkdir()
+                for name, data in files.items():
+                    (tree / name).write_bytes(data)
+            complete = [{'path': 'a.go', 'sha256': sha(b'A'), 'upstream_sha256': sha(b'a')},
+                        {'path': 'new.go', 'sha256': sha(b'n'), 'upstream_sha256': None}]
+            module.verify_complete(fork, upstream, {'files': complete})
+            for files, reason in (
+                    (complete[:1], 'unlisted'),
+                    (complete + [{'path': 'b.go', 'sha256': sha(b'b'), 'upstream_sha256': sha(b'b')}], 'unchanged'),
+                    ([{**complete[0], 'upstream_sha256': sha(b'x')}, complete[1]], 'upstream hash differs')):
+                with self.subTest(reason=reason), self.assertRaisesRegex(RuntimeError, reason):
+                    module.verify_complete(fork, upstream, {'files': files})
+            (upstream / 'gone.go').write_bytes(b'g')
+            with self.assertRaisesRegex(RuntimeError, 'removes upstream files'):
+                module.verify_complete(fork, upstream, {'files': complete})

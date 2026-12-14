@@ -6,7 +6,9 @@ package result
 import (
 	"bytes"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"testing"
 
@@ -110,5 +112,43 @@ func TestSignatureDiscardAtDiagnosticRecordCap(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// failingWriter accepts limit bytes, then fails with a native-style error.
+type failingWriter struct {
+	limit, written int
+	err            error
+}
+
+func (w *failingWriter) Write(b []byte) (int, error) {
+	if w.written+len(b) > w.limit {
+		n := w.limit - w.written
+		w.written = w.limit
+		return n, w.err
+	}
+	w.written += len(b)
+	return len(b), nil
+}
+
+// A failed report write returns the writer's own error, not the JSON
+// encoder's wrapping of it (#84), whether it fails at the first byte or while
+// the part records stream.
+func TestReportWriteFailureIsTheWritersOwnError(t *testing.T) {
+	native := errors.New("file too large")
+	parts := func(yield func(outcome.Part) bool) {
+		for i := range 30_000 {
+			if !yield(outcome.Part{Item: fmt.Sprintf("/items/%d", i), Kind: packet.PartPage, Count: 1}) {
+				return
+			}
+		}
+	}
+	sections := func(func(outcome.Section) bool) {}
+	for _, limit := range []int{0, 1 << 20} {
+		want := &fs.PathError{Op: "write", Path: "stage.tmp", Err: native}
+		err := WriteReport(&failingWriter{limit: limit, err: want}, outcome.New("check"), parts, sections)
+		if err == nil || err.Error() != want.Error() || !errors.Is(err, native) {
+			t.Errorf("failure after %d bytes: got %v, want %v", limit, err, want)
+		}
 	}
 }

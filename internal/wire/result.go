@@ -212,6 +212,8 @@ func projectSection(section outcome.Section) Section {
 
 // WriteReport projects and encodes one record at a time. The encoder flushes
 // incrementally to the staged sink and keeps at most one record's scratch.
+// A failed write returns the sink's own error, not the encoder's wrapping of
+// it, so diagnostics show the native cause without the JSON library's words.
 func WriteReport(w io.Writer, r outcome.Result, parts iter.Seq[outcome.Part], sections iter.Seq[outcome.Section]) error {
 	report := struct {
 		Result
@@ -222,8 +224,29 @@ func WriteReport(w io.Writer, r outcome.Result, parts iter.Seq[outcome.Part], se
 		Parts:    records[outcome.Part, Part]{parts, projectPart},
 		Sections: records[outcome.Section, Section]{sections, projectSection},
 	}
-	enc := jsontext.NewEncoder(w)
-	return json.MarshalEncode(enc, report)
+	sink := &recordingWriter{w: w}
+	if err := json.MarshalEncode(jsontext.NewEncoder(sink), report); err != nil {
+		if sink.err != nil {
+			return sink.err
+		}
+		// Not a write failure: encoding itself failed, which is a defect.
+		return err
+	}
+	return nil
+}
+
+// recordingWriter keeps the first error its writer returned.
+type recordingWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (r *recordingWriter) Write(p []byte) (int, error) {
+	n, err := r.w.Write(p)
+	if err != nil && r.err == nil {
+		r.err = err
+	}
+	return n, err
 }
 
 type records[T, U any] struct {

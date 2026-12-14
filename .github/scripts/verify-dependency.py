@@ -7,6 +7,8 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
+import tempfile
 
 
 MODULE = 'github.com/pdfcpu/pdfcpu'
@@ -91,5 +93,50 @@ def verify(root, vendor=None):
     return record, hashlib.sha256(record_bytes).hexdigest()
 
 
+OWN_FILES = {'PDFCONCAT-PATCH.json', 'PROVENANCE.md'}
+
+
+def tree_hashes(directory):
+    directory = Path(directory)
+    return {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in directory.rglob('*') if p.is_file()}
+
+
+def verify_complete(fork, upstream, record):
+    """Require the manifest to list exactly the fork files that differ from upstream."""
+    fork_files, upstream_files = tree_hashes(fork), tree_hashes(upstream)
+    removed = sorted(set(upstream_files) - set(fork_files))
+    if removed:
+        raise RuntimeError(f'The pdfcpu fork removes upstream files the manifest cannot record: {removed[:5]}')
+    changed = {path for path, digest in fork_files.items()
+               if path not in OWN_FILES and upstream_files.get(path) != digest}
+    listed = {entry['path']: entry for entry in record['files']}
+    if set(listed) != changed:
+        raise RuntimeError('The pdfcpu patch manifest does not list exactly the changed files: '
+                           f'unlisted {sorted(changed - set(listed))[:5]}, unchanged {sorted(set(listed) - changed)[:5]}')
+    for path, entry in listed.items():
+        if entry['upstream_sha256'] != upstream_files.get(path):
+            raise RuntimeError(f'Recorded upstream hash differs from the upstream module: {path}')
+
+
+def download_upstream(version):
+    """Fetch the released module through the checksum database and return its directory and sum."""
+    with tempfile.TemporaryDirectory() as outside:
+        result = subprocess.run(['go', 'mod', 'download', '-json', f'{MODULE}@{version}'],
+                                cwd=outside, check=True, stdout=subprocess.PIPE)
+    module = json.loads(result.stdout)
+    if module.get('Error'):
+        raise RuntimeError(f'Cannot download upstream pdfcpu: {module["Error"]}')
+    return Path(module['Dir']), module['Sum']
+
+
 if __name__ == '__main__':
-    verify(Path(__file__).resolve().parents[2])
+    root = Path(__file__).resolve().parents[2]
+    record, _ = verify(root)
+    if sys.argv[1:] == ['--complete']:
+        upstream, module_sum = download_upstream(dependency_version(root))
+        if module_sum != record['upstream_module_sum']:
+            raise RuntimeError('Recorded upstream module sum differs from the downloaded module.')
+        verify_complete(root / LOCAL, upstream, record)
+    elif sys.argv[1:]:
+        raise SystemExit('usage: verify-dependency.py [--complete]')

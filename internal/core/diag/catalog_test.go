@@ -8,6 +8,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -190,5 +191,26 @@ func TestSayCallsBindTheirTemplateParameters(t *testing.T) {
 	}
 	if checked < 50 {
 		t.Fatalf("static check reached only %d say calls", checked)
+	}
+}
+
+// commandLineSyntax matches an option or a pdfconcat command line, which only
+// the command-line interface may word.
+var commandLineSyntax = regexp.MustCompile(`(^|[\s"'(])--?[a-z]|\bpdfconcat [a-z]`)
+
+// The core's wording is shared by every interface, so it names capabilities,
+// never one interface's syntax.
+func TestCatalogNamesNoCommandLineSyntax(t *testing.T) {
+	for _, bad := range []string{"use --overwrite to replace.", "run pdfconcat check --plan FILE.", "Pass -o."} {
+		if !commandLineSyntax.MatchString(bad) {
+			t.Fatalf("guard misses %q", bad)
+		}
+	}
+	for _, e := range Catalog() {
+		for _, text := range []string{e.Text, e.Remedy} {
+			if commandLineSyntax.MatchString(text) {
+				t.Errorf("%s names command-line syntax: %q", e.ID, text)
+			}
+		}
 	}
 }

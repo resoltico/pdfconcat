@@ -95,11 +95,11 @@ func TestPublicationDiagnosesLateDestinationCollision(t *testing.T) {
 			facts.Exists, facts.Regular = true, true
 			preflight := packet.CheckDestination(facts)
 			if d.Code != tc.code || diag.Outcome([]diag.Diagnostic{d}) != "invalid" || len(preflight) != 1 ||
-				preflight[0].Code != d.Code || d.File != path || strings.Contains(d.Remedy, "--overwrite") {
+				preflight[0].Code != d.Code || d.File != path || strings.Contains(d.Remedy, "authorize replacement") {
 				t.Fatal(d, preflight)
 			}
 			if tc.known {
-				if !strings.Contains(d.Remedy, "Choose a new path") || !strings.Contains(preflight[0].Remedy, "--overwrite") {
+				if !strings.Contains(d.Remedy, "Choose a new path") || !strings.Contains(preflight[0].Remedy, "authorize replacement") {
 					t.Fatal(d, preflight)
 				}
 			} else if d.Message != preflight[0].Message || !strings.Contains(d.Message, "plan inputs are unknown") {

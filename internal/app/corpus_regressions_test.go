@@ -82,6 +82,10 @@ func corpusHiddenPriority(t *testing.T, binary string) {
 					if r.Diagnostics[0].Code.String() != "report_write_failed" || r.Diagnostics[0].File != report || r.Diagnostics[0].Detail == "" {
 						t.Fatal("late report failure or target context was hidden", r)
 					}
+					// The native cause, without the JSON encoder's wording (#84).
+					if detail := r.Diagnostics[0].Detail; strings.Contains(detail, "jsontext") || !strings.Contains(detail, "file too large") {
+						t.Fatal("report write detail is not the native cause:", detail)
+					}
 					for _, d := range r.Diagnostics[1:] {
 						if d.Code.String() != "source_not_pdf" {
 							t.Fatal("invalid-source peers changed", r)

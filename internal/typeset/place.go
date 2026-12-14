@@ -196,18 +196,26 @@ func (l Line) Text() string {
 
 // Error implements error.
 func (e *OverflowError) Error() string {
-	parts := make([]string, len(e.Findings))
-	for i, f := range e.Findings {
-		parts[i] = string(f.Kind) + ": " + f.Detail
-	}
-
 	if e.FixedWidthExceedsPage() {
-		return fmt.Sprintf("text block is wider than the page; reduce the effective text width (%g pt exceeds %g pt); ",
-			e.WrapWidth, e.PageWidth) + strings.Join(parts, "; ") +
-			`; address any remaining word or vertical overflow, or set overflow "allow" for deliberate off-page placement`
+		return "text block is wider than the page: " + e.Measurements()
 	}
 
-	return "text overflows: " + strings.Join(parts, "; ") + `; shorten or wrap the text, move it, or set overflow "allow"`
+	return "text overflows: " + e.Measurements()
+}
+
+// Measurements lists the measured findings, and the configured and page widths
+// when the configured width alone exceeds the page.
+func (e *OverflowError) Measurements() string {
+	parts := make([]string, 0, len(e.Findings)+1)
+	if e.FixedWidthExceedsPage() {
+		parts = append(parts, fmt.Sprintf("text width %g pt exceeds page width %g pt", e.WrapWidth, e.PageWidth))
+	}
+
+	for _, f := range e.Findings {
+		parts = append(parts, string(f.Kind)+": "+f.Detail)
+	}
+
+	return strings.Join(parts, "; ")
 }
 
 // FixedWidthExceedsPage identifies a configured block that cannot fit even when

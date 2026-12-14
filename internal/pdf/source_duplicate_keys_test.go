@@ -135,8 +135,8 @@ func verifyDuplicateOutput(t *testing.T, dir, control, output string) {
 		if got := qpdfCheck(t, output); got != 2 {
 			t.Fatalf("published page count = %d, want 2", got)
 		}
-		got := renderLayerPacket(t, tools.PDFToPPM, output)
-		want := renderLayerPacket(t, tools.PDFToPPM, filepath.Join(dir, "control-packet.pdf"))
+		got := renderLayerPacket(t, tools, output)
+		want := renderLayerPacket(t, tools, filepath.Join(dir, "control-packet.pdf"))
 		for i := range want {
 			if !bytes.Equal(got[i], want[i]) {
 				t.Fatalf("published page %d differs from the control", i+1)

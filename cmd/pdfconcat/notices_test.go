@@ -97,7 +97,7 @@ func TestNoticesMatchLinkedTargetModules(t *testing.T) {
 }
 
 // A linked package can carry its own license in a subdirectory of its module,
-// as go-text's harfbuzz port and pdfcpu's pkcs7 package do. Each such file
+// as go-text's harfbuzz port does. Each such file
 // must be bundled byte for byte.
 func TestNoticesBundleNestedPackageLicenses(t *testing.T) {
 	bundled := map[string]bool{}

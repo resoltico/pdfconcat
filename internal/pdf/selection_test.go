@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -271,7 +270,7 @@ func TestSelectedOutlinesKeepNativeClosedContainerAndActions(t *testing.T) {
 	// No production outline reader/writer constructs the rejecting control.
 	tools := oracle.RequireTools(t)
 	qdf := filepath.Join(t.TempDir(), "outline.qdf.pdf")
-	if raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--qdf", "--object-streams=disable", path, qdf).CombinedOutput(); err != nil {
+	if raw, err := tools.Combined(t.Context(), tools.QPDF, "--qdf", "--object-streams=disable", path, qdf); err != nil {
 		t.Fatalf("qdf: %s %v", raw, err)
 	}
 	qdfData, err := os.ReadFile(qdf)
@@ -488,7 +487,7 @@ func TestSelectedAdditionalActionsRemoveOmittedTargets(t *testing.T) {
 							t.Fatalf("additional action retargeted omitted page: %v", targets)
 						}
 					}
-					raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).CombinedOutput()
+					raw, err := tools.Combined(t.Context(), tools.QPDF, "--json", path)
 					if err != nil {
 						t.Fatalf("qpdf: %v\n%s", err, raw)
 					}

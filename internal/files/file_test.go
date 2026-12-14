@@ -362,13 +362,17 @@ func TestLinkFallbackStateAndNoClobber(t *testing.T) {
 	if _, err := f.WriteString("complete"); err != nil {
 		t.Fatal(err)
 	}
+	// Commit observes the owned identity after its final sync, before closing.
+	if err := f.observeIdentity(); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.closeFile(); err != nil {
 		t.Fatal(err)
 	}
 	unsupported := unsupportedError()
 	rename := func(string, string) error { return unsupported }
 	late := errors.New("temp removal failed")
-	published, err := publish(temp, target, false, rename, os.Link, func(string) error { return late })
+	published, err := publish(f.parent, temp, target, false, rename, os.Link, func(string) error { return late })
 	if !published || !errors.Is(err, late) {
 		t.Fatalf("link state lost after cleanup failure: %v %v", published, err)
 	}
@@ -389,7 +393,7 @@ func TestLinkFallbackStateAndNoClobber(t *testing.T) {
 	if err = os.WriteFile(temp, []byte("different"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	published, err = publish(temp, target, false, rename, os.Link, os.Remove)
+	published, err = publish(f.parent, temp, target, false, rename, os.Link, os.Remove)
 	if published || !errors.Is(err, ErrDestinationExists) || !errors.Is(err, fs.ErrExist) {
 		t.Fatalf("link fallback clobbered target: %v %v", published, err)
 	}
@@ -484,5 +488,175 @@ func TestStageRenameReleasesTemporaryName(t *testing.T) {
 	got, err := os.ReadFile(stage.Path())
 	if err != nil || string(got) != sentinel || !stage.Published() {
 		t.Fatalf("renamed stage retained ownership: %q %v", got, err)
+	}
+}
+
+// stubStageIdentity makes statStage report the decoy's identity on the listed
+// calls (1-based) and the real handle's identity otherwise.
+func stubStageIdentity(t *testing.T, decoyCalls ...int) {
+	t.Helper()
+	decoy, err := os.Stat(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	original := statStage
+	statStage = func(f *os.File) (fs.FileInfo, error) {
+		calls++
+		info, err := original(f)
+		for _, call := range decoyCalls {
+			if call == calls && err == nil {
+				return decoyInfo{FileInfo: info, identity: decoy}, nil
+			}
+		}
+		return info, err
+	}
+	t.Cleanup(func() { statStage = original })
+}
+
+// decoyInfo keeps the stage's mode but carries another file's native identity.
+type decoyInfo struct {
+	fs.FileInfo
+	identity fs.FileInfo
+}
+
+func (d decoyInfo) Sys() any { return d.identity.Sys() }
+
+// TestStageIdentityIsObservedAfterWriting models exFAT/FAT32 on macOS, where a
+// file's identity changes once data is allocated (#81): creation-time identity
+// must not decide publication or cleanup.
+func TestStageIdentityIsObservedAfterWriting(t *testing.T) {
+	for _, abort := range []bool{false, true} {
+		t.Run(fmt.Sprintf("abort=%t", abort), func(t *testing.T) {
+			stubStageIdentity(t, 1)
+			target := filepath.Join(t.TempDir(), "out.pdf")
+			stage, err := Create(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := stage.WriteString("%PDF-"); err != nil {
+				t.Fatal(err)
+			}
+			if abort {
+				if err := stage.Abort(); err != nil {
+					t.Fatalf("abort: %v", err)
+				}
+				if _, err := os.Lstat(stage.Path()); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("stage left after abort: %v", err)
+				}
+				return
+			}
+			if published, err := stage.Commit(false); err != nil || !published {
+				t.Fatalf("commit: published=%t err=%v", published, err)
+			}
+			if data, err := os.ReadFile(target); err != nil || string(data) != "%PDF-" {
+				t.Fatalf("published %q, %v", data, err)
+			}
+		})
+	}
+}
+
+// TestStageRefusesSubstitutedName is the negative control: when the name no
+// longer identifies the handle's file, neither publication nor cleanup acts on it.
+func TestStageRefusesSubstitutedName(t *testing.T) {
+	for _, abort := range []bool{false, true} {
+		t.Run(fmt.Sprintf("abort=%t", abort), func(t *testing.T) {
+			stubStageIdentity(t, 2)
+			target := filepath.Join(t.TempDir(), "out.pdf")
+			stage, err := Create(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := stage.WriteString("%PDF-"); err != nil {
+				t.Fatal(err)
+			}
+			if abort {
+				if err := stage.Abort(); err == nil || !strings.Contains(err.Error(), "no longer identifies") {
+					t.Fatalf("abort removed a substituted name: %v", err)
+				}
+			} else if published, err := stage.Commit(false); err == nil || published {
+				t.Fatalf("commit published a substituted name: published=%t err=%v", published, err)
+			}
+			if _, err := os.Lstat(stage.Path()); err != nil {
+				t.Fatalf("substituted name was touched: %v", err)
+			}
+			if _, err := os.Lstat(target); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("target exists: %v", err)
+			}
+			_ = os.Remove(stage.Path())
+			if abort {
+				return
+			}
+			_ = stage.Abort()
+		})
+	}
+}
+
+// TestStageAbortWithBrokenHandleFallsBackToEarlierIdentity keeps cleanup
+// working when the handle can no longer be observed, while still refusing a
+// name the earlier observation does not identify.
+func TestStageAbortWithBrokenHandleFallsBackToEarlierIdentity(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stale=%t", stale), func(t *testing.T) {
+			if stale {
+				stubStageIdentity(t, 1)
+			}
+			stage, err := Create(filepath.Join(t.TempDir(), "out.pdf"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := stage.Close(); err != nil {
+				t.Fatal(err)
+			}
+			err = stage.Abort()
+			_, statErr := os.Lstat(stage.Path())
+			if stale {
+				if err == nil || !strings.Contains(err.Error(), "no longer identifies") || statErr != nil {
+					t.Fatalf("unverified name removed: %v %v", err, statErr)
+				}
+				_ = os.Remove(stage.Path())
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "close staged file") || !errors.Is(statErr, fs.ErrNotExist) {
+				t.Fatalf("broken handle prevented cleanup: %v %v", err, statErr)
+			}
+		})
+	}
+}
+
+// Without a no-replace rename or hard links (exFAT on macOS, issue #81),
+// publication reserves the target exclusively and renames over the
+// reservation, so an existing destination is still refused.
+func TestPublishReservesWithoutRenameOrLinkSupport(t *testing.T) {
+	dir := t.TempDir()
+	temp, target := filepath.Join(dir, "stage"), filepath.Join(dir, "target")
+	if err := os.WriteFile(temp, []byte("complete"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = parent.Close() })
+	unsupported := func(string, string) error { return unsupportedError() }
+	published, err := publish(parent, temp, target, false, unsupported, unsupported, os.Remove)
+	if !published || err != nil {
+		t.Fatalf("reserved publication: %v %v", published, err)
+	}
+	if data, e := os.ReadFile(target); e != nil || string(data) != "complete" {
+		t.Fatalf("published target %q %v", data, e)
+	}
+	if _, e := os.Stat(temp); !errors.Is(e, fs.ErrNotExist) {
+		t.Fatalf("stage name remains after publication: %v", e)
+	}
+	if err = os.WriteFile(temp, []byte("different"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	published, err = publish(parent, temp, target, false, unsupported, unsupported, os.Remove)
+	if published || !errors.Is(err, ErrDestinationExists) {
+		t.Fatalf("reservation replaced an existing target: %v %v", published, err)
+	}
+	if data, e := os.ReadFile(target); e != nil || string(data) != "complete" {
+		t.Fatalf("existing target changed to %q %v", data, e)
 	}
 }

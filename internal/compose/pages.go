@@ -61,7 +61,7 @@ func LayOut(c context.Context, layout packet.Layout, fonts map[packet.Font]*type
 			}
 		}
 		if top-bottom < 1 {
-			ds = append(ds, diag.Report(diag.TextOverflow, diag.PageNumberExclusionLeavesNoUsableTextHeight(), p.Ref))
+			ds = append(ds, diag.Report(diag.TextOverflow, diag.PageNumberExclusionWithoutTextHeight(), p.Ref))
 			continue
 		}
 		key := pageKey{language: layout.Language, bottom: bottom, top: top, kind: p.Kind, size: p.Size, text: style.Text, filled: style.Background.Value != nil}
@@ -84,7 +84,7 @@ func LayOut(c context.Context, layout packet.Layout, fonts map[packet.Font]*type
 					width = p.Size.Width - 72
 				}
 				if width < 1 {
-					d := diag.Report(diag.TextOverflow, diag.DefaultMarginsLeaveNoUsableTextWidthGiveAnExplicit(), p.Ref)
+					d := diag.Report(diag.TextOverflow, diag.DefaultMarginsWithoutTextWidth(), p.Ref)
 					if style.Size.Value == p.Size {
 						d.AuthoredRef = style.Size.From
 					}
@@ -141,17 +141,17 @@ func allowedTextOverflow(placed *typeset.Placed, sheet packet.Size, bottom, top 
 			return diag.AllowedGlyphInkOutsideSheet("y", ink.Y, ink.Y+ink.Height, sheet.Height)
 		}
 		if ink.Y < bottom || ink.Y+ink.Height > top {
-			return diag.AllowedTextOutsideArea("Glyph ink", "y", ink.Y, ink.Y+ink.Height, bottom, top)
+			return diag.AllowedGlyphInkOutsideArea("y", ink.Y, ink.Y+ink.Height, bottom, top)
 		}
 	}
 	for _, finding := range placed.Findings {
 		switch finding.Kind {
 		case typeset.FindingOutsidePageHorizontal:
 			r := placed.Bounds
-			return diag.AllowedTextOutsideArea("Text layout", "x", r.X, r.X+r.Width, 0, sheet.Width)
+			return diag.AllowedTextLayoutOutsideArea("x", r.X, r.X+r.Width, 0, sheet.Width)
 		case typeset.FindingOutsidePageVertical:
 			r := placed.Bounds
-			return diag.AllowedTextOutsideArea("Text layout", "y", r.Y, r.Y+r.Height, bottom, top)
+			return diag.AllowedTextLayoutOutsideArea("y", r.Y, r.Y+r.Height, bottom, top)
 		case typeset.FindingWordTooWide:
 		}
 	}

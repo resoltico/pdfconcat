@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -56,7 +55,7 @@ func finalFontFacts(t *testing.T, path string) (map[string]int, map[string][]byt
 						t.Fatalf("font stream reference is not a string: %v", child)
 					}
 					ref := strings.Fields(reference)[0]
-					data, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-object="+ref, "--filtered-stream-data", path).Output()
+					data, err := tools.Output(t.Context(), tools.QPDF, "--show-object="+ref, "--filtered-stream-data", path)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -388,7 +387,7 @@ func TestFullEmbeddingPreservesOriginalNameAndProgram(t *testing.T) {
 				t.Fatalf("full extraction: %q", got)
 			}
 			tools := oracle.RequireTools(t)
-			listing, err := exec.CommandContext(t.Context(), tools.PDFFonts, path).Output()
+			listing, err := tools.Output(t.Context(), tools.PDFFonts, path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -441,7 +440,7 @@ func TestHashEscapeFontNamesAreRefusedBeforePublication(t *testing.T) {
 			}
 			for _, command := range []string{"check", "build"} {
 				result := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: app.Operation(command), Input: app.PlanFile{Path: plan}, WorkingDir: dir, Overwrite: true})
-				if result.Status != "invalid" || result.Output.Published || len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != diag.FontInvalid || result.Diagnostics[0].File != fontPath || !strings.Contains(result.Diagnostics[0].Message, "different PostScript name") {
+				if result.Status != "invalid" || result.Output.Published || len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != diag.FontInvalid || result.Diagnostics[0].File != fontPath || !strings.Contains(result.Diagnostics[0].Remedy, "different PostScript name") {
 					t.Fatalf("%s did not refuse name early: %+v", command, result)
 				}
 				if data, err = os.ReadFile(output); err != nil || !bytes.Equal(data, sentinel) {
@@ -515,8 +514,7 @@ func TestDescriptorsPreserveIndependentOriginalTraitsAcrossEmbeddingModes(t *tes
 	// must preserve actual rendered pixels in full and pruned resources.
 	tools := oracle.RequireTools(t)
 	dir := t.TempDir()
-	render := exec.CommandContext(t.Context(), tools.PDFToPPM, "-scale-to", "500", "-png", path, filepath.Join(dir, "traits"))
-	if data, err := render.CombinedOutput(); err != nil {
+	if data, err := tools.Combined(t.Context(), tools.PDFToPPM, "-scale-to", "500", "-png", path, filepath.Join(dir, "traits")); err != nil {
 		t.Fatalf("render: %s %v", data, err)
 	}
 	images, err := filepath.Glob(filepath.Join(dir, "traits-*.png"))

@@ -1,3 +1,6 @@
+//go:build pdfcpu_network
+// +build pdfcpu_network
+
 /*
 Copyright 2026 The pdfcpu Authors.
 
@@ -17,13 +20,14 @@ limitations under the License.
 package sign
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
-	"net/url"
-	"strings"
+	"net/netip"
 	"time"
 
 	"github.com/pdfcpu/pdfcpu/internal/netutil"
@@ -40,45 +44,6 @@ type revocationResolver interface {
 
 type revocationDialer func(context.Context, string, string) (net.Conn, error)
 
-func normalizeRevocationHost(host string) string {
-	host = strings.TrimSpace(strings.ToLower(host))
-	return strings.TrimSuffix(host, ".")
-}
-
-func allowedRevocationHostSet(hosts []string) map[string]bool {
-	allowed := make(map[string]bool, len(hosts))
-	for _, host := range hosts {
-		if host = normalizeRevocationHost(host); host != "" {
-			allowed[host] = true
-		}
-	}
-	return allowed
-}
-
-func validateRevocationURL(u *url.URL) error {
-	if u == nil {
-		return errors.New("missing revocation URL")
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("revocation URL scheme must be http or https: %s", u.Redacted())
-	}
-	if u.User != nil {
-		return fmt.Errorf("revocation URL must not contain credentials: %s", u.Redacted())
-	}
-	if u.Hostname() == "" {
-		return fmt.Errorf("revocation URL missing host: %s", u.Redacted())
-	}
-	return nil
-}
-
-func validateRevocationURLString(s string) error {
-	u, err := url.Parse(s)
-	if err != nil {
-		return fmt.Errorf("parse revocation URL: %w", err)
-	}
-	return validateRevocationURL(u)
-}
-
 func validateRevocationIPs(host string, ips []net.IPAddr, allowed map[string]bool) error {
 	if len(ips) == 0 {
 		return fmt.Errorf("revocation URL host does not resolve: %s", host)
@@ -87,7 +52,7 @@ func validateRevocationIPs(host string, ips []net.IPAddr, allowed map[string]boo
 		return nil
 	}
 	for _, ip := range ips {
-		if netutil.BlockedIP(ip.IP) {
+		if addr, ok := netip.AddrFromSlice(ip.IP); !ok || netutil.BlockedAddr(addr) {
 			return fmt.Errorf("revocation URL resolves to disallowed address: %s", host)
 		}
 	}
@@ -152,4 +117,77 @@ func revocationHTTPClient(timeout time.Duration, allowedHosts []string) *http.Cl
 		Timeout:       timeout,
 		CheckRedirect: revocationRedirect,
 	}
+}
+
+// newRevocationFetcher returns the HTTP revocation fetcher for this build.
+func newRevocationFetcher(timeout time.Duration, allowedHosts []string) (revocationFetcher, error) {
+	return httpRevocationFetcher(revocationHTTPClient(timeout, allowedHosts)), nil
+}
+
+// httpRevocationFetcher adapts an HTTP client to one bounded revocation exchange.
+func httpRevocationFetcher(client *http.Client) revocationFetcher {
+	return func(c context.Context, method revocationMethod, url, contentType string, body []byte) ([]byte, error) {
+		httpMethod, verb := http.MethodGet, "fetch"
+		var reader io.Reader
+		if method == revocationPost {
+			httpMethod, verb, reader = http.MethodPost, "send request to", bytes.NewReader(body)
+		}
+		req, err := http.NewRequestWithContext(c, httpMethod, url, reader)
+		if err != nil {
+			return nil, fmt.Errorf("create request for %s: %w", url, err)
+		}
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			if contextErr := c.Err(); contextErr != nil {
+				return nil, contextErr
+			}
+			return nil, fmt.Errorf("%s %s: %w", verb, url, err)
+		}
+		data, err := readAndCloseResponse(resp)
+		if err != nil {
+			return nil, fmt.Errorf("responder %s: %w", url, err)
+		}
+		return data, nil
+	}
+}
+
+func readAndCloseResponseWithLimit(resp *http.Response, maxBytes int64) (bb []byte, err error) {
+	if resp == nil {
+		return nil, errors.New("missing response")
+	}
+	if resp.Body == nil {
+		return nil, errors.New("missing response body")
+	}
+	if maxBytes <= 0 {
+		return nil, fmt.Errorf("invalid response size limit: %d", maxBytes)
+	}
+	defer func() {
+		if closeErr := resp.Body.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close response body: %w", closeErr))
+		}
+	}()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected HTTP status: %d", resp.StatusCode)
+	}
+
+	if resp.ContentLength > maxBytes {
+		return nil, fmt.Errorf("%w: maximum %d bytes", errRevocationResponseTooLarge, maxBytes)
+	}
+
+	bb, err = io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read response body: %w", err)
+	}
+	if int64(len(bb)) > maxBytes {
+		return nil, fmt.Errorf("%w: maximum %d bytes", errRevocationResponseTooLarge, maxBytes)
+	}
+	return bb, nil
+}
+
+func readAndCloseResponse(resp *http.Response) ([]byte, error) {
+	return readAndCloseResponseWithLimit(resp, maxRevocationResponseBytes)
 }

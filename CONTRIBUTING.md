@@ -31,31 +31,43 @@ checkout:
 ```sh
 go build -o bin/pdfconcat ./cmd/pdfconcat
 go vet ./...
-go test -count=1 ./...
+go test -timeout 25m -count=1 ./...
 (cd tools && go mod tidy -diff)
 ```
+
+The explicit timeout covers the independent PDF tests on the slowest CI
+runners; `internal/pdf` alone takes a few minutes on Windows. A hang then
+fails with goroutine stacks instead of being cut off by the CI job.
 
 Independent PDF tests use qpdf and Poppler (`pdftotext`, `pdftoppm`, `pdfinfo`,
 `pdffonts`, `pdftohtml`). Use qpdf at or above the minimum in
 [`internal/oracle/qpdf.version`](internal/oracle/qpdf.version). Install `qpdf`
 and `poppler` with Homebrew. On Linux, install `poppler-utils` with apt and use
 the [official qpdf releases](https://github.com/qpdf/qpdf/releases) if you need
-a newer qpdf than your distribution provides.
+a newer qpdf than your distribution provides. On Windows, use the qpdf `msvc64`
+release archive and the [Poppler for Windows](https://github.com/oschwartz10612/poppler-windows/releases)
+build that [CI](.github/workflows/ci.yml) pins, with their `bin` folders on `PATH`.
+Tests run every tool through one [runner](internal/oracle/runner.go), which
+gives text output LF line ends and ignores the standard-error lines a tool
+writes for every document on that host, such as Poppler on Windows reporting
+missing substitute fonts.
 
 Tagged-output machine tests also use veraPDF at the version declared in
 [`internal/oracle/verapdf.version`](internal/oracle/verapdf.version), with Java 17
 or later. [Linux CI](.github/workflows/ci.yml) downloads qpdf and veraPDF with
-pinned checksums and installs the veraPDF CLI using
+pinned checksums, Windows CI downloads qpdf and Poppler likewise, and Linux CI
+installs the veraPDF CLI using
 [its unattended configuration](.github/scripts/verapdf-install.xml). Updating a
 downloaded version requires updating its checksum too. These are test tools, not
 PDFConcat runtime dependencies.
 
 Missing or unsupported tools skip their tests locally. The two requirement
 switches are independent: `PDFCONCAT_REQUIRE_ORACLE=1` requires qpdf and Poppler;
-`PDFCONCAT_REQUIRE_VERAPDF=1` requires veraPDF. Linux CI sets both:
+`PDFCONCAT_REQUIRE_VERAPDF=1` requires veraPDF. Linux CI sets both, and
+Windows CI sets `PDFCONCAT_REQUIRE_ORACLE=1`:
 
 ```sh
-PDFCONCAT_REQUIRE_VERAPDF=1 PDFCONCAT_REQUIRE_ORACLE=1 go test -race -count=1 ./...
+PDFCONCAT_REQUIRE_VERAPDF=1 PDFCONCAT_REQUIRE_ORACLE=1 go test -race -timeout 25m -count=1 ./...
 ```
 
 To run only the authored PDF/UA machine fixture and its removed-structure

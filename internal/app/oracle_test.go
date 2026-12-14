@@ -6,7 +6,6 @@ package app_test
 import (
 	"encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -40,14 +39,14 @@ func TestUnicodeSeparatorExtractionEmbeddingAndSize(t *testing.T) {
 	if *r.Output.Bytes-int64(len(source.Bytes())) >= 30000 {
 		t.Fatalf("short separator grew output by %d bytes", *r.Output.Bytes-int64(len(source.Bytes())))
 	}
-	extracted, err := exec.CommandContext(t.Context(), tools.PDFToText, "-f", "2", "-l", "2", "-raw", r.Output.Path, "-").Output()
+	extracted, err := tools.Output(t.Context(), tools.PDFToText, "-f", "2", "-l", "2", "-raw", r.Output.Path, "-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.TrimRight(string(extracted), "\n\f") != text {
 		t.Fatalf("extracted %q, want %q", extracted, text)
 	}
-	fonts, err := exec.CommandContext(t.Context(), tools.PDFFonts, r.Output.Path).Output()
+	fonts, err := tools.Output(t.Context(), tools.PDFFonts, r.Output.Path)
 	if err != nil {
 		t.Fatal(err)
 	}

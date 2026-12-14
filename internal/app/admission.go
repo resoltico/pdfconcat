@@ -45,7 +45,7 @@ func admit(ctx context.Context, req Request) *admission {
 	if req.Report != "" {
 		path, err := files.Path(req.WorkingDir, req.Report)
 		if err != nil {
-			a.diagnostics = append(a.diagnostics, diag.Report(diag.PathInvalid, diag.InvalidPathFailure(err.Error())))
+			a.diagnostics = append(a.diagnostics, diag.Report(diag.PathInvalid, diag.PathExplanation(err)))
 			return a
 		}
 		a.roles.Report = path
@@ -53,7 +53,7 @@ func admit(ctx context.Context, req Request) *admission {
 	if req.Output != "" {
 		path, err := files.Path(req.WorkingDir, req.Output)
 		if err != nil {
-			a.diagnostics = append(a.diagnostics, diag.Report(diag.PathInvalid, diag.InvalidPathFailure(err.Error())))
+			a.diagnostics = append(a.diagnostics, diag.Report(diag.PathInvalid, diag.PathExplanation(err)))
 			return a
 		}
 		a.roles.Output = path
@@ -91,7 +91,7 @@ func admit(ctx context.Context, req Request) *admission {
 	case PlanFile:
 		path, err := files.Path(req.WorkingDir, input.Path)
 		if err != nil {
-			ds = []diag.Diagnostic{diag.Report(diag.PathInvalid, diag.InvalidPathFailure(err.Error()))}
+			ds = []diag.Diagnostic{diag.Report(diag.PathInvalid, diag.PathExplanation(err))}
 			break
 		}
 		data, err := files.Read(ctx, path, MaxPlanBytes)
@@ -111,7 +111,7 @@ func admit(ctx context.Context, req Request) *admission {
 			base, err = files.Path(req.WorkingDir, input.BaseDir)
 		}
 		if err != nil {
-			ds = []diag.Diagnostic{diag.Report(diag.PathInvalid, diag.InvalidPathFailure(err.Error()))}
+			ds = []diag.Diagnostic{diag.Report(diag.PathInvalid, diag.PathExplanation(err))}
 			break
 		}
 		if len(input.Data) > MaxPlanBytes {
@@ -129,7 +129,7 @@ func admit(ctx context.Context, req Request) *admission {
 		return a
 	}
 	if !epochValid && declared.Timestamp() == nil {
-		a.diagnostics = append(a.diagnostics, diag.Report(diag.PlanValue, diag.EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough()))
+		a.diagnostics = append(a.diagnostics, diag.Report(diag.PlanValue, diag.SourceDateEpochRange()))
 	}
 	a.roles.InputsKnown = true
 	seenInputs := map[string]bool{}
@@ -144,7 +144,7 @@ func admit(ctx context.Context, req Request) *admission {
 	}
 	a.roles.Output = declared.Output()
 	if req.Operation == Build && a.roles.Output == "" {
-		a.diagnostics = append(a.diagnostics, diag.Report(diag.OutputRequired, diag.AnOutputDestinationIsRequiredForBuild()))
+		a.diagnostics = append(a.diagnostics, diag.Report(diag.OutputRequired, diag.OutputDestinationRequired()))
 	}
 	a.plan = &declared
 	refusals := a.roles.Check()
@@ -188,7 +188,7 @@ func directPlan(items Items, base string, overrides ...packet.PlanOverrides) (pa
 			} else if source, ok := item.(SourceItem); ok {
 				ref = source.Ref
 			}
-			ds = append(ds, diag.Report(diag.PlanLimit, diag.DirectItemsExceedTheAuthoredItemOrGeneratedPageBudget(), ref))
+			ds = append(ds, diag.Report(diag.PlanLimit, diag.DirectItemsOverBudget(), ref))
 			break
 		}
 		if isBlank {
@@ -201,7 +201,7 @@ func directPlan(items Items, base string, overrides ...packet.PlanOverrides) (pa
 		} // Request validation seals the variants.
 		path, err := files.Path(base, source.Path)
 		if err != nil {
-			ds = append(ds, diag.Report(diag.PathInvalid, diag.InvalidPathFailure(err.Error()), source.Ref))
+			ds = append(ds, diag.Report(diag.PathInvalid, diag.PathExplanation(err), source.Ref))
 			continue
 		}
 		declared = append(declared, &packet.SourceItem{Ref: source.Ref, Path: path})

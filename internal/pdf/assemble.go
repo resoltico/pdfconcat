@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"slices"
 
 	"path/filepath"
@@ -27,7 +26,7 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 	var current *Part
 	defer func() {
 		if value := recover(); value != nil {
-			err = pdfFailure(diag.AssemblyFailed, diag.ThePDFBackendFailedDuringAssembly(), fmt.Errorf("%v", value))
+			err = pdfFailure(diag.AssemblyFailed, diag.BackendAssemblyFailed(), fmt.Errorf("%v", value))
 		}
 		if err != nil && current != nil {
 			d := diagnostic(err, diag.AssemblyFailed)
@@ -134,7 +133,7 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 		}
 		if a.Structure != packet.StructureDiscard {
 			if err = pruneStructure(c, s); err != nil {
-				return result, pdfFailure(diag.SourceInvalid, diag.TheSourceStructureCannotBePreserved(), err)
+				return result, pdfFailure(diag.SourceInvalid, diag.StructureUnsupported(), err)
 			}
 		} else {
 			if err = discardStructure(c, s); err != nil {
@@ -189,7 +188,7 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 		}
 		for _, rename := range renamed {
 			for _, site := range rename.sites {
-				d := sourceWarning(diag.DestinationsRenamed, diag.CollidingDestinationNamesWereRenamedForThisOccurrence(), diag.OriginalDestinationQIsNowQ(rename.from, rename.to), site)
+				d := sourceWarning(diag.DestinationsRenamed, diag.DestinationNamesRenamed(), diag.DestinationRenamed(rename.from, rename.to), site)
 				d.File = part.Source
 				d.Items = []string{part.Ref}
 				d.Identity.Phase = "assembly"
@@ -233,7 +232,7 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 			}
 			if actual != record.name {
 				renames = append(renames, packet.FieldRename{From: record.name, To: actual})
-				d := sourceWarning(diag.FormFieldsRenamed, diag.PdfcpuNamespacedFieldsInThisOccurrenceTheReportContainsThe(), diag.OriginalFieldQIsNowQ(record.name, actual), record.site)
+				d := sourceWarning(diag.FormFieldsRenamed, diag.FieldsNamespaced(), diag.FieldRenamed(record.name, actual), record.site)
 				d.File = part.Source
 				d.Items = []string{part.Ref}
 				d.Identity.Phase = "assembly"
@@ -281,20 +280,20 @@ func Assemble(c context.Context, a Assembly, w io.Writer) (result Assembled, err
 	}
 	report, validationErr := validatePreservingPages(c, dest)
 	if validationErr != nil {
-		return result, pdfFailure(diag.AssemblyFailed, diag.TheComposedPDFFailedFinalValidation(), validationErr)
+		return result, pdfFailure(diag.AssemblyFailed, diag.OutputValidationFailed(), validationErr)
 	}
 	if _, repair := validationNotices(report); repair != nil {
-		return result, pdfFailure(diag.AssemblyFailed, diag.TheComposedPDFRequiredAnUnsupportedRepair(), repair)
+		return result, pdfFailure(diag.AssemblyFailed, diag.OutputNeedsRepair(), repair)
 	}
 	if err = freeUnreachable(c, dest); err != nil {
 		return result, err
 	}
 	if err = verifyPlannedGeometry(c, dest, a); err != nil {
-		return result, pdfFailure(diag.AssemblyFailed, diag.TheComposedPDFFailedFinalValidation(), err)
+		return result, pdfFailure(diag.AssemblyFailed, diag.OutputValidationFailed(), err)
 	}
 	navigation, err := captureOutputNavigation(c, dest, importedNavigation, allDests)
 	if err != nil {
-		return result, pdfFailure(diag.AssemblyFailed, diag.TheComposedPDFFailedFinalValidation(), err)
+		return result, pdfFailure(diag.AssemblyFailed, diag.OutputValidationFailed(), err)
 	}
 	result.navigation = &navigation
 	if result.signatures != nil {
@@ -384,22 +383,22 @@ func cleanCatalog(s *model.Context, version model.Version, needAppearances bool)
 func verify(c context.Context, reader io.ReadSeeker, expected int64, a *Assembly, navigation *navigationObservation, strictLayerPages []int64, signatures *signatureStage) (err error) {
 	defer func() {
 		if value := recover(); value != nil {
-			err = pdfFailure(diag.OutputInvalid, diag.TheComposedPDFCouldNotBeVerified(), fmt.Errorf("%v", value))
+			err = pdfFailure(diag.OutputInvalid, diag.OutputUnverifiable(), fmt.Errorf("%v", value))
 		}
 	}()
 	s, err := readSerializedOutput(c, reader, navigation, strictLayerPages, signatures)
 	if err != nil {
-		return pdfFailure(diag.OutputInvalid, diag.TheComposedPDFFailedOutputVerification(), err)
+		return pdfFailure(diag.OutputInvalid, diag.OutputVerificationFailed(), err)
 	}
 	if int64(s.PageCount) != expected {
-		return refuse(diag.OutputPageCountMismatch, diag.ExpectedDOutputPagesFoundD(expected, int64(s.PageCount)))
+		return refuse(diag.OutputPageCountMismatch, diag.OutputPageCount(expected, int64(s.PageCount)))
 	}
 	if a != nil {
 		if err = verifyPlannedGeometry(c, s, *a); err != nil {
-			return pdfFailure(diag.OutputInvalid, diag.TheComposedPDFFailedOutputVerification(), err)
+			return pdfFailure(diag.OutputInvalid, diag.OutputVerificationFailed(), err)
 		}
 		if err = verifyDocumentFacts(c, s, *a); err != nil {
-			return pdfFailure(diag.OutputInvalid, diag.TheSerializedPDFDisagreesWithTheResolvedContract(), err)
+			return pdfFailure(diag.OutputInvalid, diag.SerializedOutputMismatch(), err)
 		}
 	}
 	return nil
@@ -407,7 +406,7 @@ func verify(c context.Context, reader io.ReadSeeker, expected int64, a *Assembly
 
 func admitSnapshot(c context.Context, part Part, policies SourcePolicies) (s *model.Context, origins sourceOrigins, err error) {
 	changed := func() error {
-		return refuse(diag.SourceChanged, diag.SourceBytesChangedAfterInspectionS(part.Source))
+		return refuse(diag.SourceChanged, diag.SourceBytesChanged(part.Source))
 	}
 	if part.Input == nil {
 		return nil, sourceOrigins{}, changed()
@@ -449,11 +448,7 @@ func snapshotFailure(path string, err error) *policyError {
 	if d, ok := diag.SourceScratchDiagnostic(err, path); ok {
 		return &policyError{finding: d, err: err}
 	}
-	cause := diag.IOCause{Reason: err.Error(), File: path}
-	var native *fs.PathError
-	if errors.As(err, &native) {
-		cause.Reason, cause.NativeDetail = native.Err.Error(), err.Error()
-	}
+	cause := diag.IOCause{NativeDetail: err.Error(), File: path}
 	return &policyError{finding: diag.IOFailure(diag.SourceChanged, cause), err: err}
 }
 

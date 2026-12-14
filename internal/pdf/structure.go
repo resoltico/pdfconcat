@@ -140,7 +140,7 @@ func pruneStructure(c context.Context, s *model.Context) (err error) {
 		return err
 	}
 	if err = validateTableHeaders(c, s, root, roles.active); err != nil {
-		return pdfFailure(diag.SourceUnsupported, diag.TheSelectedStructureCannotPreserveTableHeaderAssociationsIncludeThe(), err)
+		return pdfFailure(diag.SourceUnsupported, diag.TableHeadersNotPreservable(), err)
 	}
 	return nil
 }
@@ -620,7 +620,7 @@ func fitStructureAttributes(c context.Context, s *model.Context, root types.Dict
 					return e
 				}
 				if found {
-					return refuse(diag.SourceUnsupported, diag.AStructureBoundingBoxHasNoPageScopeFittingCannot())
+					return refuse(diag.SourceUnsupported, diag.StructureBoxWithoutPage())
 				}
 			}
 		}

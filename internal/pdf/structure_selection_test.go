@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -63,7 +62,7 @@ func TestTaggedSelectionRepetitionAndFittedClasses(t *testing.T) {
 	if len(ds) > 0 {
 		t.Fatal(ds)
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +147,7 @@ func TestPDF20NamespaceRolesKeepTheirScope(t *testing.T) {
 	if len(ds) > 0 {
 		t.Fatal(ds)
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +352,7 @@ func TestProjectedLinkRemovesItsTaggedObjectReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools := oracle.RequireTools(t)
-	json, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	json, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil || bytes.Contains(json, []byte(`"/OBJR"`)) || bytes.Contains(json, []byte(`"/Link"`)) ||
 		!bytes.Contains(json, []byte("semantic0")) || !bytes.Contains(json, []byte("semantic1")) {
 		t.Fatalf("projection lost retained structure or preserved a dead Link: %v\n%s", err, json)

@@ -109,9 +109,13 @@ A group's `dir` applies to its children; a font declared in that group's
 CLI output/report paths resolve against the working directory.
 
 Paths are joined lexically: `a/link/../b.pdf` becomes `a/b.pdf`. Absolute paths
-remain absolute. Empty/NUL paths are invalid. Windows drive-relative `C:x` and
-rooted-without-drive `\x` are refused; ordinary relative, absolute and UNC paths
-use `filepath` conventions. Input symlinks to regular files are supported.
+remain absolute. Empty/NUL paths are invalid. On Windows, drive-relative `C:x`,
+rooted-without-drive `\x`, the characters `< > " | ? *` and control characters, and
+stream syntax `name:stream` are refused in every path. Output and report paths
+are also refused when a name ends with a dot or space, which Win32 would silently
+remove, or is a device name such as `CON` or `NUL`. Ordinary relative, absolute
+and UNC paths use `filepath` conventions. Input symlinks to regular files are
+supported.
 
 ## Source selections
 
@@ -352,7 +356,9 @@ Result `structure.coverage` is `none` when no semantic content is retained or
 structure is discarded, `partial` when retained content lacks semantic coverage,
 and `complete` when all retained meaningful content is structurally accounted
 for. Known coverage survives later failures; unresolved coverage is null.
-Sources with actual uncovered content are usable with partial-coverage warnings.
+Sources with actual uncovered content are usable. When the packet's coverage is
+`partial`, each such source gets a `source_structure_partial` warning; a packet
+with coverage `none` reports that fact once, without per-source warnings.
 Blank and artifact-only sources are neutral when combined with covered content.
 This does not invent semantics, certify PDF/UA, or replace human
 reading-order/accessibility review.
@@ -412,8 +418,8 @@ the target size. Without a source or `fitting.target`, give an explicit size. In
 generated sides must be 1–14,400 pt; source-only pages are not subject to that
 generated-size limit.
 
-Paper names are portrait: `A3`, `A4`, `A5`, `B4`, `B5`, `Letter`, `Legal`,
-`Tabloid`. Use dimensions such as `297x210mm` for landscape. Each generated side
+Paper names are portrait and match in any letter case: ISO 216 `A0`–`A10` and
+`B0`–`B10`, `Letter`, `Legal` and `Tabloid`. Use dimensions such as `297x210mm` for landscape. Each generated side
 is 1–14,400 pt. Lengths are JSON numbers in points or decimal strings with an
 optional `pt`, `mm`, `cm`, `in` suffix; omitted units mean points. Strings contain
 no spaces or exponents. Offsets stay within ±14,400 pt. `fitting.target` accepts the same

@@ -65,7 +65,7 @@ func TestSignatureDiscardAtDiagnosticRecordCap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := outcome.New("check")
 			for i := range limit + 1 {
-				finding := diag.Report(diag.SourceViewerSettingsRemoved, diag.SourceViewerSettingsAreOmittedFromComposedOutput())
+				finding := diag.Report(diag.SourceViewerSettingsRemoved, diag.ViewerSettingsOmitted())
 				if i == tc.slot {
 					finding = diag.SignatureDiscarded(diag.SignatureDiscardCounts{
 						PopulatedSignatureFields: 1, Widgets: 1, DocumentTimestamps: 2, SignatureFlagEntries: 1,

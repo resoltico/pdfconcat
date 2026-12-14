@@ -172,7 +172,9 @@ func corpusPolicies(t *testing.T) {
 	t.Run("late-report-after-pdf", func(t *testing.T) {
 		dir := corpusStage(t, "approval-form.pdf")
 		r := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: app.Build, Input: app.Items{app.SourceItem{Path: "approval-form.pdf", Ref: "form"}}, WorkingDir: dir, Output: filepath.Join(dir, "packet.pdf"), Report: filepath.Join(corpusReadOnlyDirectory(t), "report.json")})
-		if r.Status != "failed" || !r.Output.Published || r.Report.Written || !code(r, "report_write_failed") {
+		// A read-only report folder is a destination the user can fix: invalid,
+		// after the PDF was already published.
+		if r.Status != "invalid" || !r.Output.Published || r.Report.Written || !code(r, "report_unavailable") {
 			t.Fatal(r)
 		}
 		corpusArtifact(t, r)

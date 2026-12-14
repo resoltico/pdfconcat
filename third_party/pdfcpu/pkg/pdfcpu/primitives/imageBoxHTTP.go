@@ -1,3 +1,6 @@
+//go:build pdfcpu_network
+// +build pdfcpu_network
+
 /*
 	Copyright 2026 The pdfcpu Authors.
 
@@ -19,65 +22,29 @@ package primitives
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/internal/netutil"
+	"github.com/pdfcpu/pdfcpu/pkg/log"
 )
 
-func imageBoxRemoteURL(s string) (*url.URL, bool, error) {
-	u, err := url.Parse(s)
-	if err != nil || u.Scheme == "" {
-		return nil, false, nil
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil, false, nil
-	}
-	if err := validateImageBoxRemoteURL(u); err != nil {
-		return nil, true, err
-	}
-	return u, true, nil
-}
-
-func validateImageBoxRemoteURL(u *url.URL) error {
-	if u.User != nil {
-		return fmt.Errorf("image URL must not contain credentials: %s", u.Redacted())
-	}
-	if u.Hostname() == "" {
-		return fmt.Errorf("image URL missing host: %s", u.Redacted())
-	}
-	if err := rejectPrivateImageBoxHost(u.Hostname()); err != nil {
-		return err
-	}
-	return nil
-}
-
-func rejectPrivateImageBoxHost(host string) error {
-	if ip := net.ParseIP(host); ip != nil {
-		return rejectPrivateImageBoxIP(host, ip)
-	}
-	return nil
-}
-
-func rejectPrivateImageBoxIP(host string, ip net.IP) error {
-	if netutil.BlockedIP(ip) {
-		return fmt.Errorf("image URL resolves to disallowed address: %s", host)
-	}
-	return nil
-}
+// imageBoxRemote holds the lazily created HTTP client of one PDF.
+type imageBoxRemote struct{ client *http.Client }
 
 func (pdf *PDF) imageBoxHTTPClient() *http.Client {
-	if pdf.httpClient != nil {
-		return pdf.httpClient
+	if pdf.remote.client != nil {
+		return pdf.remote.client
 	}
-	pdf.httpClient = &http.Client{
+	pdf.remote.client = &http.Client{
 		Transport:     imageBoxTransport(time.Duration(pdf.Timeout) * time.Second),
 		Timeout:       time.Duration(pdf.Timeout) * time.Second,
 		CheckRedirect: imageBoxRedirect,
 	}
-	return pdf.httpClient
+	return pdf.remote.client
 }
 
 func imageBoxTransport(timeout time.Duration) *http.Transport {
@@ -116,9 +83,45 @@ func rejectImageBoxIPs(host string, ips []net.IPAddr) error {
 		return fmt.Errorf("image URL host does not resolve: %s", host)
 	}
 	for _, ip := range ips {
-		if err := rejectPrivateImageBoxIP(host, ip.IP); err != nil {
+		addr, ok := netip.AddrFromSlice(ip.IP)
+		if !ok {
+			addr = netip.Addr{}
+		}
+		if err := rejectPrivateImageBoxAddr(host, addr); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// fetchImageBoxResource downloads an image box source over HTTP.
+func (pdf *PDF) fetchImageBoxResource(src string, u *url.URL) (io.ReadCloser, error) {
+	ib := struct{ Src string }{src}
+	client := pdf.imageBoxHTTPClient()
+	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", imageBoxUserAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		if e, ok := err.(net.Error); ok && e.Timeout() {
+			if log.CLIEnabled() {
+				log.CLI.Printf("timeout: %s\n", ib.Src)
+			}
+			return nil, err
+		}
+		if log.CLIEnabled() {
+			log.CLI.Printf("%v: %s\n", err, ib.Src)
+		}
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		if log.CLIEnabled() {
+			log.CLI.Printf("http status %d: %s\n", resp.StatusCode, ib.Src)
+		}
+		return nil, nil
+	}
+	return resp.Body, nil
 }

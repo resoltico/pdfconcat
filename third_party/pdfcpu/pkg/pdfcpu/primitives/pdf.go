@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,8 +121,8 @@ type PDF struct {
 	OldFieldIDs     types.StringSet            `json:"-"`
 	Offline         bool                       `json:"-"`
 	Timeout         int                        `json:"-"`
-	httpClient      *http.Client
-	tableLines      int // rows and columns of the tables validated so far
+	remote          imageBoxRemote             // HTTP state; empty unless built with pdfcpu_network
+	tableLines      int                        // rows and columns of the tables validated so far
 }
 
 // Update returns true if this is a PDF update.

@@ -4,14 +4,15 @@
 package packet
 
 import (
-	"fmt"
 	"math/big"
 	"strconv"
 	"strings"
+
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
 func fitToleranceRangeError() error {
-	return fmt.Errorf("fitting tolerance must be from 0 through %g points", MaxSide)
+	return diag.PlanFitToleranceOutOfRange(MaxSide).Err()
 }
 
 // ParseFitToleranceNumber accepts the lexeme of a syntactically valid JSON number.
@@ -37,7 +38,7 @@ func ParseFitToleranceNumber(text string) (float64, error) {
 func ParseFitToleranceLength(text string) (float64, error) {
 	match := decimalLength.FindStringSubmatch(text)
 	if match == nil {
-		return 0, fmt.Errorf("invalid length %q; use a decimal with pt, mm, cm or in", text)
+		return 0, diag.PlanLengthInvalid(text).Err()
 	}
 	value, unit := strings.TrimSuffix(text, match[3]), match[3]
 	if strings.HasPrefix(value, "-") || unit == "" || unit == "pt" {

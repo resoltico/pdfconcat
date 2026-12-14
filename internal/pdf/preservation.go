@@ -57,7 +57,7 @@ func observePageContent(c context.Context, s *model.Context, pages []pageRef) (p
 			continue // An absent or explicit null Contents represents a blank page.
 		}
 		if ref, indirect := original.(types.IndirectRef); indirect && !liveReference(s, ref) {
-			return nil, contentFailure(page, i+1, diag.PageContentsReferencesAMissingOrFreeObjectOrThe())
+			return nil, contentFailure(page, i+1, diag.PageContentsReferenceUndefined())
 		}
 		value, err := s.Dereference(original)
 		if err != nil {
@@ -72,7 +72,7 @@ func observePageContent(c context.Context, s *model.Context, pages []pageRef) (p
 		case types.Array:
 			entries = value // An empty array contains no streams to preserve.
 		default:
-			return nil, contentFailure(page, i+1, diag.PageContentsMustResolveToAStreamOrAnArray())
+			return nil, contentFailure(page, i+1, diag.PageContentsMalformed())
 		}
 		for _, entry := range entries {
 			if err := c.Err(); err != nil {
@@ -80,10 +80,10 @@ func observePageContent(c context.Context, s *model.Context, pages []pageRef) (p
 			}
 			ref, ok := entry.(types.IndirectRef)
 			if !ok {
-				return nil, contentFailure(page, i+1, diag.PageContentStreamsMustBeIndirectReferencesToExistingStreams())
+				return nil, contentFailure(page, i+1, diag.PageContentStreamsDirect())
 			}
 			if !liveReference(s, ref) {
-				return nil, contentFailure(page, i+1, diag.APageContentStreamReferencesAMissingOrFreeObject())
+				return nil, contentFailure(page, i+1, diag.PageContentStreamReferenceUndefined())
 			}
 			digest, known := digests[ref]
 			if !known {
@@ -93,7 +93,7 @@ func observePageContent(c context.Context, s *model.Context, pages []pageRef) (p
 				}
 				stream, ok := object.(types.StreamDict)
 				if !ok {
-					return nil, contentFailure(page, i+1, diag.APageContentStreamIsMissingHasTheWrongGeneration())
+					return nil, contentFailure(page, i+1, diag.PageContentStreamUndefined())
 				}
 				digest = sha256.Sum256(stream.Raw)
 				digests[ref] = digest
@@ -116,7 +116,7 @@ func (before pageContentSnapshot) compare(after pageContentSnapshot) error {
 	if !slices.EqualFunc(before, after, func(a, b pageContent) bool {
 		return a.ref == b.ref && slices.Equal(a.streams, b.streams)
 	}) {
-		return refuse(diag.SourceDamaged, diag.PDFValidationChangedThePageSequenceOrOriginalEncodedContent())
+		return refuse(diag.SourceDamaged, diag.ValidationChangedPages())
 	}
 	return nil
 }

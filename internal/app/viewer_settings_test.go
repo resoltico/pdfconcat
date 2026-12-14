@@ -44,16 +44,10 @@ func TestViewerSettingFindingsSurviveCorePlansBuildsAndReports(t *testing.T) {
 				report := filepath.Join(t.TempDir(), "report.json")
 				r := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: operation, Input: input, WorkingDir: dir, Output: output, Report: report})
 				schemaValid(t, r)
-				if r.Status != "ok" || len(r.Diagnostics) != 4 || r.Pages.Total == nil || *r.Pages.Total != 2 || r.Output.Published != (operation == app.Build) || !r.Report.Written {
+				if r.Status != "ok" || len(r.Diagnostics) != 3 || r.Pages.Total == nil || *r.Pages.Total != 2 || r.Output.Published != (operation == app.Build) || !r.Report.Written {
 					t.Fatalf("result: %+v", r)
 				}
 				for i, d := range r.Diagnostics {
-					if d.Code.String() == "source_structure_partial" {
-						if i != 3 {
-							t.Fatal("coverage finding changed source viewer order")
-						}
-						continue
-					}
 					if d.Code.String() != "source_viewer_settings_removed" || d.File != source || d.PDFLocation == nil || !reflect.DeepEqual(d.Items, []string{"/items/0", "/items/1"}) {
 						t.Fatalf("finding %d: %+v", i, d)
 					}

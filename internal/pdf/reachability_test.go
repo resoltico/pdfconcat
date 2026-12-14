@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -56,7 +55,7 @@ func TestNativeCompositionFreesUnwrittenTrailingObjects(t *testing.T) {
 		if err := os.WriteFile(path, output.Bytes(), 0600); err != nil {
 			t.Fatal(err)
 		}
-		report, err := exec.CommandContext(t.Context(), tools.QPDF, "--check", path).CombinedOutput()
+		report, err := tools.Combined(t.Context(), tools.QPDF, "--check", path)
 		if cleanup {
 			if err != nil {
 				t.Fatalf("cleaned native xref: %v\n%s", err, report)

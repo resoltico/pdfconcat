@@ -1,3 +1,6 @@
+//go:build pdfcpu_network
+// +build pdfcpu_network
+
 /*
 Copyright 2026 The pdfcpu Authors.
 
@@ -33,7 +36,7 @@ func (tr *offlineImageTransport) RoundTrip(*http.Request) (*http.Response, error
 // TestOfflineImageSkipsHTTP verifies an existing image client cannot bypass offline mode.
 func TestOfflineImageSkipsHTTP(t *testing.T) {
 	tr := &offlineImageTransport{}
-	pdf := &PDF{Offline: true, httpClient: &http.Client{Transport: tr}}
+	pdf := &PDF{Offline: true, remote: imageBoxRemote{client: &http.Client{Transport: tr}}}
 	ib := &ImageBox{Src: "https://pdfcpu-offline-image.invalid/image.png", pdf: pdf}
 	reader, err := ib.resource()
 	if err != nil || reader != nil || tr.calls != 0 {

@@ -78,7 +78,7 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 		return nil, []diag.Diagnostic{diag.Report(diag.TextOverflow, message, pointer, item)}
 	}
 	if len(sections) == 0 {
-		return fail(diag.ContentsRequiresAtLeastOneAuthoredSection(), pointer)
+		return fail(diag.ContentsWithoutSections(), pointer)
 	}
 	size := j.ContentsCanvas(contents.Size)
 	font := fonts[j.PageDefaults().Text.Font.Value]
@@ -113,7 +113,7 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 		return shaper.Place(font, typeset.Params{Language: typeset.ShapingLanguage(j.Language()), Text: text, Size: fontSize, PageWidth: size.Width, PageHeight: size.Height, WrapWidth: width, LineSpacing: 1.2, Anchor: typeset.AnchorTopLeft, Align: typeset.AlignLeft, Overflow: typeset.OverflowAllow})
 	}
 	if size.Width-72 <= 0 {
-		d := diag.Report(diag.TextOverflow, diag.ContentsMarginsLeaveNoUsableHeadingWidthChooseALarger(), pointer)
+		d := diag.Report(diag.TextOverflow, diag.ContentsWithoutHeadingWidth(), pointer)
 		if contents.Size != (packet.Size{}) {
 			d.AuthoredRef = pointer + "/contents/size"
 		}
@@ -139,19 +139,19 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 	headingHeight := paintedBounds(heading).Height
 	for _, finding := range heading.Findings {
 		if finding.Kind == typeset.FindingWordTooWide {
-			return fail(diag.ContentsHeadingDoesNotFitItsWidthShortenItOr(), pointer)
+			return fail(diag.ContentsHeadingTooWide(), pointer)
 		}
 	}
 	headingCheck := clonePlaced(heading)
 	movePlaced(headingCheck, 36, size.Height-36)
 	if headingCheck.InkBounds != nil && headingCheck.InkBounds.X+headingCheck.InkBounds.Width > size.Width-36+1e-6 {
-		return fail(diag.ContentsHeadingInkCrossesItsRightMarginShortenItOr(), pointer)
+		return fail(diag.ContentsHeadingInkCrossesMargin(), pointer)
 	}
 	headingTop := top
 	headingBottom := headingTop - headingHeight
 	firstRowTop := headingBottom - 12
 	if firstRowTop <= bottom {
-		return fail(diag.ContentsHeadingAndPageNumberExclusionLeaveNoRoomFor(), pointer)
+		return fail(diag.ContentsWithoutEntryRoom(), pointer)
 	}
 	addPage := func() {
 		h := clonePlaced(heading)
@@ -169,7 +169,7 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 		titleRight := right - numberWidth - 12
 		width := titleRight - left
 		if width < 1 {
-			return fail(diag.ContentsIndentationAndNumberColumnLeaveNoUsableTitleWidth(), section.Item)
+			return fail(diag.ContentsWithoutTitleWidth(), section.Item)
 		}
 		title, e := shape(section.Title, 12, width)
 		if e != nil {
@@ -179,11 +179,11 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 		}
 		for _, finding := range title.Findings {
 			if finding.Kind == typeset.FindingWordTooWide {
-				return fail(diag.AContentsTitleHasAWordWiderThanItsColumn(), section.Item)
+				return fail(diag.ContentsTitleWordTooWide(), section.Item)
 			}
 		}
 		if len(title.Lines) == 0 {
-			return fail(diag.AContentsTitleHasNoVisibleRow(), section.Item)
+			return fail(diag.ContentsTitleWithoutRow(), section.Item)
 		}
 		bounds := paintedBounds(title)
 		titleBottom := bounds.Y - title.Lines[0].Baseline
@@ -192,7 +192,7 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 		rowTop := math.Max(titleTop, labelTop)
 		height := rowTop - rowBottom
 		if height > firstRowTop-bottom+1e-6 {
-			return fail(diag.AWholeContentsRowCannotFitBeneathTheHeadingAnd(), section.Item)
+			return fail(diag.ContentsRowTooTall(), section.Item)
 		}
 		if cursor-height < bottom-1e-6 {
 			addPage()
@@ -200,7 +200,7 @@ func PrepareContents(c context.Context, j packet.Plan, facts []packet.SourceFact
 		}
 		movePlaced(title, left, cursor-(rowTop-titleTop))
 		if title.InkBounds != nil && title.InkBounds.X+title.InkBounds.Width > titleRight+1e-6 {
-			return fail(diag.AContentsTitleSPaintedInkCrossesItsNumberColumn(), section.Item)
+			return fail(diag.ContentsTitleInkCrossesNumbers(), section.Item)
 		}
 		title.Findings = nil
 		page := len(layout.pages) - 1
@@ -250,7 +250,7 @@ func (contents *Contents) Finish(layout packet.Layout) ([]Page, []diag.Diagnosti
 			return pages, nil
 		}
 	}
-	return nil, []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.ResolvedContentsItemIsMissing(), contents.pointer)}
+	return nil, []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.ResolvedContentsMissing(), contents.pointer)}
 }
 
 // Pages returns the prepared page count.

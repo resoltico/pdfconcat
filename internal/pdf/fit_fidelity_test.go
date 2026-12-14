@@ -11,7 +11,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -29,7 +28,7 @@ func fitRaster(t *testing.T, path string, page int, dpi float64) image.Image {
 	t.Helper()
 	tools := oracle.RequireTools(t)
 	prefix := filepath.Join(t.TempDir(), "render")
-	output, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-cropbox", "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), "-singlefile", "-r", strconv.FormatFloat(dpi, 'f', -1, 64), "-png", path, prefix).CombinedOutput()
+	output, err := tools.Combined(t.Context(), tools.PDFToPPM, "-cropbox", "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), "-singlefile", "-r", strconv.FormatFloat(dpi, 'f', -1, 64), "-png", path, prefix)
 	if err != nil {
 		t.Fatalf("render: %v %s", err, output)
 	}

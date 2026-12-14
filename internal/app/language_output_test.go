@@ -9,7 +9,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,7 +55,7 @@ func TestAuthoredLanguageSelectsSerializedGlyphs(t *testing.T) {
 			if err := tools.Check(path); err != nil {
 				t.Fatal(err)
 			}
-			raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", "--json-stream-data=inline", path).Output()
+			raw, err := tools.Output(t.Context(), tools.QPDF, "--json", "--json-stream-data=inline", path)
 			if err != nil {
 				t.Fatal(err)
 			}

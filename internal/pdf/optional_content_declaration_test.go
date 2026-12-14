@@ -8,7 +8,6 @@ import (
 	"compress/zlib"
 	"crypto/sha256"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -102,18 +101,18 @@ func TestUnusedLayerDeclarationAcrossOperationsAndFitting(t *testing.T) {
 	}
 	tools := oracle.RequireTools(t)
 	if tools.PDFToPPM != "" {
-		a := renderLayerPacket(t, tools.PDFToPPM, out)
-		b := renderLayerPacket(t, tools.PDFToPPM, controlOut)
+		a := renderLayerPacket(t, tools, out)
+		b := renderLayerPacket(t, tools, controlOut)
 		if len(a) < 2 || !bytes.Equal(a[0], b[0]) || !bytes.Equal(a[1], b[1]) {
 			t.Fatal("declaration and declaration-free control render differently")
 		}
 	}
 }
 
-func renderLayerPacket(t *testing.T, renderer, path string) [][]byte {
+func renderLayerPacket(t *testing.T, tools oracle.Tools, path string) [][]byte {
 	t.Helper()
 	prefix := filepath.Join(t.TempDir(), "render")
-	if output, err := exec.CommandContext(t.Context(), renderer, "-r", "72", path, prefix).CombinedOutput(); err != nil {
+	if output, err := tools.Combined(t.Context(), tools.PDFToPPM, "-r", "72", path, prefix); err != nil {
 		t.Fatalf("pdftoppm: %v: %s", err, output)
 	}
 	names, err := filepath.Glob(prefix + "-*.ppm")

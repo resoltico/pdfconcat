@@ -35,7 +35,7 @@ func TestTableHeaderSelectionRefusedBeforePublication(t *testing.T) {
 				if exit != 2 || r.Status != "invalid" || (r.Output != nil && r.Output.Published) {
 					t.Fatalf("accepted: exit%d %+v", exit, r)
 				}
-				if len(r.Diagnostics) != 1 || r.Diagnostics[0].Code.String() != "source_unsupported" || !strings.Contains(r.Diagnostics[0].Message, "Include the referenced header pages") {
+				if len(r.Diagnostics) != 1 || r.Diagnostics[0].Code.String() != "source_unsupported" || !strings.Contains(r.Diagnostics[0].Remedy, "Include the referenced header pages") {
 					t.Fatalf("diagnostics: %+v", r.Diagnostics)
 				}
 				if _, e := os.Stat(output); !os.IsNotExist(e) {

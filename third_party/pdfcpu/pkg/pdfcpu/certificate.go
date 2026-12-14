@@ -1,3 +1,5 @@
+//go:build pdfcpu_signatures
+
 /*
 Copyright 2025 The pdfcpu Authors.
 
@@ -33,19 +35,6 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/pkcs7"
 )
-
-// ErrUnsupportedCertificateFile signals an unsupported certificate file type.
-var ErrUnsupportedCertificateFile = errors.New("unsupported file type")
-
-// ErrUnknownFileType signals an unsupported certificate file type.
-// Deprecated: Use ErrUnsupportedCertificateFile.
-var ErrUnknownFileType = ErrUnsupportedCertificateFile
-
-// ErrNoCertificates signals that a certificate file contains no usable certificates.
-var ErrNoCertificates = errors.New("no certificates found")
-
-// ErrMissingCertificate signals a missing required certificate.
-var ErrMissingCertificate = errors.New("missing certificate")
 
 type certificatePoolCache struct {
 	sync.RWMutex

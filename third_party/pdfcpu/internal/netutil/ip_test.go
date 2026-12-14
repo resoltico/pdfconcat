@@ -17,11 +17,11 @@ limitations under the License.
 package netutil
 
 import (
-	"net"
+	"net/netip"
 	"testing"
 )
 
-func TestBlockedIP(t *testing.T) {
+func TestBlockedAddr(t *testing.T) {
 	tests := []struct {
 		ip      string
 		blocked bool
@@ -70,8 +70,9 @@ func TestBlockedIP(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.ip, func(t *testing.T) {
-			if got := BlockedIP(net.ParseIP(tt.ip)); got != tt.blocked {
-				t.Fatalf("BlockedIP(%q) = %t, want %t", tt.ip, got, tt.blocked)
+			addr, _ := netip.ParseAddr(tt.ip)
+			if got := BlockedAddr(addr); got != tt.blocked {
+				t.Fatalf("BlockedAddr(%q) = %t, want %t", tt.ip, got, tt.blocked)
 			}
 		})
 	}

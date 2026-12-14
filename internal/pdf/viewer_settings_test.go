@@ -20,10 +20,10 @@ import (
 )
 
 func TestSourceViewerSettingsAreOmittedBeforeValidation(t *testing.T) {
-	for _, setting := range []struct{ key, actual string }{
-		{"PageLayout", "/SinglePage"},
-		{"PageMode", "/UseOutlines"},
-		{"ViewerPreferences", "<< /HideToolbar true >>"},
+	for _, setting := range []struct{ key, actual, standard string }{
+		{"PageLayout", "/TwoColumnLeft", "/SinglePage"},
+		{"PageMode", "/UseOutlines", "/UseNone"},
+		{"ViewerPreferences", "<< /HideToolbar true >>", "<< /HideToolbar false /Direction /L2R /PrintScaling /AppDefault >>"},
 	} {
 		for _, tc := range []struct {
 			name, raw, object string
@@ -33,6 +33,9 @@ func TestSourceViewerSettingsAreOmittedBeforeValidation(t *testing.T) {
 			{"direct null", "null", "", false},
 			{"live null", "6 0 R", "null", false},
 			{"direct value", setting.actual, "", true},
+			// Removing a value that restates the PDF default changes nothing.
+			{"direct default", setting.standard, "", false},
+			{"indirect default", "6 0 R", setting.standard, false},
 			{"indirect value", "6 0 R", setting.actual, true},
 			{"malformed value", "(invalid)", "", true},
 			{"undefined reference", "6 0 R", "", true},
@@ -66,10 +69,11 @@ func TestSourceViewerSettingsAreOmittedBeforeValidation(t *testing.T) {
 			})
 		}
 	}
-	doc := insertEntry(pdffixture.Plain("mixed"), 1, "/PageLayout 6 0 R /ViewerPreferences null /PageMode /UseNone")
+	doc := insertEntry(pdffixture.Plain("mixed"), 1, "/PageLayout 6 0 R /ViewerPreferences << /Duplex /Simplex >> /PageMode /UseNone")
 	doc.Objs = append(doc.Objs, []byte("null"))
 	_, _, ds := pdf.Inspect(t.Context(), doc.Bytes(), "", nil)
-	want := diag.PDFLocation{Object: 1, Path: "Catalog.PageMode"}
+	// A preference without a fixed default always differs.
+	want := diag.PDFLocation{Object: 1, Path: "Catalog.ViewerPreferences"}
 	if len(ds) != 1 || ds[0].Code != diag.SourceViewerSettingsRemoved || ds[0].PDFLocation == nil || *ds[0].PDFLocation != want {
 		t.Fatalf("expected only the real setting at %+v, got %+v", want, ds)
 	}

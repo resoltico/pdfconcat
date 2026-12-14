@@ -21,6 +21,8 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Cross-reference and physical object identity | Refuse `source_invalid` for a mismatched reachable object or active stream header, or for a compressed entry that selects the wrong object |
 | Effective cross-reference entry zero | Require a free entry after xref sections are resolved. Refuse an occupied entry as `source_damaged` |
 | Catalog version | Require a live object of the requested generation for an indirect `Version`. A live null supplies no override, and a valid newer version takes precedence over the header |
+| Key newer than the declared version | Read the source at the version the key requires, with one located `source_version_raised` warning; the output version follows. Other parse and validation failures still refuse |
+| Zero-length encoded page contents, Form XObjects and tiling patterns | Rewrite as unfiltered empty streams without a warning, as qpdf, Poppler and Acrobat read them as empty. Other streams are not rewritten |
 | Parse/validation failure | Refuse `source_invalid`, with backend detail and object attribution when available |
 | Repeated dictionary keys | Refuse `source_invalid` outside the [source-only syntax exceptions](#parsing-and-numeric-precision) for redundant ExtGState type entries and repeated classic-trailer Info |
 | Unsupported structure or fidelity boundary | Refuse `source_unsupported` |
@@ -40,9 +42,10 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Source page labels and output intents | Remove with warnings; authored numbering generates output labels; no PDF/A/PDF/X claim |
 | Catalog `OpenAction`/`AA` and JavaScript name tree | Remove with warning |
 | Embedded-files index and catalog `AF` | Remove with warning; page FileAttachment annotations remain |
-| Catalog `PageLayout`, `PageMode`, `ViewerPreferences` | Remove before semantic validation, with `source_viewer_settings_removed` per non-null entry or unresolved reference |
+| Catalog `PageLayout`, `PageMode`, `ViewerPreferences` | Remove before semantic validation, with `source_viewer_settings_removed` per entry whose value differs from the PDF default, including unreadable values |
 | Document Info and catalog-level XMP | Replace/remove. Read PDF 2.0 direct trailer Info without allocating an object number. Metadata attached to retained pages or other objects may remain |
-| Page/annotation actions and scripts | Keep; PDFConcat does not execute them or verify network targets |
+| Retained actions that run code: `JavaScript`, `Launch`, `ImportData`, `RichMediaExecute`, and `Rendition` with a script | Remove from page `AA`, annotation and widget `A`/`AA`, field `AA` and outline actions, with one located `source_active_content_removed` warning per action. A removed action's `Next` successors take its place. See [active content](#active-content) |
+| Other retained actions: `GoTo`, `GoToR`, `URI`, `Named`, `SubmitForm`, `ResetForm` and the like | Keep; PDFConcat does not execute them or verify network targets |
 | Relative external actions and catalog URI Base | Keep retained action operands, remove the source Base and warn about location dependence. See [external action context](#external-action-context). |
 
 ### Optional content
@@ -143,8 +146,11 @@ references within an array follow the usual null handling.
 
 Source viewer directives do not govern the composed document. Their catalog
 entries are removed whether their values are valid, invalid, direct or indirect.
-Direct and live indirect PDF null are equivalent to absence. Undefined and
-wrong-generation references still produce a warning. Only the catalog references are removed, so
+Direct and live indirect PDF null are equivalent to absence. Removing a value
+that restates the PDF default (`/SinglePage`, `/UseNone`, or viewer preferences
+that each hold their default) is silent, because the composed document behaves
+the same. Other values, preferences without a fixed default such as `Duplex`,
+and undefined, wrong-generation or malformed values produce a warning. Only the catalog references are removed, so
 objects shared with retained content remain intact. This includes the nonstandard
 `/PageLayout /PDLayoutDontCare`. Removal does not excuse parse failures or
 whole-source refusals, including signatures in otherwise discarded objects.
@@ -371,13 +377,30 @@ generated pages may share content and resources while retaining separate
 semantic identities. See [architecture](ARCHITECTURE.md) for construction and
 resource ownership.
 
+## Active content
+
+Until this release, retained page and annotation actions were kept, including
+scripts and program launchers, on the reasoning that PDFConcat does not execute
+them. That left an assembled packet able to carry, for example, a Launch action
+for `calc.exe` without telling the person who assembled it, while catalog
+scripts were already removed with a warning. The policy now treats every action
+that runs code or launches a program the same way wherever it occurs in retained
+content (owner decision, 2026-12-11).
+
+One classification of action subtypes decides this. A Rendition runs code only
+when it carries a `JS` script. When a removed action begins or continues a
+`Next` chain, its single successor takes its slot, so later safe actions
+remain; a successor given as an array is dropped with it. A Link left without
+any target follows the targetless-link removal described below. This is not a
+sanitizer: other content can still behave differently in a viewer.
+
 ## Destination byte identity
 
 Named destinations are byte strings rather than display text. Names that display
 identically but have different byte encodings remain distinct. Collisions receive
 unique ASCII names. References in annotations, outlines, GoTo actions and Next
-chains are rewritten within their source occurrence; JavaScript references are
-not rewritten.
+chains are rewritten within their source occurrence. Scripts that named
+destinations are removed with their actions.
 
 Conflicting targets for the same key in a name tree and legacy dictionary are
 refused. A destination outside its source page tree is omitted. An unusable GoTo
@@ -435,7 +458,8 @@ merged parent chains and reports the mappings.
 
 ### Output version and annotation appearances
 
-The effective output version is the maximum of PDF 1.7 and every source version.
+The effective output version is the maximum of PDF 1.7 and every source version,
+including a version raised because the source uses newer keys than it declares.
 Both preflight and assembly apply the same form and fitting compatibility rules.
 
 Individually valid sources can become incompatible when combined into PDF 2.0

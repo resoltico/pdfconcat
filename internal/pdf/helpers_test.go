@@ -16,8 +16,6 @@ import (
 
 	"github.com/resoltico/pdfconcat/internal/core/diag"
 
-	"os/exec"
-
 	"github.com/resoltico/pdfconcat/internal/compose"
 	packet "github.com/resoltico/pdfconcat/internal/core"
 	"github.com/resoltico/pdfconcat/internal/oracle"
@@ -57,14 +55,9 @@ func run(tb testing.TB, tool string, args ...string) []byte {
 		tb.Fatalf("unknown QA tool %q", tool)
 	}
 
-	var stderr bytes.Buffer
-
-	command := exec.CommandContext(tb.Context(), program, args...)
-	command.Stderr = &stderr
-
-	out, err := command.Output()
+	out, err := tools.Output(tb.Context(), program, args...)
 	if err != nil {
-		tb.Fatalf("%s %s: %v\n%s", tool, strings.Join(args, " "), err, stderr.String())
+		tb.Fatal(err)
 	}
 
 	return out

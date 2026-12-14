@@ -4,18 +4,19 @@
 package compose
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
 
 	packet "github.com/resoltico/pdfconcat/internal/core"
+	"github.com/resoltico/pdfconcat/internal/core/diag"
 	"github.com/resoltico/pdfconcat/internal/typeset"
 )
 
-type placementError string
+// placementError is a page-number placement fault explained by the catalog.
+type placementError struct{ explanation diag.Explanation }
 
-func (e placementError) Error() string { return string(e) }
+func (e placementError) Error() string { return "page number placement failed" }
 
 // PageNumberLayout owns the one digit measurement used for page-number placement.
 type PageNumberLayout struct {
@@ -45,7 +46,7 @@ func (f *PageNumberLayout) Place(size packet.Size, number int64) (*typeset.Place
 		return nil, err
 	}
 	if placed.InkBounds == nil {
-		return nil, placementError("The page number has no painted glyphs.")
+		return nil, placementError{diag.PageNumberWithoutGlyphs()}
 	}
 	ink := placed.InkBounds
 	dx := (size.Width - width) / 2
@@ -63,7 +64,7 @@ func (f *PageNumberLayout) Place(size packet.Size, number int64) (*typeset.Place
 		return nil, err
 	}
 	if !numberFits(placed, size) {
-		return nil, placementError(fmt.Sprintf("Page number %d at %s cannot fit its complete logical and ink bounds; reduce page_numbers.size or margin, or use a larger page.", number, position))
+		return nil, placementError{diag.PageNumberPositionUnfit(number, position)}
 	}
 	return placed, nil
 }
@@ -110,7 +111,7 @@ func (f *PageNumberLayout) ExclusionTop() float64 {
 
 func bottomNumberPlacement(digits *typeset.Digits, size packet.Size, number int64, margin float64) (*typeset.Placed, error) {
 	if number < 1 || math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 {
-		return nil, placementError("Invalid physical footer placement.")
+		return nil, placementError{diag.PageNumberPlacementInvalid()}
 	}
 	text := strconv.FormatInt(number, 10)
 	width := float64(len(text)) * digits.CellWidth
@@ -119,7 +120,7 @@ func bottomNumberPlacement(digits *typeset.Digits, size packet.Size, number int6
 		return nil, err
 	}
 	if placed.InkBounds == nil {
-		return nil, placementError("The physical page number has no painted glyphs.")
+		return nil, placementError{diag.PageNumberWithoutGlyphs()}
 	}
 	unshifted := placed
 	placed, err = placeOutlinedDigits(digits, text, (size.Width+width)/2, margin-placed.InkBounds.Y)
@@ -153,52 +154,30 @@ func bottomNumberOverflow(digits *typeset.Digits, size packet.Size, number int64
 	right := math.Max(placed.Bounds.X+placed.Bounds.Width, ink.X+ink.Width)
 	bottom := math.Min(placed.Bounds.Y, ink.Y)
 	top := math.Max(placed.Bounds.Y+placed.Bounds.Height, ink.Y+ink.Height)
-	below, above := bottom < 0, top > size.Height
-	var advice []string
-	if left < 0 || right > size.Width {
-		advice = append(advice, "The page number exceeds the physical page width; reduce page_numbers.size or increase sheet width.")
-	}
-	if below || above {
-		side := "below"
-		if above {
-			side = "above"
-		}
-		if below && above {
-			side = "below and above"
-		}
-		advice = append(advice, fmt.Sprintf("The page number extends %s the physical page.", side))
+	o := diag.PageNumberOverflow{Number: number, Size: placed.Size, Margin: margin,
+		Width: left < 0 || right > size.Width, Below: bottom < 0, Above: top > size.Height, SheetHeight: size.Height}
+	if o.Below || o.Above {
 		unshiftedBottom := math.Min(unshifted.Bounds.Y, unshifted.InkBounds.Y)
 		unshiftedTop := math.Max(unshifted.Bounds.Y+unshifted.Bounds.Height, unshifted.InkBounds.Y+unshifted.InkBounds.Height)
 		if height := unshiftedTop - unshiftedBottom; height > size.Height {
-			advice = append(advice, fmt.Sprintf("Its complete logical and ink envelope is %g pt high, exceeding the %g pt sheet height; reduce page_numbers.size or increase sheet height. A margin change alone cannot fit it.", height, size.Height))
+			o.EnvelopeHeight = height
 		} else {
 			minimum := unshifted.InkBounds.Y - unshiftedBottom
 			maximum := size.Height - (unshiftedTop - unshifted.InkBounds.Y)
-			// Prefer readable point values, retaining precision for tight sheets.
-			direction, limit, proposed := "Increase", "at least", minimum
-			if below {
-				if rounded := math.Ceil(minimum*1000) / 1000; rounded <= maximum {
-					proposed = rounded
-				}
-			} else {
-				direction, limit, proposed = "Decrease", "at most", maximum
-				if rounded := math.Floor(maximum*1000) / 1000; rounded >= minimum {
-					proposed = rounded
-				}
+			// Advice renders lengths at two decimals, so the proposed margin is
+			// rounded outward to that precision and verified by actual placement.
+			proposed := math.Ceil(minimum*100) / 100
+			if !o.Below {
+				proposed = math.Floor(maximum*100) / 100
 			}
 			text := strconv.FormatInt(number, 10)
 			candidate, err := placeOutlinedDigits(digits, text, (size.Width+unshifted.Bounds.Width)/2, proposed-unshifted.InkBounds.Y)
-			if err == nil && numberFits(candidate, size) {
-				advice = append(advice, fmt.Sprintf("%s page_numbers.margin to %s %g pt.", direction, limit, proposed))
-			} else {
-				advice = append(advice, direction+" page_numbers.margin. If it still does not fit vertically, reduce page_numbers.size or increase sheet height.")
+			if proposed >= minimum && proposed <= maximum && err == nil && numberFits(candidate, size) {
+				o.MarginLimit = &proposed
 			}
 		}
 	}
-	if len(advice) == 0 {
-		advice = append(advice, "The measured footer bounds or physical viewport are invalid.")
-	}
-	return placementError(fmt.Sprintf("Page number %d at size %g pt and margin %g pt cannot fit. %s", number, placed.Size, margin, strings.Join(advice, " ")))
+	return placementError{diag.PageNumberOverflowFailure(o)}
 }
 
 // Available returns the generated canvas interval left by the selected physical

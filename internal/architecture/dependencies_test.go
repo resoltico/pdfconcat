@@ -94,7 +94,9 @@ func TestForbiddenDependencyControls(t *testing.T) {
 	}
 }
 
-// Product adapters may emit technical evidence but cannot author product text.
+// Only the command-line interface authors wording for its own boundary codes;
+// every other finding takes a catalog explanation (the compiler enforces the
+// rest, since free-text diagnostics cannot be constructed outside diag).
 func hasUnownedProductConstructor(source string) bool {
 	file, err := parser.ParseFile(token.NewFileSet(), "adapter.go", source, 0)
 	if err != nil {
@@ -111,7 +113,7 @@ func hasUnownedProductConstructor(source string) bool {
 			return true
 		}
 		id, ok := sel.X.(*ast.Ident)
-		if ok && id.Name == "diag" && sel.Sel.Name == "New" {
+		if ok && id.Name == "diag" && sel.Sel.Name == "Boundary" {
 			unowned = true
 		}
 		return true
@@ -119,8 +121,16 @@ func hasUnownedProductConstructor(source string) bool {
 	return unowned
 }
 func TestProductExplanationsAreCoreOwned(t *testing.T) {
-	for _, owner := range []string{"app", "compose", "files", "pdf"} {
-		paths, err := filepath.Glob("../" + owner + "/*.go")
+	packages, err := filepath.Glob("../*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	packages = append(packages, "../core/diag", "../core/outcome")
+	for _, owner := range packages {
+		if filepath.Base(owner) == "cli" {
+			continue
+		}
+		paths, err := filepath.Glob(owner + "/*.go")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,10 +147,10 @@ func TestProductExplanationsAreCoreOwned(t *testing.T) {
 			}
 		}
 	}
-	if !hasUnownedProductConstructor(`package adapter;func f(){diag.New(code,"unowned product explanation")}`) {
+	if !hasUnownedProductConstructor(`package adapter;func f(){diag.Boundary(code,"unowned product explanation")}`) {
 		t.Fatal("vocabulary gate missed a forbidden construction")
 	}
-	if hasUnownedProductConstructor(`package adapter;func f(){diag.Report(code,diag.ReportAndOutputMustBeDifferentFiles())}`) {
+	if hasUnownedProductConstructor(`package adapter;func f(){diag.Report(code,diag.ReportSameAsOutput())}`) {
 		t.Fatal("vocabulary gate rejected its owner")
 	}
 }

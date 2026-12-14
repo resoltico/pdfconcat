@@ -70,9 +70,15 @@ func TestHelpAndVersionForms(t *testing.T) {
 	}
 	for _, command := range []string{"build", "check"} {
 		help := cli.Help(command)
-		for _, remedy := range []string{"size comes from a source", "--fit-to SIZE", "FreeText", "Text icons", "Caret", "captioned Lines", "rotated NoRotate", "normal appearances", "link hit areas", "PDF-POLICY.md#fitting", "plan v11", "flatten-visible-content"} {
+		for _, remedy := range []string{"size comes from a source", "--fit-to SIZE", "A0–A10", "Example:\n  pdfconcat " + command, "docs/CLI.md", "docs/PDF-POLICY.md", "docs/PLAN.md"} {
 			if !strings.Contains(help, remedy) {
 				t.Fatalf("%s help omits %q: %s", command, remedy, help)
+			}
+		}
+		// Policy prose lives in the documentation, not in help.
+		for _, prose := range []string{"FreeText", "NoRotate", "link hit areas", "optional_content"} {
+			if strings.Contains(help, prose) {
+				t.Fatalf("%s help repeats policy prose %q", command, prose)
 			}
 		}
 	}

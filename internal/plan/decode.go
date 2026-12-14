@@ -12,7 +12,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"slices"
@@ -49,13 +48,22 @@ type node struct {
 	Divider     *packet.PageStyle
 }
 
+// fault is a located plan refusal: either a catalog explanation under a code
+// or a finding the core already produced for the decoded declaration.
 type fault struct {
-	code             diag.Code
-	message, pointer string
-	offset           int64
+	code        diag.Code
+	explanation diag.Explanation
+	finding     *diag.Diagnostic
+	pointer     string
+	offset      int64
 }
 
-func (e *fault) Error() string { return e.message }
+func (e *fault) Error() string {
+	if e.finding != nil {
+		return e.finding.Message
+	}
+	return e.code.String()
+}
 
 type decoder struct {
 	resolvePath        func(string, string) (string, error)
@@ -89,7 +97,7 @@ func DecodeLocated(data []byte, file, base string, resolvePath func(string, stri
 func decode(data []byte, file, base string, resolvePath func(string, string) (string, error), locations map[string]diag.Location, overrides ...packet.PlanOverrides) (packet.Plan, []diag.Diagnostic) {
 	p := decoder{data: data, file: file, base: base, resolvePath: resolvePath, locations: locations, line: 1, lastNewline: -1}
 	if len(data) > MaxBytes {
-		return packet.Plan{}, []diag.Diagnostic{diag.New(diag.PlanTooLarge, "Plan exceeds 64 MiB.")}
+		return packet.Plan{}, []diag.Diagnostic{diag.Report(diag.PlanTooLarge, diag.PlanTooLargeInput())}
 	}
 	input := data
 	if bytes.HasPrefix(input, []byte{0xef, 0xbb, 0xbf}) {
@@ -103,7 +111,7 @@ func decode(data []byte, file, base string, resolvePath func(string, string) (st
 		if errors.Is(err, io.EOF) {
 			err = nil
 		} else if err == nil {
-			err = p.fail(diag.PlanSyntax, "Expected one JSON object; trailing data is not allowed.")
+			err = p.fail(diag.PlanSyntax, diag.PlanTrailingData())
 		}
 	}
 	if err != nil {
@@ -127,8 +135,11 @@ func (p *decoder) recordLocation(start int64) {
 	p.locations[ref] = diag.Location{File: p.file, Ref: ref, Offset: offset, Line: p.line, Column: int(offset) - p.lastNewline}
 }
 
+// diagnostic reports decoder failures in the core's words. The code, the
+// JSON pointer and the line and column locate the problem; the decoder's own
+// error text is third-party wording and is not shown.
 func (p *decoder) diagnostic(err error, file string) diag.Diagnostic {
-	f := &fault{code: diag.PlanSyntax, message: err.Error(), pointer: string(p.d.StackPointer()), offset: p.d.InputOffset()}
+	f := &fault{code: diag.PlanSyntax, explanation: diag.PlanNotJSON(), pointer: string(p.d.StackPointer()), offset: p.d.InputOffset()}
 	var own *fault
 	var syntax *jsontext.SyntacticError
 	var semantic *json.SemanticError
@@ -139,10 +150,10 @@ func (p *decoder) diagnostic(err error, file string) diag.Diagnostic {
 		f.offset = syntax.ByteOffset
 		f.pointer = string(syntax.JSONPointer)
 		if errors.Is(err, jsontext.ErrDuplicateName) {
-			f.code = diag.PlanDuplicateMember
+			f.code, f.explanation = diag.PlanDuplicateMember, diag.PlanDuplicateName()
 		}
 	case errors.As(err, &semantic):
-		f.code = diag.PlanType
+		f.code, f.explanation = diag.PlanType, diag.PlanWrongType()
 		f.offset = semantic.ByteOffset
 		f.pointer = string(semantic.JSONPointer)
 	}
@@ -150,17 +161,23 @@ func (p *decoder) diagnostic(err error, file string) diag.Diagnostic {
 	before := p.data[:offset]
 	line := bytes.Count(before, []byte{'\n'}) + 1
 	last := bytes.LastIndexByte(before, '\n')
-	d := diag.New(f.code, f.message)
+	var d diag.Diagnostic
+	if f.finding != nil {
+		d = *f.finding
+	} else {
+		d = diag.Report(f.code, f.explanation)
+	}
 	d.File = file
 	d.Location = &diag.Location{File: file, Ref: f.pointer, Offset: offset, Line: line, Column: int(offset) - last}
+	d.Items = nil
 	if f.pointer != "" {
 		d.Items = []string{f.pointer}
 	}
 	return d
 }
 
-func (p *decoder) fail(code diag.Code, message string) error {
-	return &fault{code: code, message: message, pointer: string(p.d.StackPointer()), offset: p.d.InputOffset()}
+func (p *decoder) fail(code diag.Code, e diag.Explanation) error {
+	return &fault{code: code, explanation: e, pointer: string(p.d.StackPointer()), offset: p.d.InputOffset()}
 }
 
 // start is the next value's first byte, excluding commas, colons and whitespace.
@@ -179,10 +196,10 @@ func (p *decoder) expect(kind jsontext.Kind) error {
 		return err
 	}
 	if t.Kind() == 'n' {
-		return &fault{code: diag.PlanNull, message: "null is not allowed.", pointer: string(p.d.StackPointer()), offset: start}
+		return &fault{code: diag.PlanNull, explanation: diag.PlanNullValue(), pointer: string(p.d.StackPointer()), offset: start}
 	}
 	if t.Kind() != kind {
-		return &fault{code: diag.PlanType, message: fmt.Sprintf("Expected %q, received %q.", kind, t.Kind()), pointer: string(p.d.StackPointer()), offset: start}
+		return &fault{code: diag.PlanType, explanation: diag.PlanTypeExpected(kind.String(), t.Kind().String()), pointer: string(p.d.StackPointer()), offset: start}
 	}
 	return nil
 }
@@ -197,7 +214,7 @@ func (p *decoder) object(member func(string) error) error {
 			return err
 		}
 		if t.Kind() != '"' {
-			return p.fail(diag.PlanType, "Expected an object member.")
+			return p.fail(diag.PlanType, diag.PlanObjectMemberExpected())
 		}
 		if err = member(t.String()); err != nil {
 			return err
@@ -225,12 +242,12 @@ func (p *decoder) path() (string, error) {
 		return "", err
 	}
 	if _, err = p.resolvePath(p.base, s); err != nil {
-		return "", p.fail(diag.PathInvalid, err.Error())
+		return "", p.fail(diag.PathInvalid, diag.PathExplanation(err))
 	}
 	return s, nil
 }
 func (p *decoder) unknown(name string) error {
-	return p.fail(diag.PlanUnknownMember, fmt.Sprintf("Unknown member %q (names are case-sensitive).", name))
+	return p.fail(diag.PlanUnknownMember, diag.UnknownPlanMember(name))
 }
 
 func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packet.Plan, error) {
@@ -239,7 +256,7 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 	if p.d.PeekKind() == jsontext.KindInvalid {
 		_, err := p.d.ReadToken()
 		if errors.Is(err, io.EOF) {
-			return result, p.fail(diag.PlanSyntax, "Plan is empty; provide a JSON plan object.")
+			return result, p.fail(diag.PlanSyntax, diag.PlanEmpty())
 		}
 		return result, err
 	}
@@ -260,13 +277,13 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 			if err == nil {
 				switch {
 				case token.Kind() == 'n':
-					err = &fault{code: diag.PlanNull, message: "null is not allowed.", pointer: "/version", offset: start}
+					err = &fault{code: diag.PlanNull, explanation: diag.PlanNullValue(), pointer: "/version", offset: start}
 				case token.Kind() == '0':
 					if token.String() != strconv.Itoa(Version) {
-						err = &fault{code: diag.PlanVersionUnsupported, message: fmt.Sprintf("Supported plan version is %d.", Version), pointer: "/version", offset: start}
+						err = &fault{code: diag.PlanVersionUnsupported, explanation: diag.UnsupportedPlanVersion(Version), pointer: "/version", offset: start}
 					}
 				default:
-					err = p.fail(diag.PlanType, fmt.Sprintf("version must be the JSON integer %d.", Version))
+					err = p.fail(diag.PlanType, diag.PlanVersionNotInteger(Version))
 				}
 			}
 		case "metadata":
@@ -291,7 +308,7 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 				}
 				*target = &value
 				if e = packet.ValidateMetadata(m); e != nil {
-					return p.fail(diag.PlanValue, e.Error())
+					return p.fail(diag.PlanValue, diag.Cause(e))
 				}
 				return nil
 			})
@@ -300,7 +317,7 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 			var n int64
 			err = p.scalar(&n)
 			if err == nil && (n < 0 || n > packet.MaxTimestamp) {
-				err = p.fail(diag.PlanValue, "timestamp must be Unix seconds from 0 through 253402300799.")
+				err = p.fail(diag.PlanValue, diag.PlanTimestampOutOfRange())
 			}
 			draft.Timestamp = &n
 		case packet.SignaturePolicyMember:
@@ -308,20 +325,20 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 			value, err = p.text()
 			draft.Signatures = packet.SignaturePolicy(value)
 			if err == nil && !slices.Contains(draft.Signatures.Values(), value) {
-				err = p.fail(diag.PlanValue, packet.SignaturesValueMessage())
+				err = p.fail(diag.PlanValue, diag.PlanSignaturePolicyInvalid())
 			}
 		case "optional_content":
 			var value string
 			value, err = p.text()
 			draft.OptionalContent = packet.OptionalContentPolicy(value)
 			if err == nil && !slices.Contains(draft.OptionalContent.Values(), value) {
-				err = p.fail(diag.PlanValue, packet.OptionalContentValueMessage())
+				err = p.fail(diag.PlanValue, diag.PlanOptionalContentPolicyInvalid())
 			}
 		case "structure":
 			var value string
 			value, err = p.text()
 			if err == nil && value != "preserve" && value != "discard" {
-				err = p.fail(diag.PlanValue, "structure must be preserve or discard.")
+				err = p.fail(diag.PlanValue, diag.PlanStructurePolicyInvalid())
 			}
 			draft.Structure = packet.StructurePolicy(value)
 		case "output":
@@ -346,10 +363,10 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 		return result, err
 	}
 	if !seenVersion {
-		return result, p.fail(diag.PlanVersionUnsupported, fmt.Sprintf("Missing version; supported plan version is %d.", Version))
+		return result, p.fail(diag.PlanVersionUnsupported, diag.PlanVersionAbsent(Version))
 	}
 	if !seenItems {
-		return result, p.fail(diag.PlanType, "Required member items is missing.")
+		return result, p.fail(diag.PlanType, diag.PlanItemsMissing())
 	}
 	if draft.Output != "" {
 		draft.Output, _ = p.resolvePath(base, draft.Output)
@@ -372,16 +389,16 @@ func (p *decoder) document(base string, overrides []packet.PlanOverrides) (packe
 			ref = d.Items[0]
 		}
 		if ref == "items" && p.contents > 0 {
-			return result, &fault{code: d.Code, message: d.Message, pointer: p.contentsPointer, offset: p.contentsOffset}
+			return result, &fault{code: d.Code, finding: &d, pointer: p.contentsPointer, offset: p.contentsOffset}
 		}
-		return result, &fault{code: d.Code, message: d.Message, pointer: ref, offset: p.d.InputOffset()}
+		return result, &fault{code: d.Code, finding: &d, pointer: ref, offset: p.d.InputOffset()}
 	}
 	return result, nil
 }
 
 func (p *decoder) items(depth int) ([]node, error) {
 	if depth > packet.MaxNesting {
-		return nil, p.fail(diag.PlanLimit, "Group nesting exceeds 64.")
+		return nil, p.fail(diag.PlanLimit, diag.PlanGroupNestingLimit())
 	}
 	if err := p.expect('['); err != nil {
 		return nil, err
@@ -395,7 +412,7 @@ func (p *decoder) items(depth int) ([]node, error) {
 		nodes = append(nodes, n)
 	}
 	if len(nodes) == 0 {
-		return nil, p.fail(diag.PlanValue, "items must not be empty.")
+		return nil, p.fail(diag.PlanValue, diag.PlanItemsEmpty())
 	}
 	_, err := p.d.ReadToken()
 	return nodes, err
@@ -407,7 +424,7 @@ func (p *decoder) item(depth int) (node, error) {
 		err := p.expect('{')
 		var typeFault *fault
 		if errors.As(err, &typeFault) && typeFault.code == diag.PlanType {
-			typeFault.message = `An item must be a source object, page object, contents object, or group object; for example {"source":"source.pdf"}.`
+			typeFault.explanation = diag.PlanItemNotObject()
 		}
 		return n, err
 	}
@@ -448,7 +465,7 @@ func (p *decoder) item(depth int) (node, error) {
 			if err == nil {
 				p.contents++
 				if p.contents > 1 {
-					err = &fault{code: diag.PlanValue, message: "A packet may contain at most one contents item.", pointer: pointer, offset: start}
+					err = &fault{code: diag.PlanValue, explanation: diag.PlanContentsRepeated(), pointer: pointer, offset: start}
 				} else {
 					p.contentsPointer, p.contentsOffset = pointer, start
 				}
@@ -472,7 +489,7 @@ func (p *decoder) item(depth int) (node, error) {
 		group = group && !seen[key]
 	}
 	if !source && !page && !contents && !group {
-		return n, p.fail(diag.PlanItemShape, "An item must be a source item, page item, contents item, or useful group; divider requires a title.")
+		return n, p.fail(diag.PlanItemShape, diag.PlanItemShapeInvalid())
 	}
 	generated := 0
 	if n.Page != nil {
@@ -481,8 +498,8 @@ func (p *decoder) item(depth int) (node, error) {
 	if n.Divider != nil {
 		generated++
 	}
-	if message := charge(&p.entries, &p.generated, generated); message != "" {
-		return n, p.fail(diag.PlanLimit, message)
+	if exceeded, e := charge(&p.entries, &p.generated, generated); exceeded {
+		return n, p.fail(diag.PlanLimit, e)
 	}
 	return n, nil
 }
@@ -493,17 +510,17 @@ func (p *decoder) title() (string, error) {
 		return "", err
 	}
 	if utf8.RuneCountInString(value) > packet.MaxAuthoredFieldRunes {
-		return "", p.fail(diag.PlanLimit, "Title exceeds 10000 characters.")
+		return "", p.fail(diag.PlanLimit, diag.PlanTitleLimit())
 	}
 	visible := false
 	for _, r := range value {
 		if packet.TitleRuneForbidden(r) {
-			return "", p.fail(diag.PlanValue, "Titles must be single-line text without control or format characters.")
+			return "", p.fail(diag.PlanValue, diag.PlanTitleNotSingleLine())
 		}
 		visible = visible || !packet.TitleRuneWhitespace(r)
 	}
 	if !visible {
-		return "", p.fail(diag.PlanValue, "Title must not be empty or whitespace-only.")
+		return "", p.fail(diag.PlanValue, diag.PlanTitleBlank())
 	}
 	return value, nil
 }
@@ -537,12 +554,12 @@ func (p *decoder) pageNumbers() (*packet.PageNumbers, error) {
 		case "mode":
 			err = p.enumeration(&numbers.Mode)
 			if err == nil && numbers.Mode != "physical" && numbers.Mode != "consecutive" {
-				err = p.fail(diag.PlanValue, "mode must be physical or consecutive.")
+				err = p.fail(diag.PlanValue, diag.PlanPageNumberModeInvalid())
 			}
 		case "start":
 			err = p.scalar(&numbers.Start)
 			if err == nil && (numbers.Start < 1 || numbers.Start > packet.MaxPageIndex) {
-				err = p.fail(diag.PlanValue, "start must fit the positive page-index range.")
+				err = p.fail(diag.PlanValue, diag.PlanPageNumberStartInvalid())
 			}
 		case "position":
 			err = p.enumeration(&numbers.Position)
@@ -550,7 +567,7 @@ func (p *decoder) pageNumbers() (*packet.PageNumbers, error) {
 				switch numbers.Position {
 				case "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right":
 				default:
-					err = p.fail(diag.PlanValue, "Unknown page-number position.")
+					err = p.fail(diag.PlanValue, diag.PlanPageNumberPositionUnknown())
 				}
 			}
 		case "kinds":
@@ -565,11 +582,11 @@ func (p *decoder) pageNumbers() (*packet.PageNumbers, error) {
 				switch kind {
 				case "source", "page", "divider", "contents":
 				default:
-					err = p.fail(diag.PlanValue, "kinds must select source, page, divider or contents.")
+					err = p.fail(diag.PlanValue, diag.PlanPageNumberKindInvalid())
 				}
 				for _, old := range numbers.Kinds {
 					if string(old) == kind {
-						err = p.fail(diag.PlanValue, "Duplicate page-number kind.")
+						err = p.fail(diag.PlanValue, diag.PlanPageNumberKindInvalid())
 					}
 				}
 				numbers.Kinds = append(numbers.Kinds, packet.PartKind(kind))
@@ -582,7 +599,7 @@ func (p *decoder) pageNumbers() (*packet.PageNumbers, error) {
 		case "margin":
 			numbers.Margin, err = p.length(false)
 			if err == nil && numbers.Margin < 0 {
-				err = p.fail(diag.PlanValue, "Page-number margin must not be negative.")
+				err = p.fail(diag.PlanValue, diag.PlanPageNumberMarginNegative())
 			}
 		default:
 			err = p.unknown(name)
@@ -599,20 +616,20 @@ func (p *decoder) pageIndex() (int, error) {
 		return 0, err
 	}
 	if t.Kind() == 'n' {
-		return 0, &fault{code: diag.PlanNull, message: "null is not allowed.", pointer: string(p.d.StackPointer()), offset: start}
+		return 0, &fault{code: diag.PlanNull, explanation: diag.PlanNullValue(), pointer: string(p.d.StackPointer()), offset: start}
 	}
 	if t.Kind() != '0' {
-		return 0, p.fail(diag.PlanType, "Source page indexes must be JSON integers.")
+		return 0, p.fail(diag.PlanType, diag.PlanPageIndexNotInteger())
 	}
 	if strings.ContainsAny(t.String(), ".eE") {
-		return 0, p.fail(diag.PlanValue, "Source page indexes must use positive integer tokens.")
+		return 0, p.fail(diag.PlanValue, diag.PlanPageIndexToken())
 	}
 	n, err := strconv.ParseUint(t.String(), 10, 64)
 	if err != nil || n > math.MaxInt {
-		return 0, p.fail(diag.PlanValue, "Source page index is outside the supported positive range.")
+		return 0, p.fail(diag.PlanValue, diag.PlanPageIndexRange())
 	}
 	if n == 0 {
-		return 0, p.fail(diag.PlanValue, "Source page indexes start at 1.")
+		return 0, p.fail(diag.PlanValue, diag.PlanPageIndexZero())
 	}
 	return int(n), nil
 }
@@ -638,23 +655,23 @@ func (p *decoder) selection() ([]packet.PageRange, error) {
 			return nil, err
 		}
 		if first > last {
-			return nil, p.fail(diag.PlanValue, "Source page ranges must be ascending inclusive pairs.")
+			return nil, p.fail(diag.PlanValue, diag.PlanRangePairInvalid())
 		}
 		p.pairs++
 		if p.pairs > packet.MaxSelectionPairs {
-			return nil, p.fail(diag.PlanLimit, "Plan exceeds 100000 source selection pairs.")
+			return nil, p.fail(diag.PlanLimit, diag.PlanSelectionPairLimit())
 		}
 		if len(ranges) > 0 {
 			previous := &ranges[len(ranges)-1]
 			if first <= previous.Last {
-				return nil, p.fail(diag.PlanValue, "Source page ranges must be ascending and disjoint.")
+				return nil, p.fail(diag.PlanValue, diag.PlanSourceRangesInvalid())
 			}
 
 		}
 		ranges = append(ranges, packet.PageRange{First: first, Last: last})
 	}
 	if len(ranges) == 0 {
-		return nil, p.fail(diag.PlanValue, "Source pages selection must not be empty.")
+		return nil, p.fail(diag.PlanValue, diag.PlanSourcePagesEmpty())
 	}
 	_, err := p.d.ReadToken()
 	return ranges, err
@@ -667,21 +684,21 @@ func (p *decoder) count() (int, error) {
 		return 0, err
 	}
 	if t.Kind() == 'n' {
-		return 0, &fault{code: diag.PlanNull, message: "null is not allowed.", pointer: string(p.d.StackPointer()), offset: start}
+		return 0, &fault{code: diag.PlanNull, explanation: diag.PlanNullValue(), pointer: string(p.d.StackPointer()), offset: start}
 	}
 	if t.Kind() != '0' {
-		return 0, p.fail(diag.PlanType, "count must be a JSON number.")
+		return 0, p.fail(diag.PlanType, diag.PlanCountNotNumber())
 	}
 	s := t.String()
 	if strings.ContainsAny(s, ".eE") {
-		return 0, p.fail(diag.PlanValue, "count must use an integer token, such as 3 (not 3.0 or 3e0).")
+		return 0, p.fail(diag.PlanValue, diag.PlanCountToken())
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || n > packet.MaxGeneratedPages {
-		return 0, p.fail(diag.PlanLimit, "count exceeds 100000.")
+		return 0, p.fail(diag.PlanLimit, diag.PlanCountLimit())
 	}
 	if n < 1 {
-		return 0, p.fail(diag.PlanValue, "count must be at least 1.")
+		return 0, p.fail(diag.PlanValue, diag.PlanCountZero())
 	}
 	return int(n), nil
 }
@@ -740,7 +757,7 @@ func (p *decoder) fitting() (*packet.FitPolicy, error) {
 		}
 	})
 	if err == nil && policy.Target == (packet.Size{}) {
-		err = p.fail(diag.PlanType, "Fitting requires a target member.")
+		err = p.fail(diag.PlanType, diag.PlanFittingTargetMissing())
 	}
 	return policy, err
 }
@@ -761,7 +778,7 @@ func (p *decoder) fitTolerance() (float64, error) {
 		points, err = packet.ParseFitToleranceNumber(token.String())
 	}
 	if err != nil {
-		return 0, p.fail(diag.PlanValue, err.Error())
+		return 0, p.fail(diag.PlanValue, diag.Cause(err))
 	}
 	return points, nil
 }
@@ -773,7 +790,7 @@ func (p *decoder) size(inherit bool) (packet.Size, error) {
 	}
 	size, err := packet.ParseSize(s, inherit)
 	if err != nil {
-		return packet.Size{}, p.fail(diag.PlanValue, err.Error())
+		return packet.Size{}, p.fail(diag.PlanValue, diag.Cause(err))
 	}
 	return size, nil
 }
@@ -799,10 +816,10 @@ func (p *decoder) length(positive bool) (float64, error) {
 		if errors.As(err, &semantic) {
 			return 0, err
 		}
-		return 0, p.fail(diag.PlanValue, err.Error())
+		return 0, p.fail(diag.PlanValue, diag.Cause(err))
 	}
 	if n < -packet.MaxSide || n > packet.MaxSide || positive && n < 1 {
-		return 0, p.fail(diag.PlanValue, "Length is outside its point range (positive lengths must be at least 1).")
+		return 0, p.fail(diag.PlanValue, diag.PlanPositiveLengthRange())
 	}
 	return n, nil
 }
@@ -829,7 +846,7 @@ func (p *decoder) style(titleDivider bool) (packet.PageStyle, error) {
 			if err == nil {
 				s.Background.Value, err = packet.ParseColor(value, true)
 				if err != nil {
-					err = p.fail(diag.PlanValue, err.Error())
+					err = p.fail(diag.PlanValue, diag.Cause(err))
 				}
 			}
 		case "text":
@@ -854,11 +871,11 @@ func (p *decoder) textStyle(s *packet.PageStyle, titleDivider bool) error {
 			from = &s.Text.Value.From
 			s.Text.Value.Present = true
 			if titleDivider {
-				return &fault{code: diag.PlanValue, message: "Divider text.value is supplied by its section title.", pointer: string(p.d.StackPointer()), offset: p.start()}
+				return &fault{code: diag.PlanValue, explanation: diag.PlanDividerTextSupplied(), pointer: string(p.d.StackPointer()), offset: p.start()}
 			}
 			s.Text.Value.Value, err = p.text()
 			if err == nil && utf8.RuneCountInString(s.Text.Value.Value) > packet.MaxAuthoredFieldRunes {
-				err = p.fail(diag.PlanLimit, "Text exceeds 10000 characters.")
+				err = p.fail(diag.PlanLimit, diag.PlanTextLimit())
 			}
 		case "font":
 			from = &s.Text.Font.From
@@ -880,7 +897,7 @@ func (p *decoder) textStyle(s *packet.PageStyle, titleDivider bool) error {
 				if err == nil {
 					s.Text.Color.Value = *c
 				} else {
-					err = p.fail(diag.PlanValue, err.Error())
+					err = p.fail(diag.PlanValue, diag.Cause(err))
 				}
 			}
 		case "x":
@@ -904,7 +921,7 @@ func (p *decoder) textStyle(s *packet.PageStyle, titleDivider bool) error {
 			s.Text.Leading.Present = true
 			s.Text.Leading.Value, err = p.number()
 			if err == nil && (s.Text.Leading.Value < 1 || s.Text.Leading.Value > 10) {
-				err = p.fail(diag.PlanValue, "leading must be 1–10.")
+				err = p.fail(diag.PlanValue, diag.PlanLeadingInvalid())
 			}
 		case "anchor":
 			from = &s.Text.Anchor.From
@@ -941,7 +958,7 @@ func (p *decoder) enum(values ...string) (string, error) {
 			return s, nil
 		}
 	}
-	return "", p.fail(diag.PlanValue, "Expected one of: "+strings.Join(values, ", "))
+	return "", p.fail(diag.PlanValue, diag.PlanValueExpected(strings.Join(values, ", ")))
 }
 func (p *decoder) enumeration(value interface {
 	UnmarshalText([]byte) error
@@ -952,7 +969,7 @@ func (p *decoder) enumeration(value interface {
 		return err
 	}
 	if err = value.UnmarshalText([]byte(text)); err != nil {
-		return p.fail(diag.PlanValue, "Expected one of: "+strings.Join(value.Values(), ", "))
+		return p.fail(diag.PlanValue, diag.PlanValueExpected(strings.Join(value.Values(), ", ")))
 	}
 	return nil
 }
@@ -971,7 +988,7 @@ func (p *decoder) font() (packet.Font, error) {
 		return err
 	})
 	if err == nil && file == "" {
-		err = p.fail(diag.PlanType, "font requires a file member.")
+		err = p.fail(diag.PlanType, diag.PlanFontFileMissing())
 	}
 	return packet.Font{Path: file}, err
 }
@@ -981,19 +998,19 @@ func (p *decoder) number() (float64, error) {
 	err := p.scalar(&n)
 	var semantic *json.SemanticError
 	if errors.As(err, &semantic) && semantic.JSONKind == '0' {
-		return 0, p.fail(diag.PlanValue, "Number is outside the supported finite range.")
+		return 0, p.fail(diag.PlanValue, diag.PlanNumberRange())
 	}
 	return n, err
 }
 
-func charge(entries, generated *int, count int) string {
+func charge(entries, generated *int, count int) (bool, diag.Explanation) {
 	*entries++
 	if *entries > packet.MaxEntries {
-		return "Plan exceeds 100000 authored items."
+		return true, diag.PlanItemCountLimit()
 	}
 	*generated += count
 	if *generated > packet.MaxGeneratedPages {
-		return "Plan generates more than 100000 pages before contents and padding."
+		return true, diag.PlanGeneratedBeforeContentsLimit()
 	}
-	return ""
+	return false, diag.Explanation{}
 }

@@ -22,8 +22,8 @@ func TestDestinationPolicyUsesKnowledgeAndObservedIdentity(t *testing.T) {
 		{OutputDestination, true, false, diag.OutputExists, "--overwrite"},
 	} {
 		ds := CheckDestination(DestinationFacts{Path: "destination", Role: tc.role, Exists: true, Regular: true, InputsKnown: tc.known, Overwrite: tc.overwrite})
-		if len(ds) != 1 || ds[0].Code != tc.want || !strings.Contains(ds[0].Message, tc.remedy) ||
-			(strings.Contains(ds[0].Message, "--overwrite") && tc.remedy != "--overwrite") {
+		if len(ds) != 1 || ds[0].Code != tc.want || !strings.Contains(ds[0].Remedy, tc.remedy) ||
+			(strings.Contains(ds[0].Remedy, "--overwrite") && tc.remedy != "--overwrite") {
 			t.Fatalf("replacement rule: %+v", ds)
 		}
 	}

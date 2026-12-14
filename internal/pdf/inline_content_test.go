@@ -5,7 +5,6 @@ package pdf
 
 import (
 	"bytes"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,13 +56,13 @@ func TestExactInlineImageCompositionMatchesExternalizedControl(t *testing.T) {
 	if err := doc.WriteFile(input); err != nil {
 		t.Fatal(err)
 	}
-	if text, err := exec.CommandContext(t.Context(), tools.QPDF, "--externalize-inline-images", "--ii-min-bytes=0", input, control).CombinedOutput(); err != nil {
+	if text, err := tools.Combined(t.Context(), tools.QPDF, "--externalize-inline-images", "--ii-min-bytes=0", input, control); err != nil {
 		t.Fatalf("externalize control: %v, %s", err, text)
 	}
 	output, _ := selectedPacket(t, doc, []packet.Item{&packet.SourceItem{Ref: "inline", Path: input}}, nil)
 	raster := func(path string) []byte {
 		t.Helper()
-		data, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-r", "72", "-singlefile", path).Output()
+		data, err := tools.Output(t.Context(), tools.PDFToPPM, "-r", "72", "-singlefile", path)
 		if err != nil {
 			t.Fatal(err)
 		}

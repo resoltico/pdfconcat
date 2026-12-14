@@ -6,7 +6,6 @@ package app_test
 import (
 	"encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,7 +52,7 @@ func TestIntegratedDocumentFeatures(t *testing.T) {
 	if err = tools.Check(path); err != nil {
 		t.Fatal(err)
 	}
-	text, err := exec.CommandContext(t.Context(), tools.PDFToText, "-raw", path, "-").Output()
+	text, err := tools.Output(t.Context(), tools.PDFToText, "-raw", path, "-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +61,7 @@ func TestIntegratedDocumentFeatures(t *testing.T) {
 			t.Fatalf("missing %q in %q", want, text)
 		}
 	}
-	raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", path).Output()
+	raw, err := tools.Output(t.Context(), tools.QPDF, "--json", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +80,7 @@ func TestIntegratedDocumentFeatures(t *testing.T) {
 	if r.Status != "ok" {
 		t.Fatal(r.Diagnostics)
 	}
-	raw, err = exec.CommandContext(t.Context(), tools.QPDF, "--json", filepath.Join(dir, "discard.pdf")).Output()
+	raw, err = tools.Output(t.Context(), tools.QPDF, "--json", filepath.Join(dir, "discard.pdf"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,3 +1,6 @@
+//go:build pdfcpu_network
+// +build pdfcpu_network
+
 /*
 	Copyright 2026 The pdfcpu Authors.
 

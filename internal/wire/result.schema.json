@@ -32,7 +32,7 @@
       ],
       "properties": {
         "format_version": {
-          "const": 11
+          "const": 12
         },
         "command": {
           "enum": [
@@ -350,7 +350,7 @@
       ],
       "properties": {
         "format_version": {
-          "const": 11
+          "const": 12
         },
         "command": {
           "const": "version"
@@ -527,6 +527,25 @@
         }
       }
     },
+    "ranges": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          }
+        ],
+        "items": false,
+        "minItems": 2
+      }
+    },
     "diagnostic": {
       "type": "object",
       "additionalProperties": false,
@@ -534,7 +553,8 @@
         "severity",
         "code",
         "message",
-        "items_omitted"
+        "items_omitted",
+        "occurrences"
       ],
       "properties": {
         "severity": {
@@ -550,6 +570,10 @@
         "message": {
           "type": "string"
         },
+        "remedy": {
+          "description": "What the reader can do about this finding, when the catalog gives a remedy.",
+          "type": "string"
+        },
         "file": {
           "type": "string"
         },
@@ -562,6 +586,19 @@
         "items_omitted": {
           "type": "integer",
           "minimum": 0
+        },
+        "occurrences": {
+          "description": "Findings this entry represents: 1 in a full report; in a summary, the occurrences grouped by code, file and identity kind.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "pdf_pages": {
+          "description": "Inclusive ranges of original source pages of a grouped finding's occurrences.",
+          "$ref": "#/$defs/ranges"
+        },
+        "pdf_objects": {
+          "description": "Inclusive ranges of original source objects of a grouped finding's occurrences.",
+          "$ref": "#/$defs/ranges"
         },
         "location": {
           "$ref": "#/$defs/location"

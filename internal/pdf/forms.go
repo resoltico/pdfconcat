@@ -87,7 +87,7 @@ func formFieldTree(c context.Context, s *model.Context, form types.Dict) ([]*for
 			return nil, nil
 		}
 		if depth > 64 {
-			return nil, site.wrap(refuse(diag.SourceUnsupported, diag.FormFieldTreeExceedsTheSupportedDepthOf()))
+			return nil, site.wrap(refuse(diag.SourceUnsupported, diag.FormFieldTreeTooDeep()))
 		}
 		list, err := s.DereferenceArray(raw)
 		if err != nil {
@@ -102,18 +102,18 @@ func formFieldTree(c context.Context, s *model.Context, form types.Dict) ([]*for
 			ref, indirect := item.(types.IndirectRef)
 			if indirect {
 				if !liveReference(s, ref) {
-					return nil, at.wrap(refuse(diag.SourceInvalid, diag.AFormFieldReferenceIsMissingFreeOrHasThe()))
+					return nil, at.wrap(refuse(diag.SourceInvalid, diag.FormFieldReferenceUndefined()))
 				}
 			}
 			d, err := s.DereferenceDict(item)
 			if err != nil || d == nil {
-				return nil, at.wrap(refuse(diag.SourceInvalid, diag.FormFieldMemberRequiresDictionary()))
+				return nil, at.wrap(refuse(diag.SourceInvalid, diag.FormFieldNotDictionary()))
 			}
 			member := at
 			at = at.anchor(item, origins)
 			id := dictionaryIdentity(d)
 			if seen[id] {
-				return nil, at.wrap(refuse(diag.SourceInvalid, diag.FormFieldTreeRepeatsANode()))
+				return nil, at.wrap(refuse(diag.SourceInvalid, diag.FormFieldTreeRepeated()))
 			}
 			seen[id] = true
 			kind, err := nameValue(s, d["FT"])
@@ -183,7 +183,7 @@ func observeSourceXFA(c context.Context, s *model.Context, pages []pageRef, root
 		}
 	}
 	if ref, ok := form["Fields"].(types.IndirectRef); ok && !liveReference(s, ref) {
-		return sourceSite{}, site.key("Fields").wrap(refuse(diag.SourceInvalid, diag.AFormFieldReferenceIsMissingFreeOrHasThe()))
+		return sourceSite{}, site.key("Fields").wrap(refuse(diag.SourceInvalid, diag.FormFieldReferenceUndefined()))
 	}
 	usable, err := hasUsableStaticWidget(c, s, pages, roots)
 	if err != nil {
@@ -205,7 +205,7 @@ func checkXFAReference(s *model.Context, raw types.Object, site sourceSite) erro
 
 func formSlotValue(s *model.Context, raw types.Object, site sourceSite) (types.Object, error) {
 	if ref, ok := raw.(types.IndirectRef); ok && !liveReference(s, ref) {
-		return nil, site.wrap(refuse(diag.SourceInvalid, diag.AFormFieldReferenceIsMissingFreeOrHasThe()))
+		return nil, site.wrap(refuse(diag.SourceInvalid, diag.FormFieldReferenceUndefined()))
 	}
 	value, err := s.Dereference(raw)
 	return value, site.wrap(err)
@@ -430,11 +430,11 @@ func resourceIdentity(c context.Context, s *model.Context, root types.Object) (s
 			return digest{}, err
 		}
 		if depth > 64 {
-			return digest{}, refuse(diag.SourceFormUnsupported, diag.FormDefaultResourcesAreNestedTooDeeplyForCompatibilityComparison())
+			return digest{}, refuse(diag.SourceFormUnsupported, diag.FormDefaultResourcesTooDeep())
 		}
 		if ref, ok := o.(types.IndirectRef); ok {
 			if active[ref] {
-				return digest{}, refuse(diag.SourceFormUnsupported, diag.CyclicFormDefaultResourcesAreUnsupportedForCompatibilityComparison())
+				return digest{}, refuse(diag.SourceFormUnsupported, diag.FormDefaultResourcesCyclic())
 			}
 			if sum, ok := memo[ref]; ok {
 				return sum, nil

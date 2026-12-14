@@ -12,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
@@ -89,12 +90,12 @@ func diagnostic(err error, fallback diag.Code) diag.Diagnostic {
 		d = policy.finding
 	}
 	if policy == nil && code == diag.SourceInvalid {
-		diag.ApplyExplanation(&d, diag.ThePDFCouldNotBeParsedOrValidatedObtainA())
+		diag.ApplyExplanation(&d, diag.SourceUnparsable())
 		d.Identity = diag.FindingIdentity{}
 		d.Detail = strings.ToValidUTF8(err.Error(), "�")
 	}
 	if policy == nil && code == diag.SourceProcessingFailed {
-		diag.ApplyExplanation(&d, diag.ThePDFBackendFailedUnexpectedly())
+		diag.ApplyExplanation(&d, diag.BackendFailed())
 		d.Identity = diag.FindingIdentity{}
 		d.Detail = strings.ToValidUTF8(err.Error(), "�")
 	}
@@ -108,8 +109,8 @@ func diagnostic(err error, fallback diag.Code) diag.Diagnostic {
 		d.PDFLocation = &diag.PDFLocation{Object: attributed.ObjectNumber()}
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		interrupted := diag.Report(diag.Interrupted, diag.TheOperationWasInterrupted())
-		d.Code, d.Severity, d.Message, d.Identity = interrupted.Code, interrupted.Severity, interrupted.Message, interrupted.Identity
+		interrupted := diag.Report(diag.Interrupted, diag.InterruptedFailure(""))
+		d.Code, d.Severity, d.Message, d.Remedy, d.Identity = interrupted.Code, interrupted.Severity, interrupted.Message, interrupted.Remedy, interrupted.Identity
 	}
 	return d
 }
@@ -125,10 +126,47 @@ type SourcePolicies struct {
 	Signatures      packet.SignaturePolicy
 }
 
-func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePolicies) (s *model.Context, origins sourceOrigins, ds []diag.Diagnostic, err error) {
+// readSourceReader treats a key the declared version predates as evidence that
+// the source really is a later version, not as damage. Validation can leave a
+// partly validated context behind, so each retry reads the source afresh at
+// the required version. Versions strictly rise and are bounded by the newest
+// one the validator knows. Policy follows the error type, never its text. One
+// warning names the final version and the key that required it.
+func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePolicies) (*model.Context, sourceOrigins, []diag.Diagnostic, error) {
+	var minimum *model.Version
+	var raised *diag.Diagnostic
+	declared := ""
+	for {
+		s, origins, ds, err := readSourceAt(c, reader, policies, minimum)
+		var version *model.VersionRequirementError
+		if !errors.As(err, &version) || s == nil || s.XRefTable == nil || version.RequiredVersion <= s.XRefTable.Version() || version.RequiredVersion > model.V20 {
+			if raised != nil {
+				ds = append([]diag.Diagnostic{*raised}, ds...)
+			}
+			return s, origins, ds, err
+		}
+		if declared == "" {
+			declared = s.XRefTable.Version().String()
+		}
+		if _, seekErr := reader.Seek(0, io.SeekStart); seekErr != nil {
+			return s, origins, ds, seekErr
+		}
+		required := version.RequiredVersion
+		minimum = &required
+		d := diag.Report(diag.SourceVersionRaised, diag.SourceVersionRaisedTo(declared, required.String()))
+		d.Detail = strings.ToValidUTF8(version.Element, "�")
+		var attributed *model.ValidationError
+		if errors.As(err, &attributed) && attributed.ObjectNumber() > 0 {
+			d.PDFLocation = &diag.PDFLocation{Object: attributed.ObjectNumber()}
+		}
+		raised = &d
+	}
+}
+
+func readSourceAt(c context.Context, reader io.ReadSeeker, policies SourcePolicies, minimum *model.Version) (s *model.Context, origins sourceOrigins, ds []diag.Diagnostic, err error) {
 	defer func() {
 		if value := recover(); value != nil {
-			err = pdfFailure(diag.SourceProcessingFailed, diag.ThePDFBackendFailedUnexpectedly(), fmt.Errorf("%v", value))
+			err = pdfFailure(diag.SourceProcessingFailed, diag.BackendFailed(), fmt.Errorf("%v", value))
 		}
 	}()
 	// pdfcpu v0.16.4 scans the whole file, including displaced headers.
@@ -144,7 +182,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 			break
 		}
 		if errors.Is(readErr, io.EOF) {
-			return nil, origins, nil, refuse(diag.SourceNotPDF, diag.TheSourceIsNotAPDFNoRecognizablePDFHeader())
+			return nil, origins, nil, refuse(diag.SourceNotPDF, diag.NotPDFSource())
 		}
 		if readErr != nil {
 			return nil, origins, nil, readErr
@@ -156,7 +194,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	}
 	conf, err := configuration()
 	if err != nil {
-		return s, origins, ds, pdfFailure(diag.SourceProcessingFailed, diag.ThePDFBackendCouldNotBeInitialized(), err)
+		return s, origins, ds, pdfFailure(diag.SourceProcessingFailed, diag.BackendInitializationFailed(), err)
 	}
 	conf.ValidationMode = model.ValidationStrict
 	conf.AllowRedundantExtGStateType = true
@@ -168,10 +206,13 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	}
 	s, nulls, err := readPDFContextWithNulls(c, reader, conf)
 	if errors.Is(err, pdfcpu.ErrEncrypted) || errors.Is(err, pdfcpu.ErrWrongPassword) || errors.Is(err, pdfcpu.ErrUnsupportedEncryptionFeature) || s != nil && s.Encrypt != nil {
-		return s, origins, ds, refuse(diag.SourceEncrypted, diag.EncryptedSourcesAreUnsupportedIncludingPDFsThatOpenWithoutA())
+		return s, origins, ds, refuse(diag.SourceEncrypted, diag.EncryptedSource())
 	}
 	if err != nil {
 		return s, origins, ds, err
+	}
+	if minimum != nil {
+		s.RootVersion = minimum
 	}
 	if err := checkDiscardedTrailerInfoReferences(c, s); err != nil {
 		return s, origins, ds, err
@@ -196,6 +237,9 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		return s, origins, ds, e
 	}
 	s.PageCount = len(pages)
+	if e := normalizeEmptyDrawingStreams(c, s, pages); e != nil {
+		return s, origins, ds, e
+	}
 	originalContent, e := observePageContent(c, s, pages)
 	if e != nil {
 		return s, origins, ds, e
@@ -264,7 +308,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 	findings, e := admitSourceStructure(c, s, policies.Structure, nulls)
 	ds = append(ds, findings...)
 	if e != nil {
-		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.TheDeclaredSourceStructureCannotBePreservedUseStructureDiscard(), e)
+		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.StructureNotPreservable(), e)
 	}
 	for _, reference := range s.Read.DiscardedZeroOffsetReferences {
 		entry := reference.Entry
@@ -320,7 +364,12 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 				continue
 			}
 		}
-		d := diag.Report(diag.SourceViewerSettingsRemoved, diag.SourceViewerSettingsAreOmittedFromComposedOutput())
+		// Removing a value that only restates the PDF default changes nothing
+		// a viewer shows, so it is not worth a warning.
+		if viewerDefault(s, key, raw) {
+			continue
+		}
+		d := diag.Report(diag.SourceViewerSettingsRemoved, diag.ViewerSettingsOmitted())
 		d.PDFLocation = &diag.PDFLocation{Object: s.Root.ObjectNumber.Value(), Path: "Catalog." + key}
 		ds = append(ds, d)
 	}
@@ -345,7 +394,7 @@ func readSourceReader(c context.Context, reader io.ReadSeeker, policies SourcePo
 		return s, origins, ds, repair
 	}
 	if err = validateStructure(c, s); err != nil {
-		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.TheSourceStructureIsMalformedOrUnsupported(), err)
+		return s, origins, ds, pdfFailure(diag.SourceInvalid, diag.StructureMalformed(), err)
 	}
 	if err = validateObservedEncoding(c, s, observed); err != nil {
 		return s, origins, ds, err
@@ -431,7 +480,7 @@ func checkDocument(c context.Context, s *model.Context, pages []pageRef) error {
 				return e
 			}
 			if resourceType == types.Name("Annot") || resourceFieldType != nil {
-				return refuse(diag.SourceUnsupported, diag.AResourceDictionarySharedWithAnAnnotationOrFieldIs())
+				return refuse(diag.SourceUnsupported, diag.ResourceDictionarySharedWithAnnotation())
 			}
 		}
 		subtype, e := nameValue(s, d["Subtype"])
@@ -441,13 +490,13 @@ func checkDocument(c context.Context, s *model.Context, pages []pageRef) error {
 		if subtype == types.Name("Widget") {
 			rect, e := s.DereferenceArray(d["Rect"])
 			if e != nil || len(rect) != 4 {
-				return refuse(diag.SourceInvalid, diag.WidgetRectMustContainFourCoordinates())
+				return refuse(diag.SourceInvalid, diag.WidgetRectCoordinates())
 			}
 		}
 		for key := range d {
 			decoded, e := types.DecodeName(key)
 			if e == nil && decoded != key {
-				return refuse(diag.SourceUnsupported, diag.UnsupportedLiteralHashDictionaryKeyQUpstreamWouldChangeIts(key))
+				return refuse(diag.SourceUnsupported, diag.DictionaryKeyHashEscape(key))
 			}
 		}
 		return nil
@@ -463,7 +512,7 @@ func checkDocument(c context.Context, s *model.Context, pages []pageRef) error {
 		return e
 	}
 	if rendering == types.Boolean(true) {
-		return refuse(diag.SourceDynamicForm, diag.TheSourceRequestsDynamicRenderingWhoseGeneratedAppearanceCompositionCannot())
+		return refuse(diag.SourceDynamicForm, diag.DynamicRendering())
 	}
 	if _, err := fields(c, s); err != nil {
 		return err
@@ -486,7 +535,7 @@ type pageRef struct {
 // rawPages rejects content-replacing tree repair before pdfcpu validation runs.
 func rawPages(c context.Context, s *model.Context) ([]pageRef, error) {
 	if s.Root == nil || !liveReference(s, *s.Root) {
-		return nil, sourceSite{path: "Trailer.Root"}.wrap(refuse(diag.SourceDamaged, diag.APageTreeReferenceIsMissingFreeOrHasThe()))
+		return nil, sourceSite{path: "Trailer.Root"}.wrap(refuse(diag.SourceDamaged, diag.PageTreeReferenceUndefined()))
 	}
 	catalog, err := s.Catalog()
 	if err != nil {
@@ -501,19 +550,19 @@ func rawPages(c context.Context, s *model.Context) ([]pageRef, error) {
 			return 0, err
 		}
 		if depth > 64 {
-			return 0, refuse(diag.SourceUnsupported, diag.PageTreeExceedsTheSupportedDepthOf())
+			return 0, refuse(diag.SourceUnsupported, diag.PageTreeTooDeep())
 		}
 		ref, indirect := o.(types.IndirectRef)
 		if !indirect || visited[ref] {
-			return 0, refuse(diag.SourceDamaged, diag.PageTreeContainsADirectRepeatedOrCyclicNode())
+			return 0, refuse(diag.SourceDamaged, diag.PageTreeNodeRepeated())
 		}
 		if !liveReference(s, ref) {
-			return 0, refuse(diag.SourceDamaged, diag.APageTreeReferenceIsMissingFreeOrHasThe())
+			return 0, refuse(diag.SourceDamaged, diag.PageTreeReferenceUndefined())
 		}
 		visited[ref] = true
 		d, err := s.DereferenceDict(o)
 		if err != nil || len(d) == 0 {
-			return 0, refuse(diag.SourceDamaged, diag.PageTreeObjectSIsMissingOrEmpty(fmt.Sprint(ref)))
+			return 0, refuse(diag.SourceDamaged, diag.PageTreeObjectMissing(fmt.Sprint(ref)))
 		}
 		typ, err := s.Dereference(d["Type"])
 		if err != nil {
@@ -526,7 +575,7 @@ func rawPages(c context.Context, s *model.Context) ([]pageRef, error) {
 				return 0, err
 			}
 			if kids != nil {
-				return 0, refuse(diag.SourceDamaged, diag.APageHasNonNullKidsReadersMayDropIts())
+				return 0, refuse(diag.SourceDamaged, diag.PageWithKids())
 			}
 			pages = append(pages, pageRef{ref: ref, dict: d, parent: parent})
 			return 1, nil
@@ -534,7 +583,7 @@ func rawPages(c context.Context, s *model.Context) ([]pageRef, error) {
 			node := &pageTreeNode{ref: ref, dict: d, parent: parent}
 			kids, err := s.DereferenceArray(d["Kids"])
 			if err != nil || len(kids) == 0 {
-				return 0, refuse(diag.SourceDamaged, diag.PagesRequiresNonemptyKids())
+				return 0, refuse(diag.SourceDamaged, diag.PagesWithoutKids())
 			}
 			count := 0
 			for _, kid := range kids {
@@ -546,11 +595,11 @@ func rawPages(c context.Context, s *model.Context) ([]pageRef, error) {
 			}
 			v, err := s.Dereference(d["Count"])
 			if err != nil || v != types.Integer(count) {
-				return 0, refuse(diag.SourceDamaged, diag.PageTreeCountDisagreesWithDLeaves(int64(count)))
+				return 0, refuse(diag.SourceDamaged, diag.PageTreeCountMismatch(int64(count)))
 			}
 			return count, nil
 		default:
-			return 0, refuse(diag.SourceDamaged, diag.PageTreeNodeSHasNoSupportedType(fmt.Sprint(ref)))
+			return 0, refuse(diag.SourceDamaged, diag.PageTreeNodeType(fmt.Sprint(ref)))
 		}
 	}
 	_, err = walk(catalog["Pages"], 0, nil)
@@ -601,7 +650,7 @@ func observe(c context.Context, s *model.Context, origins sourceOrigins, policy 
 	var ds []diag.Diagnostic
 	base := catalogSite(s)
 	add := func(code diag.Code, message diag.Explanation, site sourceSite) {
-		ds = append(ds, sourceWarning(code, message, diag.TheOriginalSourceEntryIsOmittedByOutputPolicy(), site))
+		ds = append(ds, sourceWarning(code, message, diag.SourceEntryOmitted(), site))
 	}
 
 	for _, entry := range []struct {
@@ -609,7 +658,7 @@ func observe(c context.Context, s *model.Context, origins sourceOrigins, policy 
 		code diag.Code
 	}{{"PageLabels", diag.SourcePageLabelsRemoved}, {"OutputIntents", diag.SourceOutputIntentsRemoved}, {"OpenAction", diag.SourceDocumentActionsRemoved}, {"AA", diag.SourceDocumentActionsRemoved}, {"AF", diag.SourceAttachmentsRemoved}} {
 		if catalog[entry.key] != nil {
-			add(entry.code, diag.SWillBeRemovedFromTheOutputCatalog(entry.key), origins.catalogEntry(entry.key, base.key(entry.key)))
+			add(entry.code, diag.CatalogEntryRemoved(entry.key), origins.catalogEntry(entry.key, base.key(entry.key)))
 		}
 	}
 	names, err := s.DereferenceDict(catalog["Names"])
@@ -617,17 +666,17 @@ func observe(c context.Context, s *model.Context, origins sourceOrigins, policy 
 		return facts, ds, err
 	}
 	if names["JavaScript"] != nil {
-		add(diag.SourceDocumentActionsRemoved, diag.DocumentJavaScriptWillBeRemoved(), origins.catalogEntry("Names.JavaScript", base.key("Names").anchor(catalog["Names"], origins).key("JavaScript")))
+		add(diag.SourceDocumentActionsRemoved, diag.DocumentJavaScriptRemoved(), origins.catalogEntry("Names.JavaScript", base.key("Names").anchor(catalog["Names"], origins).key("JavaScript")))
 	}
 	if names["EmbeddedFiles"] != nil {
-		add(diag.SourceAttachmentsRemoved, diag.EmbeddedFileIndexesWillBeRemoved(), origins.catalogEntry("Names.EmbeddedFiles", base.key("Names").anchor(catalog["Names"], origins).key("EmbeddedFiles")))
+		add(diag.SourceAttachmentsRemoved, diag.EmbeddedFileIndexesRemoved(), origins.catalogEntry("Names.EmbeddedFiles", base.key("Names").anchor(catalog["Names"], origins).key("EmbeddedFiles")))
 	}
 	form, err := s.DereferenceDict(catalog["AcroForm"])
 	if err != nil {
 		return facts, ds, err
 	}
 	if origins.xfa != (sourceSite{}) {
-		add(diag.SourceXfaRemoved, diag.XFAWillBeRemovedStaticFieldsRemain(), origins.xfa)
+		add(diag.SourceXfaRemoved, diag.XFARemoved(), origins.xfa)
 	}
 	rendering, err := s.Dereference(form["NeedAppearances"])
 	if err != nil {
@@ -644,7 +693,7 @@ func observe(c context.Context, s *model.Context, origins sourceOrigins, policy 
 	}
 	if facts.NeedAppearances && facts.HasFields {
 		site := origins.catalogEntry("AcroForm.NeedAppearances", base.key("AcroForm").anchor(catalog["AcroForm"], origins).key("NeedAppearances"))
-		ds = append(ds, sourceWarning(diag.FormAppearanceRegenerationRequested, diag.TheSourceRequestsViewerRegeneratedFieldAppearances(), diag.TheOriginalNeedAppearancesRequestIsRetainedAsAViewerRequest(), site))
+		ds = append(ds, sourceWarning(diag.FormAppearanceRegenerationRequested, diag.FieldAppearancesRegenerated(), diag.NeedAppearancesRetained(), site))
 	}
 	if facts.HasFields {
 		signature := types.Dict{"DR": form["DR"], "DA": form["DA"], "Q": form["Q"]}
@@ -693,7 +742,7 @@ func observe(c context.Context, s *model.Context, origins sourceOrigins, policy 
 		}
 		if d.page < 1 {
 			for _, site := range sites {
-				ds = append(ds, sourceWarning(diag.DestinationsDropped, diag.ADestinationOutsideItsSourceDocumentWillBeOmitted(), diag.DestinationDefinitionQHasNoPageTargetInTheOriginal(name), site))
+				ds = append(ds, sourceWarning(diag.DestinationsDropped, diag.ForeignDestinationOmitted(), diag.DestinationWithoutPageTarget(name), site))
 			}
 			continue
 		}
@@ -726,6 +775,65 @@ func generation(e *model.XRefTableEntry) int {
 
 // liveReference checks identity before dereferencing: the backend's low-level
 // dereference API can resolve an object number despite a generation mismatch.
+// viewerDefaults are the ISO 32000 default values of catalog viewer
+// directives and viewer preferences. A preference without a fixed default,
+// such as Duplex or NumCopies, always differs.
+var viewerDefaults = map[string]string{
+	"PageLayout":            "SinglePage",
+	"PageMode":              "UseNone",
+	"HideToolbar":           "false",
+	"HideMenubar":           "false",
+	"HideWindowUI":          "false",
+	"FitWindow":             "false",
+	"CenterWindow":          "false",
+	"DisplayDocTitle":       "false",
+	"NonFullScreenPageMode": "UseNone",
+	"Direction":             "L2R",
+	"ViewArea":              "CropBox",
+	"ViewClip":              "CropBox",
+	"PrintArea":             "CropBox",
+	"PrintClip":             "CropBox",
+	"PrintScaling":          "AppDefault",
+}
+
+// viewerDefault reports whether a viewer directive restates the default.
+// Unreadable or unexpected values are not defaults.
+func viewerDefault(s *model.Context, key string, raw types.Object) bool {
+	value, err := s.Dereference(raw)
+	if err != nil {
+		return false
+	}
+	if key != "ViewerPreferences" {
+		return scalarDefault(key, value)
+	}
+	preferences, ok := value.(types.Dict)
+	if !ok {
+		return false
+	}
+	for name, entry := range preferences {
+		entry, err := s.Dereference(entry)
+		if err != nil || !scalarDefault(name, entry) {
+			return false
+		}
+	}
+	return true
+}
+
+func scalarDefault(key string, value types.Object) bool {
+	want, ok := viewerDefaults[key]
+	if !ok {
+		return false
+	}
+	switch v := value.(type) {
+	case types.Name:
+		return v.Value() == want
+	case types.Boolean:
+		return strconv.FormatBool(v.Value()) == want
+	default:
+		return false
+	}
+}
+
 func liveReference(s *model.Context, ref types.IndirectRef) bool {
 	e := s.Table[ref.ObjectNumber.Value()]
 	return e != nil && !e.Free && generation(e) == ref.GenerationNumber.Value()

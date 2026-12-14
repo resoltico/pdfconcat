@@ -10,7 +10,6 @@ import (
 	_ "image/png"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -72,7 +71,7 @@ func footerRaster(t *testing.T, path string) image.Image {
 	t.Helper()
 	tools := oracle.RequireTools(t)
 	prefix := filepath.Join(t.TempDir(), "page")
-	out, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-cropbox", "-singlefile", "-r", "144", "-png", path, prefix).CombinedOutput()
+	out, err := tools.Combined(t.Context(), tools.PDFToPPM, "-cropbox", "-singlefile", "-r", "144", "-png", path, prefix)
 	if err != nil {
 		t.Fatalf("raster: %v %s", err, out)
 	}
@@ -202,7 +201,7 @@ func TestPhysicalFootersPreserveSourceAndPostFitGeometryStreamsAndPixels(t *test
 					if err = tools.Check(output); err != nil {
 						t.Fatal(err)
 					}
-					extracted, err := exec.CommandContext(t.Context(), tools.PDFToText, "-raw", output, "-").Output()
+					extracted, err := tools.Output(t.Context(), tools.PDFToText, "-raw", output, "-")
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -369,7 +368,7 @@ func TestFooterNumbersAllPhysicalPagesExceptPadding(t *testing.T) {
 	if err = tools.Check(path); err != nil {
 		t.Fatal(err)
 	}
-	text, err := exec.CommandContext(t.Context(), tools.PDFToText, "-raw", path, "-").Output()
+	text, err := tools.Output(t.Context(), tools.PDFToText, "-raw", path, "-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +459,7 @@ func TestFooterOverflowAdviceRetainsPartContextAcrossPhysicalViews(t *testing.T)
 				t.Fatal("lower logical overflow was accepted")
 			}
 			d := Diagnostic(err)
-			if d.Code != diag.TextOverflow || !strings.Contains(d.Message, "Increase page_numbers.margin") || !reflect.DeepEqual(d.Items, []string{"/items/1", "/page_numbers"}) || d.File != layout.Parts[0].Source {
+			if d.Code != diag.TextOverflow || !strings.Contains(d.Remedy, "Increase page_numbers.margin") || !reflect.DeepEqual(d.Items, []string{"/items/1", "/page_numbers"}) || d.File != layout.Parts[0].Source {
 				t.Fatalf("physical footer advice/context: %+v", d)
 			}
 		})
@@ -530,7 +529,7 @@ func TestPhysicalPageNumberContrastsWithLightAndDarkArtwork(t *testing.T) {
 			if marked < 4 {
 				t.Fatalf("number has insufficient visible pixels against %s artwork: %d", color.name, marked)
 			}
-			raw, err := exec.CommandContext(t.Context(), tools.PDFToText, path, "-").Output()
+			raw, err := tools.Output(t.Context(), tools.PDFToText, path, "-")
 			if err != nil || strings.TrimSpace(string(raw)) != "1" {
 				t.Fatalf("number did not extract exactly once: %q, %v", raw, err)
 			}

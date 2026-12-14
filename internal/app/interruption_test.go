@@ -43,7 +43,7 @@ func TestInterruptionSentencesAcrossApplicationStages(t *testing.T) {
 					continue
 				}
 				found = true
-				want := "The operation was interrupted: " + ctx.Err().Error() + "."
+				want := "The operation was interrupted."
 				if d.Message != want || d.Detail != ctx.Err().Error() || strings.Contains(d.Message, "input path") || strings.Contains(d.Message, "PDF processing") {
 					t.Fatalf("wrong cancellation explanation: %+v", d)
 				}

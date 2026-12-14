@@ -308,7 +308,7 @@ func TestSignatureEvidenceContractRevocationSourceFailuresAreUnknown(t *testing.
 				cert.CRLDistributionPoints = []string{"%"}
 				conf.PreferredCertRevocationChecker = model.CRL
 			},
-			want: "CRL: fetch %",
+			want: onlineRevocationProblem("CRL: fetch %"),
 		},
 	}
 

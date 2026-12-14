@@ -55,7 +55,7 @@ func TestResolvedNumberingEligibilityAndOverflow(t *testing.T) {
 		if tc.mode == NumberConsecutive {
 			offending = "physical page 4"
 		}
-		if !strings.Contains(ds[0].Message, offending) || !strings.Contains(ds[0].Message, "at most "+strconv.FormatInt(MaxPageIndex-tc.offset, 10)) {
+		if !strings.Contains(ds[0].Message, offending) || !strings.Contains(ds[0].Remedy, "at most "+strconv.FormatInt(MaxPageIndex-tc.offset, 10)) {
 			t.Fatal(ds)
 		}
 	}

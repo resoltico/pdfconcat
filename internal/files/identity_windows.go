@@ -3,8 +3,4 @@
 
 package files
 
-import "golang.org/x/sys/windows"
-
-const errNotDirectory = windows.ERROR_DIRECTORY
-
 func directoryMayUseDOSNames(string) bool { return true }

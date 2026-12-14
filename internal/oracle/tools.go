@@ -4,8 +4,6 @@
 package oracle
 
 import (
-	"bytes"
-	"context"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -14,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -34,8 +33,27 @@ var errQPDFVersion = errors.New("unsupported qpdf version")
 //go:embed qpdf.version
 var qpdfMinimumVersion string
 
-// FindTools locates the QA tools and checks the qpdf prerequisite.
+// FindTools locates the QA tools and checks the qpdf prerequisite. Tests
+// call it through RequireTools in nearly every helper, so the lookup and the
+// qpdf version spawn happen once for each PATH and RequireToolsEnv setting.
 func FindTools() (Tools, error) {
+	key := os.Getenv("PATH") + "\x00" + os.Getenv(RequireToolsEnv)
+	finding.Lock()
+	find, ok := found[key]
+	if !ok {
+		find = sync.OnceValues(findTools)
+		found[key] = find
+	}
+	finding.Unlock()
+	return find()
+}
+
+var (
+	finding sync.Mutex
+	found   = map[string]func() (Tools, error){} // by PATH and RequireToolsEnv
+)
+
+func findTools() (Tools, error) {
 	var tools Tools
 
 	for name, target := range map[string]*string{
@@ -49,7 +67,7 @@ func FindTools() (Tools, error) {
 		*target = path
 	}
 
-	stdout, stderr, err := run(tools.QPDF, "--version")
+	stdout, stderr, err := tools.run(tools.QPDF, "--version")
 	if err != nil {
 		return Tools{}, fmt.Errorf("qpdf --version: %w: %s", err, strings.TrimSpace(stderr))
 	}
@@ -127,25 +145,10 @@ func lookPath(name string) (string, error) {
 	return "", fmt.Errorf("look up %s: %w", name, err)
 }
 
-// run executes a tool and returns its standard output and standard error. The oracle is test
-// infrastructure without a caller-supplied context, so the process is not cancelable.
-func run(program string, args ...string) (string, string, error) {
-	command := exec.CommandContext(context.Background(), program, args...)
-
-	var out, errOut bytes.Buffer
-
-	command.Stdout = &out
-	command.Stderr = &errOut
-
-	err := command.Run()
-
-	return out.String(), errOut.String(), err
-}
-
 // Check runs qpdf's structural check on path. It fails when qpdf does, and when it succeeds but reports a
 // warning, which for a generated fixture or an assembled output is also a defect.
 func (t Tools) Check(path string) error {
-	stdout, stderr, err := run(t.QPDF, "--check", path)
+	stdout, stderr, err := t.run(t.QPDF, "--check", path)
 	diagnostics := strings.TrimSpace(stdout + stderr)
 
 	if err != nil {
@@ -163,7 +166,7 @@ func (t Tools) Check(path string) error {
 func (t Tools) Encrypt(path, userPassword string) error {
 	encrypted := path + ".encrypted"
 
-	_, stderr, err := run(t.QPDF, path, "--encrypt", userPassword, "owner-secret", "256", "--", encrypted)
+	_, stderr, err := t.run(t.QPDF, path, "--encrypt", userPassword, "owner-secret", "256", "--", encrypted)
 	if err != nil {
 		return fmt.Errorf("qpdf encrypt: %w: %s", err, stderr)
 	}
@@ -187,7 +190,7 @@ func exitCode(err error) int {
 // CheckLinks asks Poppler to resolve destination byte strings while converting
 // links. Decoded qpdf JSON alone cannot distinguish their original encodings.
 func (t Tools) CheckLinks(path string) error {
-	_, stderr, err := run(t.PDFToHTML, "-i", "-stdout", path)
+	_, stderr, err := t.run(t.PDFToHTML, "-i", "-stdout", path)
 	if err != nil {
 		return fmt.Errorf("pdftohtml links: %w: %s", err, stderr)
 	}

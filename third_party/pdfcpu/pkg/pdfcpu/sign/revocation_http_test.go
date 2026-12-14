@@ -1,3 +1,6 @@
+//go:build pdfcpu_network
+// +build pdfcpu_network
+
 /*
 Copyright 2026 The pdfcpu Authors.
 
@@ -222,5 +225,105 @@ func TestRevocationDialContextBlocksSharedDNS(t *testing.T) {
 	)
 	if _, err := dialContext(t.Context(), "tcp", "crl.example.com:80"); err == nil {
 		t.Fatal("expected mixed public/shared DNS results to fail")
+	}
+}
+
+// TestReadAndCloseResponsePreservesCloseFailure verifies successful reads still report cleanup failures promptly.
+func TestReadAndCloseResponsePreservesCloseFailure(t *testing.T) {
+	closeCause := errors.New("close response")
+	body := &signReadCloser{Reader: strings.NewReader("response"), closeErr: closeCause}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: body}
+
+	_, err := readAndCloseResponse(resp)
+	if !body.closed {
+		t.Fatal("response body was not closed before return")
+	}
+	if !errors.Is(err, closeCause) {
+		t.Fatalf("expected close cause, got %v", err)
+	}
+}
+
+// TestReadAndCloseResponsePreservesReadAndCloseFailures verifies joined response failures remain discoverable.
+func TestReadAndCloseResponsePreservesReadAndCloseFailures(t *testing.T) {
+	readCause := errors.New("read response")
+	closeCause := errors.New("close response")
+	body := &signReadCloser{Reader: signErrorReader{err: readCause}, closeErr: closeCause}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: body}
+
+	_, err := readAndCloseResponse(resp)
+	if !body.closed {
+		t.Fatal("response body was not closed before return")
+	}
+	for _, cause := range []error{readCause, closeCause} {
+		if !errors.Is(err, cause) {
+			t.Errorf("expected cause %v, got %v", cause, err)
+		}
+	}
+}
+
+// TestReadAndCloseResponsePreservesStatusAndCloseFailures verifies rejected responses are also closed.
+func TestReadAndCloseResponsePreservesStatusAndCloseFailures(t *testing.T) {
+	closeCause := errors.New("close response")
+	body := &signReadCloser{Reader: strings.NewReader("response"), closeErr: closeCause}
+	resp := &http.Response{StatusCode: http.StatusBadGateway, Body: body}
+
+	_, err := readAndCloseResponse(resp)
+	if !body.closed {
+		t.Fatal("response body was not closed before return")
+	}
+	if !errors.Is(err, closeCause) {
+		t.Fatalf("expected close cause, got %v", err)
+	}
+	if want := "unexpected HTTP status: 502"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("expected %q, got %q", want, err)
+	}
+}
+
+// TestReadAndCloseResponseAcceptsBodyAtLimit verifies that the response limit is inclusive.
+func TestReadAndCloseResponseAcceptsBodyAtLimit(t *testing.T) {
+	const bodyContent = "response"
+	body := &signReadCloser{Reader: strings.NewReader(bodyContent)}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: body}
+
+	bb, err := readAndCloseResponseWithLimit(resp, int64(len(bodyContent)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !body.closed {
+		t.Fatal("response body was not closed before return")
+	}
+	if string(bb) != bodyContent {
+		t.Fatalf("response body: got %q, want %q", bb, bodyContent)
+	}
+}
+
+// TestReadAndCloseResponseRejectsOversizedBody verifies that chunked responses cannot bypass the response limit.
+func TestReadAndCloseResponseRejectsOversizedBody(t *testing.T) {
+	body := &signReadCloser{Reader: strings.NewReader("response")}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: body, ContentLength: -1}
+
+	bb, err := readAndCloseResponseWithLimit(resp, 4)
+	if !body.closed {
+		t.Fatal("response body was not closed before return")
+	}
+	if bb != nil {
+		t.Fatalf("expected no response body, got %q", bb)
+	}
+	if !errors.Is(err, errRevocationResponseTooLarge) {
+		t.Fatalf("expected oversized response error, got %v", err)
+	}
+}
+
+// TestReadAndCloseResponseRejectsOversizedContentLength verifies known oversized responses fail before reading.
+func TestReadAndCloseResponseRejectsOversizedContentLength(t *testing.T) {
+	body := &signReadCloser{Reader: signErrorReader{err: errors.New("body must not be read")}}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: body, ContentLength: 5}
+
+	_, err := readAndCloseResponseWithLimit(resp, 4)
+	if !body.closed {
+		t.Fatal("response body was not closed before return")
+	}
+	if !errors.Is(err, errRevocationResponseTooLarge) {
+		t.Fatalf("expected oversized response error, got %v", err)
 	}
 }

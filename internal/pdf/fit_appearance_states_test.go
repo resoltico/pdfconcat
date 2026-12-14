@@ -10,7 +10,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -105,7 +104,7 @@ func appearanceStateRaster(t *testing.T, path string, page int, dpi float64) ima
 	t.Helper()
 	tools := oracle.RequireTools(t)
 	prefix := filepath.Join(t.TempDir(), "state")
-	result, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-cropbox", "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), "-singlefile", "-r", strconv.FormatFloat(dpi, 'f', -1, 64), "-png", path, prefix).CombinedOutput()
+	result, err := tools.Combined(t.Context(), tools.PDFToPPM, "-cropbox", "-f", strconv.Itoa(page), "-l", strconv.Itoa(page), "-singlefile", "-r", strconv.FormatFloat(dpi, 'f', -1, 64), "-png", path, prefix)
 	if err != nil {
 		t.Fatalf("raster: %v %s", err, result)
 	}

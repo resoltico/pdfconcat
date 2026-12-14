@@ -80,3 +80,21 @@ func TestNeutralSourceCoverageComposesWithMeaningfulContent(t *testing.T) {
 		}
 	}
 }
+
+// TestUntaggedPacketReportsCoverageNoneWithoutWarnings keeps the coverage fact
+// in one place: a packet with no structure at all is not partial.
+func TestUntaggedPacketReportsCoverageNoneWithoutWarnings(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.pdf", "b.pdf"} {
+		if err := pdffixture.Plain("Untagged " + name).WriteFile(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, op := range []app.Operation{app.Check, app.Build} {
+		r := app.Execute(t.Context(), app.Request{InspectionWorkers: 1, Operation: op, WorkingDir: dir, Output: filepath.Join(dir, "out.pdf"), Overwrite: true,
+			Input: app.Items{app.SourceItem{Ref: "a", Path: "a.pdf"}, app.SourceItem{Ref: "b", Path: "b.pdf"}}})
+		if r.Status != "ok" || r.Structure == nil || r.Structure.Coverage == nil || *r.Structure.Coverage != "none" || len(r.Diagnostics) != 0 {
+			t.Fatalf("%s: %+v %+v", op, r.Structure, r.Diagnostics)
+		}
+	}
+}

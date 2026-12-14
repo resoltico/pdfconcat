@@ -37,7 +37,7 @@ func TestAcquiredWorkingDirectoryErrorsKeepEnvironmentalOutcome(t *testing.T) {
 					if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
 						t.Fatal(err)
 					}
-					if r.Status != "failed" || r.Command != "check" || len(r.Diagnostics) != 1 || r.Diagnostics[0].Code.String() != "working_directory_unavailable" || len(r.Diagnostics[0].Items) != 0 || r.Diagnostics[0].Message != "Cannot determine working directory: "+tc.want {
+					if r.Status != "failed" || r.Command != "check" || len(r.Diagnostics) != 1 || r.Diagnostics[0].Code.String() != "working_directory_unavailable" || len(r.Diagnostics[0].Items) != 0 || r.Diagnostics[0].Message != "Cannot determine the working directory." || r.Diagnostics[0].Detail != tc.want {
 						t.Fatal(r)
 					}
 				} else if !strings.Contains(stdout.String(), "check failed") || !strings.Contains(stderr.String(), "working_directory_unavailable") || strings.Contains(stderr.String(), "[items") {

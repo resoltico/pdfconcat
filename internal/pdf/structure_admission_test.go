@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -104,7 +103,7 @@ func TestStructureAdmissionDiscardPrecedesSemanticValidation(t *testing.T) {
 				t.Fatalf("preserve accepted malformed hierarchy: %+v", ds)
 			}
 			finding := admissionError(t, ds)
-			if finding.PDFLocation == nil || finding.PDFLocation.Object < 1 || finding.PDFLocation.Path == "" || !strings.Contains(strings.ToLower(finding.Message), "discard") {
+			if finding.PDFLocation == nil || finding.PDFLocation.Object < 1 || finding.PDFLocation.Path == "" || !strings.Contains(strings.ToLower(finding.Remedy), "discard") {
 				t.Fatalf("missing structure location/remedy: %+v", finding)
 			}
 			before := parsedFixture(t, d)
@@ -335,7 +334,7 @@ func TestStructureAdmissionPreservesVisibleContentAndNavigation(t *testing.T) {
 						t.Fatalf("source pixels changed: %v %v", difference, e)
 					}
 				}
-				raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--json", output).Output()
+				raw, err := tools.Output(t.Context(), tools.QPDF, "--json", output)
 				if err != nil {
 					t.Fatal(err)
 				}

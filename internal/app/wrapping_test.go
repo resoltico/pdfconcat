@@ -4,7 +4,6 @@
 package app_test
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -47,7 +46,7 @@ func TestEmergencyWrappingMetadataPaths(t *testing.T) {
 				if findings := doc.Verify(oracle.Expectation{Pages: []oracle.ExpectedPage{{Text: "Annex " + id}}}); len(findings) != 0 {
 					t.Fatal(findings)
 				}
-				raw, err := exec.CommandContext(t.Context(), tools.PDFToText, "-raw", built.Output.Path, "-").Output()
+				raw, err := tools.Output(t.Context(), tools.PDFToText, "-raw", built.Output.Path, "-")
 				if err != nil {
 					t.Fatal(err)
 				}

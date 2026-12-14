@@ -248,7 +248,7 @@ func TestSignatureDiscardAndStructureZeroOffsetProbe(t *testing.T) {
 		return ds
 	}
 	hint := func(ds []diag.Diagnostic) bool {
-		return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return strings.Contains(d.Message, `"structure": "discard"`) })
+		return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return strings.Contains(d.Remedy, `"structure": "discard"`) })
 	}
 	if ds := inspect(SourcePolicies{}); hint(ds) {
 		t.Fatalf("probe silently opted into signature discard: %v", ds)

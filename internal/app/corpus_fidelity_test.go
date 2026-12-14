@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/json/v2"
 	"fmt"
-	"os/exec"
 	"reflect"
 	"slices"
 	"strings"
@@ -39,7 +38,7 @@ func corpusCFFPrograms(t *testing.T, tools oracle.Tools, path string) []string {
 				if len(parts) != 3 {
 					t.Fatalf("invalid font program reference %q", ref)
 				}
-				program, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-object="+parts[0]+","+parts[1], "--filtered-stream-data", path).Output()
+				program, err := tools.Output(t.Context(), tools.QPDF, "--show-object="+parts[0]+","+parts[1], "--filtered-stream-data", path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -199,7 +198,7 @@ func corpusProducerResources(t *testing.T, tools oracle.Tools, output, source st
 		t.Fatal("actual output CFF programs differ", before, after)
 	}
 	if len(before) > 0 {
-		fonts, err := exec.CommandContext(t.Context(), tools.PDFFonts, output).Output()
+		fonts, err := tools.Output(t.Context(), tools.PDFFonts, output)
 		if err != nil || !strings.Contains(string(fonts), "Type 0C") && !strings.Contains(string(fonts), "Type 1C") {
 			t.Fatal("actual output lost CFF font resources", string(fonts), err)
 		}

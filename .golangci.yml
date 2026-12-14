@@ -75,11 +75,6 @@ linters:
   exclusions:
     # Central exception registry. Each entry: what, why, and when it can be removed.
     rules:
-      # Core catalog sentences keep named parameters in whole templates; concatenation
-      # suggested by perfsprint would reintroduce the suspended fragment construction.
-      - path: internal/core/diag/(explanation|product).go
-        text: "string-format:"
-        linters: [perfsprint]
       # Development tooling operates on explicitly chosen trusted checkout/artifact paths.
       # These generators inspect inputs; they are not product file-acquisition adapters.
       - path: internal/(contractgen|releasecheck)/main.go
@@ -88,11 +83,6 @@ linters:
       # A nil semantic child means successful omission of selected-out or empty content.
       - path: internal/pdf/structure.go
         linters: [nilnil]
-      # generatedContext validates len(pages) == count unless repeating one page; range count is in bounds.
-      - path: internal/pdf/genpage.go
-        text: "G602: slice index out of range"
-        source: 'page = pages\[index\]'
-        linters: [gosec]
       # Adjacent generated pages are required literal physical itinerary data.
       - path: internal/app/corpus_profiles_test.go
         text: "Duplicate words"
@@ -113,10 +103,6 @@ linters:
       - path: internal/files/read.go
         text: "Error return value of `f.Close`"
         linters: [errcheck]
-      # Abort only retries owned temporary-name cleanup; primary outcomes and publication state are already recorded.
-      - path: internal/app/(build|report).go
-        text: "Error return value of `staged.Abort`"
-        linters: [errcheck]
       # This subprocess deliberately exits before testing.T cleanup; its private directory is explicitly removed.
       - path: internal/pdf/silence_test.go
         text: "Error return value of `os.RemoveAll`|os.MkdirTemp"
@@ -128,20 +114,12 @@ linters:
       # No background fill is a successful nil color, rather than an exceptional condition.
       - path: internal/core/units.go
         linters: [nilnil]
-      # Conventional permissions and exclusive random sibling creation in the chosen directory are intentional.
-      - path: internal/files/file.go
-        text: "G(302|304):"
-        linters: [gosec]
       # Named regular inputs are the program's purpose; Stat and descriptor checks enforce the supported boundary.
       - path: internal/files/read.go
         text: "G304:"
         linters: [gosec]
-      # The owned target's parent directory is opened only for fsync, not for arbitrary content inclusion.
-      - path: internal/files/sync_unix.go
-        text: "G304:"
-        linters: [gosec]
       # Oracle executables are discovered programs with fixed argument arrays; this is test-only infrastructure.
-      - path: internal/oracle/tools.go
+      - path: internal/oracle/runner.go
         text: "G204:"
         linters: [gosec]
       # Product tests intentionally read/write temporary fixtures and execute native tools; no shell commands are constructed.

@@ -5,19 +5,129 @@
   "upstream_module_sum": "h1:XW7q98xu3vNAimTSX93fIWnTDA2F0zz8mu88wiXoMjU=",
   "files": [
     {
+      "path": "cmd/pdfcpu/sign_output_test.go",
+      "sha256": "c52755c1f65f391440fbc66f360004ee839f2942247c30f7b4c81e235209082d",
+      "upstream_sha256": "b053eb20ba5bc3f33ebe5910a49eeff0b5a054639cd04fb92e7cb8762b1eb9e2"
+    },
+    {
       "path": "go.mod",
-      "sha256": "6441dff33daf87eee687bc94ab76220c7e86de07a4e61abf4d9801ccee24d4e8",
+      "sha256": "c2ac24d7bb58a9ee14c08b2160a0fd29d500881517104c29060cc312fef97816",
       "upstream_sha256": "84cafa715bb4f153155f4f6824b1dbe5bac7f4e3a915af753a7ba51b0c85e1e6"
     },
     {
       "path": "go.sum",
-      "sha256": "a8da05bb22afaacc8e4d67c21b252d36347bdb6c31b41d1c5db8b902d88a0c26",
+      "sha256": "d489df17e4280a7ce9f72ba597a4fb5d7128c94e8eb6b324fc862c2552eae426",
       "upstream_sha256": "7b09d9423f9320b8ce8d38d73d21acbaa5c9ab5abffb14be3bef23b9af0c5fdd"
+    },
+    {
+      "path": "internal/netutil/ip.go",
+      "sha256": "25c440c178214e7a1a621a9afa46fc13216847c8584ddb135918159ce635b060",
+      "upstream_sha256": "0f74f7c4ec048ec42e8150c264ac33e17febb7a5525e9ef5e49e5572b72f6ceb"
+    },
+    {
+      "path": "internal/netutil/ip_test.go",
+      "sha256": "52bcc470c7a6a05137b155c49185b951c1de4de875e3f877f5fb1e879b75ac7b",
+      "upstream_sha256": "6006fdb622b843eef29699093db64abaf356cef8d172be9ed958984b805aa79f"
+    },
+    {
+      "path": "pkg/api/certificate.go",
+      "sha256": "cc63201a588cc171a14b39c6132400c8e651d348cdb86c81762db05500f2cbe8",
+      "upstream_sha256": "2ee65d0361fd155f504c4bb4ab2bd2b3b49a30225dd995dabf34da366fc0c0dd"
+    },
+    {
+      "path": "pkg/api/certificate_error_handling_test.go",
+      "sha256": "3f3b188eca113c4fbbc6cc599507df05cb4b247524ce5606b234d03a69f49153",
+      "upstream_sha256": "262771b664d5bd0aa9e8277143b4031203a7ec2a07f06d7c93632eef82113000"
+    },
+    {
+      "path": "pkg/api/configuration_cross_root_test.go",
+      "sha256": "b8e9ba4a607335a1ffe4b5aa993a7be4c1755aea2a5e74233d9cc3c1c30c416b",
+      "upstream_sha256": "0f4c03149ef6d3dd50891931e616a61e353bbd858146de8caad545ca24a5463d"
+    },
+    {
+      "path": "pkg/api/configuration_ownership_test.go",
+      "sha256": "d970815695edd38220117ba2fc56815c7a036a39b623c143aaf0da4f40f7c473",
+      "upstream_sha256": "c9fb2264522a1e97d9dcd57078d5614c22c92bb06bc70d8f6b3b74db82a2f732"
+    },
+    {
+      "path": "pkg/api/sign.go",
+      "sha256": "79c2c0804f647350fbca0354e243383d12e804bfa1d3523d4fd7f13c13cad517",
+      "upstream_sha256": "03adcc680a167f873ffd34ebc82e7b44a5acb3ec4242b8a9a4bbf86a9759c69a"
+    },
+    {
+      "path": "pkg/api/sign_ber_security_test.go",
+      "sha256": "1d2bb8b1ee0453470d4b1f48d4228689cf2ff26c11854af0b0617668cafef727",
+      "upstream_sha256": "b4f2b2d3beef8b1a6e5a3504d02d0d9ae674912fac059cf82a7ca40ae94451c4"
+    },
+    {
+      "path": "pkg/api/sign_error_handling_test.go",
+      "sha256": "365ccbbe3e9fdfadd1b94bc1e8a9ca60a478874ea21628582bc93ac1963d505b",
+      "upstream_sha256": "345ac6b5c6b7e4ba8d9a306fba5064cfd76a6741fb4e95a22cb14c380e18bea0"
+    },
+    {
+      "path": "pkg/api/sign_output_test.go",
+      "sha256": "c3a08393298b6eacaeb45c8e5784f1454d2f9337b13bf78a8e9caf614077c7e8",
+      "upstream_sha256": "53b34bc311f88b6a353443501f7b981e3bcbe7cafdc919678a39697d5eb51474"
+    },
+    {
+      "path": "pkg/api/signature_removal.go",
+      "sha256": "ee576b2576e19342460bbe4b313aff29903b96f41151b451dbabbe872c71a04d",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/api/test/sign_test.go",
+      "sha256": "3d802e6603aad633734ebb7dffa350ca76c2392be466559f0f7d5ac9fa35b33d",
+      "upstream_sha256": "238859c652d1193dcae3a9487860a560b89d8beec98735559cc5e280a239db45"
+    },
+    {
+      "path": "pkg/cli/dispatch.go",
+      "sha256": "6c0916b43b7ec8f72f46059382b506b9eccbe50044417f152b5496964e36a24b",
+      "upstream_sha256": "a262e6a038d9ac7ef17b3ab427ad217784f126c9bdb024f38ff64cc75b4d6033"
+    },
+    {
+      "path": "pkg/cli/signature_removal_exec.go",
+      "sha256": "cf1d8ef5016070d86ca71780aacbfa73b3427f427183144c12fb94525b951897",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/cli/trust_command_validation_test.go",
+      "sha256": "019a0e40467fb29296f6f6eadd08f9a24b0e7668f1e734008ba5c2c180261b41",
+      "upstream_sha256": "48791bbd35f96f1784c2444ec5a7c04116c23a8b074527a686ce33e2d0c5ff58"
+    },
+    {
+      "path": "pkg/cli/trust_exec.go",
+      "sha256": "6b91558ca88dd61d7410e6a829c243012f100598b3b5e2cb7f9818a3924e2470",
+      "upstream_sha256": "3b354a1438d0f1d528c2d6de5bbdcf9cdd2284178801049d0513ee59dfad64c4"
+    },
+    {
+      "path": "pkg/cli/trust_exec_error_handling_test.go",
+      "sha256": "f84468ce6327248b95dff6388d0ce8163041def9fdcdec13dea33336184457b9",
+      "upstream_sha256": "b25451e3fcb8577bfd59088aab525c8663fdc37ab6d9684ef3023e3d50183753"
+    },
+    {
+      "path": "pkg/pdfcpu/certificate.go",
+      "sha256": "5b5314a8105f32e2e48c79b3e6237366dce4bc34381e9233d72e590fa90d4f6f",
+      "upstream_sha256": "1b33d9bcacbe62480bf23af2175bbbd7fd894ffe08b47b60fbcbf4186acb3491"
+    },
+    {
+      "path": "pkg/pdfcpu/certificate_error_handling_test.go",
+      "sha256": "c42bb6f3c2e9ff002daf04d9af55547c7153735eb6611c9f353f0e6231ae9448",
+      "upstream_sha256": "6a928d9c85fdae80c1833986d2fbb17b3816771a53d6326b4cee88a9bc085bf9"
+    },
+    {
+      "path": "pkg/pdfcpu/certificate_errors.go",
+      "sha256": "4674cb5c6084ce3fdb2cd6797de2a24f08cfa178691d87185953fd76a09f4787",
+      "upstream_sha256": null
     },
     {
       "path": "pkg/pdfcpu/encrypted_input_test.go",
       "sha256": "74bfbef8e078fa2f0ab26550b296306d5f20fe96f5e772e446cc29eacabed718",
       "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/ghsa_7v74_phpq_xq6g_test.go",
+      "sha256": "97d880fde306ba026a8a36ab848549285de5ca5fc0d7059dd906004cf4db7c21",
+      "upstream_sha256": "eba1fa29334b91f1df84d931890d63746f4b2152737d2660e8a83f5d12c7d759"
     },
     {
       "path": "pkg/pdfcpu/ghsa_fjh6_rrhv_4g63_test.go",
@@ -40,6 +150,16 @@
       "upstream_sha256": null
     },
     {
+      "path": "pkg/pdfcpu/model/certificate.go",
+      "sha256": "8c84708a85ed57fdf8740462559ddf1c22cf114ba341ba525f21aeaf2ea62f16",
+      "upstream_sha256": "9f60a327c35559a0a54ad74e45e43bdc9fc58c9a67fc5584092b63e1c948b802"
+    },
+    {
+      "path": "pkg/pdfcpu/model/certificate_x509.go",
+      "sha256": "2dbc6643edd75c2935230424cd3f732907a55315326083740c022c73edff9927",
+      "upstream_sha256": null
+    },
+    {
       "path": "pkg/pdfcpu/model/configuration.go",
       "sha256": "391f92a40dbbf3b698e6bd1d01be9cd1b461c4bc0e3b71cba4e057a49f5c7fab",
       "upstream_sha256": "920db67316d4480ec627c6a71a97aa89c3d05a92a48019bbca48edd1cd3e487f"
@@ -57,6 +177,11 @@
     {
       "path": "pkg/pdfcpu/model/inline_image_exact.go",
       "sha256": "71e1f52994721252bc8b08d69fb8fa971f802b9da983689d4c1e50d38c2f9b42",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/model/network.go",
+      "sha256": "4cf5e8550b630a869e55838e09f623bb1ba07ed84cb75b361105f119e3686b84",
       "upstream_sha256": null
     },
     {
@@ -105,6 +230,46 @@
       "upstream_sha256": null
     },
     {
+      "path": "pkg/pdfcpu/primitives/imageBox.go",
+      "sha256": "6799f1e86ed6a862c8f7a7d513f93f75bad7899552432160baeb55f70a8b0b91",
+      "upstream_sha256": "fc6dd05394d3ad427707b22ee2f7b23e29681487e276550f9ade32ee60cdf6a3"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxHTTP.go",
+      "sha256": "9636cd6feb0ab82e01283526601369f476ac79202a0151978236e732003eb628",
+      "upstream_sha256": "85928cbabb001f5f5ed5aaa045e0cb07eb0bb60a37c924767be967d5574125c6"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxHTTP_test.go",
+      "sha256": "0ed1d307510fab4b31717e6cd5c58121cf3676c68682d868938cfc423940586a",
+      "upstream_sha256": "511981fe0711c18b82cd45581b0598fba6897ff5bdea3d5ab4cec75838ff0cfe"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxOffline.go",
+      "sha256": "44a9c13cbc3568d0d0f1c0deb2aec183cdb3e9c0ffd57cf48abb15c7342c1da5",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxOffline_test.go",
+      "sha256": "9d0c93d67c75a8dd48a334885872da9330d6c03c17ca126379e87551271166f8",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/imageBoxURL.go",
+      "sha256": "5c7b20ae6f3692c48d7c5f3e965db4490f4c1977d1393b405dec30f9cb2f54b4",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/offline_network_test.go",
+      "sha256": "1db8081f90ec881f53bf82641716bd429a00ecac460f9ac27d365fb24eeef16a",
+      "upstream_sha256": "f6cedeb50b06ab2d86f1857067a8d1d7d291705d5421b035ae6f174ee784dd34"
+    },
+    {
+      "path": "pkg/pdfcpu/primitives/pdf.go",
+      "sha256": "3e8bc46a77843ae6577d6ea149409270e7838bcd9405c5819e7571a3a3166c3d",
+      "upstream_sha256": "06bc3b3d71a7cd43cc13b1a51ee8b678d4ef71f11895df10343f844657ae5069"
+    },
+    {
       "path": "pkg/pdfcpu/read.go",
       "sha256": "702912c57bc2cd4f9286d3dc9327a2ff6e780f119e4ea0c31bb1819402eda22e",
       "upstream_sha256": "2677cca296d7d63f603bc141de938f99cabe466b73d5d279fd434f23e00ca64c"
@@ -118,6 +283,86 @@
       "path": "pkg/pdfcpu/read_test.go",
       "sha256": "96ff9b3cf43852c01205725b60624e49409e7931913f1299c46c23343a8354ef",
       "upstream_sha256": "df89fd075e1cecb50c46e0db2e1881a068b57f8cb5ed6a7acb52a62ec2a6aebd"
+    },
+    {
+      "path": "pkg/pdfcpu/sign.go",
+      "sha256": "a1de6f2d621feebe6d434b22e04b1b03940543029ea48633d7b6750d71ec060c",
+      "upstream_sha256": "5a188c8ab8f015d08e823b819a2e21e5d6f46cc221daf54dffa5be6af5ebac87"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/cades_flow_test.go",
+      "sha256": "0d1c6fcc0f71be8fb46ed454fc33a99aa14d6e5f4bf8db3e09be3b0636019661",
+      "upstream_sha256": "bb625068f71c2b76397047cebdb0b14f9f81dec251738768203ff69d5f22518a"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/evidence_contract_test.go",
+      "sha256": "87175d6a6e9943338aff745ecccc04a9641a418dba620997af4f0ccd52da5287",
+      "upstream_sha256": "522a91b6cecf612570084f7bfdab4a4d70c76d705c3aa9a641e914c2944dc6f6"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/offline_network_test.go",
+      "sha256": "5a5f96a38f7f42f4863f709e7df2c440cb90768992016ef60faab4c9ea62fdb4",
+      "upstream_sha256": "66b3aed8938ebeecf342f74b7e040410a44b710e2af08d0cb7a6b33ac80c7533"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/public_api_test.go",
+      "sha256": "3c6a608e40617385893d8fab1bed6d29a1b7c92e8d432d4b148a583a190c1f25",
+      "upstream_sha256": "cd240f659ae6afae3daeb1af9333459fea2c79f12ccd24950bcb735f82506ca4"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocate.go",
+      "sha256": "f05ab87cba153b9a7cccde36bf8ef9d1866a748823fcdd6e9db176facfc6b54c",
+      "upstream_sha256": "61748e2e001c6b60fcd5702bc1459d926279a74225fac8b1eb97488e349bd078"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_build_network_test.go",
+      "sha256": "8969ceb437dc0513f49d19887a37e5af6c53a1a5258aabd5072de5c27bb84d98",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_build_offline_test.go",
+      "sha256": "c162263d76f046e25f512f977a47c298e70ed5958b9a9ca7547699138e41d3aa",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_http.go",
+      "sha256": "c7bef8cbf8ae87f82b309d96c7dedfabe9248892a8519e3144b842f62fd933ce",
+      "upstream_sha256": "e03b8f853b287ce6978288dd80e34352d5d019016a7976f5e59a3f619fafabc5"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_http_test.go",
+      "sha256": "da034dea1601b9e1f27be90652a1f76581fc8275993b0fd8b82a5019a5511b78",
+      "upstream_sha256": "67fc0efdf51471480e6f0bfd20d10ee543a9a60398f29a98ac08f721c121f563"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_offline.go",
+      "sha256": "c0a67c914bb55dd94c53810cfc93cb5ce3a624a661e7e7e721263dfa6dd4d752",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_offline_test.go",
+      "sha256": "a29f16594329e8ed44ebca9b38873bca4c7b039dc39a032bb030021b50fea0fa",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_scope_test.go",
+      "sha256": "d0ac2c4ceaa17f5c630768ddc186e9ca434ce802927550684621f18c24908587",
+      "upstream_sha256": "42eb56d560296bac64d91187087598b65b9e0737f317d4d136fb2903c4d70f80"
+    },
+    {
+      "path": "pkg/pdfcpu/sign/revocation_url.go",
+      "sha256": "676d13f666f6a32ba6757169aca0e5049934af9cb5ea2ccf084ef365fc3c64a6",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/sign/sign_test.go",
+      "sha256": "0705696364decbc23cd09345427a0a8b358d3202d015eb6c7525b5fe29b30464",
+      "upstream_sha256": "a8f5e45c295ec071dbd3ebf1318a9f1e928dd9df939408a886aa631e4f032fb7"
+    },
+    {
+      "path": "pkg/pdfcpu/sign_error_handling_test.go",
+      "sha256": "ec53cac8002a7d8536189b26463db5a7903a921aac8d63dcd335d2d42fbc61ad",
+      "upstream_sha256": "06504c78c69b85799dd510e5f1f96fe9bc416932a96c1658bdfb083284a91b1a"
     },
     {
       "path": "pkg/pdfcpu/types/float_pdf_test.go",
@@ -143,6 +388,46 @@
       "path": "pkg/pdfcpu/validate/info.go",
       "sha256": "443c448aa955baa5076346db366e938ddb9e922d5ac00ab0fde5ea30fa9be837",
       "upstream_sha256": "cf1c8a829de4083f4eec59502e8c074ea1b273751a06423f459d4ef5b34d76f7"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_http.go",
+      "sha256": "fa86cd5d145029246aac0a24b8ffdadf8b2645a8fa2c96dc5dbb2eb900242b2f",
+      "upstream_sha256": "9fd7e998e7d2e966f8099d82c45f020a3455377130f88655b363dc07639e6a0e"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_http_test.go",
+      "sha256": "36bf150338cf7b7966c07e8bd368e4cbe5cd4b2b391cc7605712e614dacd3bbf",
+      "upstream_sha256": "0d6dea3ae22dfbf3da8be151b3883196f9e316e0436a91718e5f10842db524b1"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_offline.go",
+      "sha256": "a48296e28f672b8fd4e813b652ab20bb186ea233660eb4bed5e0223dc07779e8",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_offline_test.go",
+      "sha256": "b1439e9de5233e0b9514bcd154570991e57dce37fc605fc3a0a66bdf15e8c748",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_url.go",
+      "sha256": "4e92cee80c65e5ccdea007b273aed970d6d614052a46ed18d71809f5245a7652",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/link_url_test.go",
+      "sha256": "0e5b5ced382c301af46c1b11d774c9d89de64d61b490f06b917751e3a1b682bd",
+      "upstream_sha256": null
+    },
+    {
+      "path": "pkg/pdfcpu/validate/offline_network_test.go",
+      "sha256": "060c2d3f4b9b9c43693c8b9960f6b92b61c87d91ea30595ceaf946860731b688",
+      "upstream_sha256": "2082ecc3d4690f4fef81716a2763c97e9e4be9b9df3d7ab767be45429f35e0df"
+    },
+    {
+      "path": "pkg/pdfcpu/validate/xReftable.go",
+      "sha256": "2ace0aef57c84b91a1bd417614eccbe16979b85b7fe068cff8d51a490f94d8b1",
+      "upstream_sha256": "d9e48aba54a199d6d0a06ab6507e7fe4eed9be2d0da873e7e5492d43a43810d5"
     },
     {
       "path": "pkg/pdfcpu/zero_offset.go",

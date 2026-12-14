@@ -150,7 +150,7 @@ func TestBuildCheckJSONTextAndReport(t *testing.T) {
 		t.Fatal("published digest/size mismatch")
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); code != 0 || !strings.Contains(stderr.String(), "source_structure_partial") || !strings.Contains(stdout.String(), "check ok") {
+	if code := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "check ok") {
 		t.Fatalf("text result %d %q %q", code, stdout.String(), stderr.String())
 	}
 }
@@ -472,7 +472,7 @@ func TestTextPlanLocationsAndInputContext(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	exit := run([]string{"check", "--plan", path}, strings.NewReader(""), &stdout, &stderr)
-	if exit != 2 || stderr.Len() == 0 || !strings.Contains(stderr.String(), strconv.Quote(path)+":3:12") || !strings.Contains(stderr.String(), `[pointer "/items/0"]`) {
+	if exit != 2 || stderr.Len() == 0 || !strings.Contains(stderr.String(), "[file "+path+":3:12]") || !strings.Contains(stderr.String(), `[pointer /items/0]`) {
 		t.Fatalf("located plan error: %d %q %q", exit, stdout.String(), stderr.String())
 	}
 	for _, tc := range []struct{ input, code, file, item string }{
@@ -483,7 +483,7 @@ func TestTextPlanLocationsAndInputContext(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		exit = run([]string{"check", "--plan", "-", "--base-dir", dir}, strings.NewReader(tc.input), &stdout, &stderr)
-		if exit == 0 || stderr.Len() == 0 || !strings.Contains(stderr.String(), tc.code) || !strings.Contains(stderr.String(), tc.item) || tc.file != "" && !strings.Contains(stderr.String(), strconv.Quote(tc.file)) {
+		if exit == 0 || stderr.Len() == 0 || !strings.Contains(stderr.String(), tc.code) || !strings.Contains(stderr.String(), tc.item) || tc.file != "" && !strings.Contains(stderr.String(), "[file "+tc.file+"]") {
 			t.Fatalf("%s context: %d %q %q", tc.code, exit, stdout.String(), stderr.String())
 		}
 	}
@@ -498,7 +498,7 @@ func TestTextLegalControlCharacterSourcePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	if exit := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); exit != 0 || !strings.Contains(stderr.String(), "source_structure_partial") {
+	if exit := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr); exit != 0 || stderr.Len() != 0 {
 		t.Fatalf("legal filename rejected: %d %q %q", exit, stdout.String(), stderr.String())
 	}
 	// A refusal must identify the same legal path without printing its controls.
@@ -508,7 +508,9 @@ func TestTextLegalControlCharacterSourcePath(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	exit := run([]string{"check", source}, strings.NewReader(""), &stdout, &stderr)
-	if exit != 2 || !strings.Contains(stdout.String(), strconv.Quote(source)) || strings.ContainsAny(stdout.String(), "\r\t\x1b") || strings.Count(stdout.String(), "\n") != 2 || strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), strconv.Quote(source)) || strings.ContainsAny(stderr.String(), "\r\t\x1b") {
+	// Text shows the path verbatim, escaping only its control characters.
+	safe := strings.NewReplacer("\n", `\u{A}`, "\r", `\u{D}`, "\t", `\u{9}`, "\x1b", `\u{1B}`).Replace(source)
+	if exit != 2 || strings.ContainsAny(stdout.String(), "\r\t\x1b") || strings.Count(stdout.String(), "\n") > 2 || strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), "[file "+safe+"]") || strings.ContainsAny(stderr.String(), "\r\t\x1b") {
 		t.Fatalf("unsafe filename diagnostic: %d %q %q", exit, stdout.String(), stderr.String())
 	}
 	r, code, _ := invokeJSON(t, []string{"check", source}, "")
@@ -542,15 +544,15 @@ func TestMeasuredOverflowAppearsOnceInTextAndJSON(t *testing.T) {
 			t.Fatal(r.Diagnostics)
 		}
 		d := r.Diagnostics[0]
-		if d.Code.String() != "text_overflow" || d.Detail != "" || d.Location == nil || d.Location.Ref != "/items/0/page/text/width" ||
-			strings.Count(d.Message, measurement) != 1 || !strings.Contains(d.Message, "shorten or wrap") {
+		if d.Code.String() != "text_overflow" || strings.Count(d.Detail, measurement) != 1 || d.Location == nil || d.Location.Ref != "/items/0/page/text/width" ||
+			strings.Contains(d.Message, measurement) || !strings.Contains(d.Remedy, "Shorten or wrap") {
 			t.Fatal(d)
 		}
 	}
 	var stdout, stderr bytes.Buffer
 	exit = run(args, strings.NewReader(input), &stdout, &stderr)
 	if exit != 2 || strings.Count(stderr.String(), measurement) != 1 ||
-		!strings.Contains(stderr.String(), "shorten or wrap") || !strings.Contains(stderr.String(), "/items/0/page/text/width") {
+		!strings.Contains(stderr.String(), "Shorten or wrap") || !strings.Contains(stderr.String(), "/items/0/page/text/width") {
 		t.Fatal(exit, stderr.String())
 	}
 }
@@ -643,7 +645,7 @@ func TestInitialPlanSyntaxNamedFileAndStdin(t *testing.T) {
 				if d.Code.String() != "plan_syntax" || d.File != label || d.Location == nil || d.Location.File != label || d.Location.Offset != tc.offset {
 					t.Fatalf("attribution/classification: %+v", d)
 				}
-				emptyExplanation := d.Message == "Plan is empty; provide a JSON plan object."
+				emptyExplanation := d.Message == "The plan is empty."
 				if emptyExplanation != tc.empty || d.Message == "" {
 					t.Fatalf("explanation: %+v", d)
 				}
@@ -651,7 +653,7 @@ func TestInitialPlanSyntaxNamedFileAndStdin(t *testing.T) {
 					t.Fatalf("root location: %+v", d)
 				}
 				var stdout, stderr bytes.Buffer
-				if code := run(args, strings.NewReader(input), &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "plan_syntax: "+d.Message) || !strings.Contains(stderr.String(), strconv.Quote(label)) {
+				if code := run(args, strings.NewReader(input), &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "plan_syntax: "+d.Message) || !strings.Contains(stderr.String(), "[file "+label+":") {
 					t.Fatalf("text outcome: %d %q %q", code, stdout.String(), stderr.String())
 				}
 			})

@@ -27,7 +27,7 @@ func TestLayoutCancellationOwnsInterruptionSentence(t *testing.T) {
 		_, ds := LayOut(ctx, layout, nil, nil)
 		ds = append(ds, Diagnostic(ctx.Err(), "page"))
 		for _, d := range ds {
-			if d.Code != diag.Interrupted || d.Message != "The operation was interrupted: "+ctx.Err().Error()+"." || d.Detail != ctx.Err().Error() {
+			if d.Code != diag.Interrupted || d.Message != "The operation was interrupted." || d.Detail != ctx.Err().Error() {
 				t.Fatalf("wrong interruption explanation: %+v", d)
 			}
 		}

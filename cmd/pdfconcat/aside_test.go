@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -88,7 +87,7 @@ func assertChromeAsideFinding(t *testing.T, result exchange.Result, exit, object
 				t.Fatalf("aside warning: %+v", finding)
 			}
 		case diag.SourceStructureEmphasisNormalized:
-			existingEmphasis++
+			existingEmphasis += finding.Occurrences
 		}
 	}
 	if asides != 1 || existingEmphasis != emphasis {
@@ -130,11 +129,11 @@ func checkChromeAsideFidelity(t *testing.T, source, output string) {
 		{tools.PDFToText, []string{"-layout", source, "-"}, []string{"-layout", output, "-"}},
 		{tools.PDFToPPM, []string{"-r", "72", "-singlefile", source}, []string{"-r", "72", "-singlefile", output}},
 	} {
-		before, err := exec.CommandContext(t.Context(), reader.command, reader.before...).Output()
+		before, err := tools.Output(t.Context(), reader.command, reader.before...)
 		if err != nil {
 			t.Fatal(err)
 		}
-		after, err := exec.CommandContext(t.Context(), reader.command, reader.after...).Output()
+		after, err := tools.Output(t.Context(), reader.command, reader.after...)
 		if err != nil || !bytes.Equal(before, after) {
 			t.Fatalf("%s changed the visible result: %v", filepath.Base(reader.command), err)
 		}

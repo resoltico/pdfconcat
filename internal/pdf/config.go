@@ -15,7 +15,9 @@ import (
 	"github.com/resoltico/pdfconcat/internal/core/diag"
 )
 
-// configuration isolates each operation from user configuration and network access.
+// configuration isolates each operation from user configuration. The build
+// links no HTTP client (see third_party/pdfcpu/PROVENANCE.md); Offline selects
+// pdfcpu's offline assessment paths instead of their network-disabled errors.
 func configuration() (*model.Configuration, error) {
 	conf, err := api.LoadConfiguration(api.ConfigurationOptions{Mode: api.ConfigurationModeStateless})
 	if err != nil {

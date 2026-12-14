@@ -6,7 +6,6 @@ package app_test
 import (
 	"encoding/xml"
 	"math"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -32,7 +31,7 @@ type corpusBBoxPage struct {
 
 func corpusTextGeometry(t *testing.T, tools oracle.Tools, path string) []corpusBBoxPage {
 	t.Helper()
-	raw, err := exec.CommandContext(t.Context(), tools.PDFToText, "-bbox", path, "-").Output()
+	raw, err := tools.Output(t.Context(), tools.PDFToText, "-bbox", path, "-")
 	if err != nil {
 		t.Fatal(err)
 	}

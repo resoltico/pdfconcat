@@ -22,7 +22,7 @@ import (
 var Schema []byte
 
 // WireVersion is the result and version wire contract.
-const WireVersion = 11
+const WireVersion = 12
 
 // Output records publication separately from trailing errors.
 type Output struct {
@@ -153,11 +153,12 @@ func Project(input outcome.Result) Result {
 	return result
 }
 
-// ProjectSummary renders only summary fields of an ordered result.
+// ProjectSummary renders only summary fields of an ordered result, with
+// findings grouped by code, file and identity kind.
 func ProjectSummary(r outcome.Result) Result {
-	findings, omitted := r.CappedDiagnostics()
-	r.Diagnostics = findings
+	groups, omitted := r.SummaryGroups()
 	result := projectHeader(r)
+	result.Diagnostics = projectGroups(groups)
 	result.Parts, result.Sections = nil, nil
 	result.DiagnosticsOmitted = omitted
 	return result

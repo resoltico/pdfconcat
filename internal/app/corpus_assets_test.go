@@ -6,7 +6,6 @@ package app_test
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -32,14 +31,14 @@ func TestCorpusSourceFacts(t *testing.T) {
 		tools := oracle.RequireTools(t)
 		report := filepath.Join("testdata/corpus", "business-report.pdf")
 		encoded := filepath.Join("testdata/corpus", "business-report-object-streams.pdf")
-		if raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--check-linearization", encoded).CombinedOutput(); err != nil || strings.TrimSpace(string(raw)) != encoded+": no linearization errors" {
+		if raw, err := tools.Combined(t.Context(), tools.QPDF, "--check-linearization", encoded); err != nil || strings.TrimSpace(string(raw)) != encoded+": no linearization errors" {
 			t.Fatal(string(raw), err)
 		}
-		xref, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-xref", encoded).Output()
+		xref, err := tools.Output(t.Context(), tools.QPDF, "--show-xref", encoded)
 		if err != nil || !corpusHasCompressedEntry(string(xref)) {
 			t.Fatal("object-stream source has no compressed entries", err)
 		}
-		classic, err := exec.CommandContext(t.Context(), tools.QPDF, "--show-xref", report).Output()
+		classic, err := tools.Output(t.Context(), tools.QPDF, "--show-xref", report)
 		if err != nil {
 			t.Fatal(err)
 		}

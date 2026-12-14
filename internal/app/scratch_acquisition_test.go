@@ -51,7 +51,7 @@ func TestScratchFailureDoesNotBlameTheSource(t *testing.T) {
 		}
 		for _, ds := range [][]diag.Diagnostic{check.Diagnostics, built.diagnostics} {
 			if len(ds) != 1 || ds[0].Code != diag.SourceUnreadable || ds[0].File != path ||
-				!strings.Contains(ds[0].Message, "temporary directory") ||
+				!strings.Contains(ds[0].Remedy, "temporary directory") ||
 				!strings.Contains(ds[0].Detail, "create private source snapshot") ||
 				!strings.Contains(ds[0].Detail, missing) {
 				t.Errorf("scratch provenance lost: %+v", ds)

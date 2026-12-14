@@ -165,7 +165,7 @@ func bindAssemblyFacts(parts []pdf.Part, assembled pdf.Assembled, complete bool)
 		expected[part.Identity()] = true
 	}
 	failure := func() []diag.Diagnostic {
-		return []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.AssemblyFactsDoNotMatchTheirOwningParts())}
+		return []diag.Diagnostic{diag.Report(diag.AssemblyFailed, diag.AssemblyFactsMismatch())}
 	}
 	for key := range assembled.Parts {
 		if !expected[key] {

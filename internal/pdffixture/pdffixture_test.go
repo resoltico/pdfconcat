@@ -36,6 +36,7 @@ func fixtureCases() map[string]fixtureCase {
 		"legacy":          {pdffixture.LegacyDests("LG"), "LG p2", 2},
 		"form":            {pdffixture.Form("FM"), "FM p2", 2},
 		"actions":         {pdffixture.PageActions("PA"), "PA p2", 2},
+		"active content":  {pdffixture.ActiveContent("AC"), "AC p2", 2},
 		"boxes inherited": {
 			pdffixture.WithBoxes(
 				"BX",

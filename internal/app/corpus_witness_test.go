@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -38,7 +37,7 @@ func TestCorpusProfileWitnessRejectsMissingFooterAndTree(t *testing.T) {
 		t.Run("oracle", func(t *testing.T) {
 			tools := oracle.RequireTools(t)
 			qdf := filepath.Join(t.ArtifactDir(), "with-tree.qdf.pdf")
-			if data, err := exec.CommandContext(t.Context(), tools.QPDF, "--qdf", "--object-streams=disable", r.Output.Path, qdf).CombinedOutput(); err != nil {
+			if data, err := tools.Combined(t.Context(), tools.QPDF, "--qdf", "--object-streams=disable", r.Output.Path, qdf); err != nil {
 				t.Fatal(string(data), err)
 			}
 			data, err := os.ReadFile(qdf)

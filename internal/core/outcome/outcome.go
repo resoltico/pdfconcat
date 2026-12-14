@@ -126,18 +126,100 @@ func (r Result) Full() Result {
 // SummaryLimit bounds diagnostic records, item references and preview rows.
 const SummaryLimit = 20
 
-// CappedDiagnostics projects a finalized result without mutating full findings.
-func (r Result) CappedDiagnostics() ([]diag.Diagnostic, int) {
-	n := min(len(r.Diagnostics), SummaryLimit)
-	diagnostics := slices.Clone(r.Diagnostics[:n])
-	for i := range diagnostics {
-		d := &diagnostics[i]
+// Group is one or more occurrences of a finding with the same code, file
+// and identity kind. It presents the first occurrence's explanation, the
+// union of consuming items, and compact ranges of the occurrences' original
+// pages and objects. Location and detail stay only when every occurrence
+// shares them.
+type Group struct {
+	diag.Diagnostic
+	Occurrences    int
+	Pages, Objects [][2]int
+}
+
+// SummaryGroups groups a finalized result's findings for summaries and caps
+// groups and their consuming items. Full reports keep every occurrence.
+func (r Result) SummaryGroups() ([]Group, int) {
+	all := Groups(r.Diagnostics)
+	n := min(len(all), SummaryLimit)
+	groups := all[:n:n]
+	for i := range groups {
+		d := &groups[i].Diagnostic
 		if len(d.Items) > SummaryLimit {
 			d.ItemsOmitted = len(d.Items) - SummaryLimit
 			d.Items = d.Items[:SummaryLimit]
 		}
 	}
-	return diagnostics, len(r.Diagnostics) - n
+	return groups, len(all) - n
+}
+
+// Groups combines ordered findings that share code, file and identity kind,
+// keeping the order of each group's first occurrence. Findings without a
+// file or identity kind, or located in the plan, stay alone.
+func Groups(findings []diag.Diagnostic) []Group {
+	type key struct {
+		code       diag.Code
+		file, kind string
+	}
+	var groups []Group
+	index := map[key]int{}
+	pages, objects := map[int][]int{}, map[int][]int{}
+	for _, d := range findings {
+		k := key{d.Code, d.File, d.Identity.Kind}
+		// Plan-located findings point at different authored values.
+		groupable := d.File != "" && d.Identity.Kind != "" && d.Location == nil && d.AuthoredRef == ""
+		at, grouped := index[k]
+		if !groupable || !grouped {
+			at = len(groups)
+			if groupable {
+				index[k] = at
+			}
+			first := d
+			first.Items = slices.Clone(d.Items)
+			groups = append(groups, Group{Diagnostic: first})
+		} else {
+			g := &groups[at].Diagnostic
+			for _, item := range d.Items {
+				if !slices.Contains(g.Items, item) {
+					g.Items = append(g.Items, item)
+				}
+			}
+			if g.Detail != d.Detail {
+				g.Detail = ""
+			}
+			if g.PDFLocation != nil && (d.PDFLocation == nil || *g.PDFLocation != *d.PDFLocation) {
+				g.PDFLocation = nil
+			}
+		}
+		groups[at].Occurrences++
+		if d.PDFLocation != nil && d.PDFLocation.Page > 0 {
+			pages[at] = append(pages[at], d.PDFLocation.Page)
+		}
+		if d.PDFLocation != nil && d.PDFLocation.Object > 0 {
+			objects[at] = append(objects[at], d.PDFLocation.Object)
+		}
+	}
+	for at := range groups {
+		if groups[at].Occurrences > 1 {
+			groups[at].Pages, groups[at].Objects = ranges(pages[at]), ranges(objects[at])
+		}
+	}
+	return groups
+}
+
+// ranges compacts positive numbers into sorted inclusive ranges.
+func ranges(values []int) [][2]int {
+	slices.Sort(values)
+	values = slices.Compact(values)
+	var out [][2]int
+	for _, v := range values {
+		if n := len(out); n > 0 && out[n-1][1]+1 == v {
+			out[n-1][1] = v
+		} else {
+			out = append(out, [2]int{v, v})
+		}
+	}
+	return out
 }
 
 func coalesce(input []diag.Diagnostic) []diag.Diagnostic {
@@ -165,7 +247,8 @@ func coalesce(input []diag.Diagnostic) []diag.Diagnostic {
 		key := findingKey{code: d.Code, file: d.File, identity: d.Identity}
 		// Only these finding families carry equivalent navigation evidence
 		// from occurrence inspection and actual assembly.
-		observedNavigation := (d.Code == diag.SourceNavigationRemoved || d.Code == diag.SourceURIBaseRemoved || d.Code == diag.SourceRelativeActionContext) &&
+		observedNavigation := (d.Code == diag.SourceNavigationRemoved || d.Code == diag.SourceURIBaseRemoved || d.Code == diag.SourceRelativeActionContext ||
+			d.Code == diag.SourceActiveContentRemoved) &&
 			(d.Identity.Phase == "source_observation" || d.Identity.Phase == "assembly")
 		if observedNavigation {
 			key.identity.Phase = ""

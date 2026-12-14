@@ -25,7 +25,7 @@ func TestOutcomePrecedence(t *testing.T) {
 	} {
 		var ds []diag.Diagnostic
 		for _, c := range tc.codes {
-			ds = append(ds, diag.New(c, "test"))
+			ds = append(ds, diag.Report(c, diag.InvalidApplicationRequest()))
 		}
 		status := diag.Outcome(ds)
 		if string(status) != tc.status {
@@ -39,12 +39,12 @@ func TestRegistryIsCompleteAndImmutable(t *testing.T) {
 		if d.Description == "" || d.Severity != "error" && d.Severity != "warning" || d.Severity == "warning" && d.Class != "" || d.Severity == "error" && d.Class == "" {
 			t.Fatalf("%s: %+v", code, d)
 		}
-		if diag.New(code, "message").Severity != d.Severity {
+		if diag.Report(code, diag.InvalidApplicationRequest()).Severity != d.Severity {
 			t.Fatal(code)
 		}
 	}
 	delete(registry, diag.PlanNull)
-	if diag.New(diag.PlanNull, "test").Severity != "error" {
+	if diag.Report(diag.PlanNull, diag.InvalidApplicationRequest()).Severity != "error" {
 		t.Fatal("registry mutation reached definitions")
 	}
 }
@@ -130,5 +130,5 @@ func TestUnknownIdentifierCannotBecomeExecutableMeaning(t *testing.T) {
 			t.Fatal("unknown identifier became a plausible core result")
 		}
 	}()
-	diag.New(code, "unknown")
+	diag.Report(code, diag.InvalidApplicationRequest())
 }

@@ -5,6 +5,7 @@ package outcome_test
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/resoltico/pdfconcat/internal/core/diag"
@@ -12,7 +13,7 @@ import (
 )
 
 func TestFullPreservesDistinctFindingsAndMergesOnlyEquivalentConsumers(t *testing.T) {
-	base := diag.Report(diag.SourceViewerSettingsRemoved, diag.SourceViewerSettingsAreOmittedFromComposedOutput(), "first")
+	base := diag.Report(diag.SourceViewerSettingsRemoved, diag.ViewerSettingsOmitted(), "first")
 	base.File = "/source.pdf"
 	base.PDFLocation = &diag.PDFLocation{Object: 1, Path: "Catalog.PageLayout"}
 	equivalent := base
@@ -45,27 +46,27 @@ func TestFullPreservesDistinctFindingsAndMergesOnlyEquivalentConsumers(t *testin
 func TestFullOrdersByOutcomePriorityAndPreservesPeerOrder(t *testing.T) {
 	r := outcome.New("check")
 	r.Diagnostics = []diag.Diagnostic{
-		diag.New(diag.PlanNull, "invalid first"),
-		diag.New(diag.SourceUnreadable, "failed first"),
-		diag.New(diag.PlanValue, "invalid second"),
-		diag.New(diag.SourceXfaRemoved, "warning"),
-		diag.New(diag.ReportWriteFailed, "failed second"),
-		diag.New(diag.Interrupted, "interrupted"),
+		finding(diag.PlanNull, "invalid first"),
+		finding(diag.SourceUnreadable, "failed first"),
+		finding(diag.PlanValue, "invalid second"),
+		finding(diag.SourceXfaRemoved, "warning"),
+		finding(diag.ReportWriteFailed, "failed second"),
+		finding(diag.Interrupted, "interrupted"),
 	}
 	full := r.Full()
 	want := []string{"failed second", "interrupted", "failed first", "invalid first", "invalid second", "warning"}
-	for i, message := range want {
-		if full.Diagnostics[i].Message != message {
+	for i, label := range want {
+		if full.Diagnostics[i].Detail != label {
 			t.Fatalf("priority or peer order changed at %d: %+v", i, full.Diagnostics)
 		}
 	}
-	if full.Status != diag.StatusInterrupted || r.Diagnostics[0].Message != "invalid first" {
+	if full.Status != diag.StatusInterrupted || r.Diagnostics[0].Detail != "invalid first" {
 		t.Fatal("ordering changed outcome or input", full)
 	}
 }
 
 func TestFindingIdentityUsesTypedFactsAndPhaseNotWording(t *testing.T) {
-	first := diag.Report(diag.DestinationsRenamed, diag.OriginalDestinationQIsNowQ("original-a", "replacement"), "first")
+	first := diag.Report(diag.DestinationsRenamed, diag.DestinationRenamed("original-a", "replacement"), "first")
 	first.File = "source.pdf"
 	first.PDFLocation = &diag.PDFLocation{Object: 4, Path: "Names.Dests"}
 	first.Identity.Phase = "assembly"
@@ -73,7 +74,7 @@ func TestFindingIdentityUsesTypedFactsAndPhaseNotWording(t *testing.T) {
 	same.Message = "Different rendering."
 	same.Detail = "Different rendered technical explanation."
 	same.Items = []string{"second"}
-	other := diag.Report(diag.DestinationsRenamed, diag.OriginalDestinationQIsNowQ("original-b", "replacement"), "third")
+	other := diag.Report(diag.DestinationsRenamed, diag.DestinationRenamed("original-b", "replacement"), "third")
 	other.File = first.File
 	other.PDFLocation = first.PDFLocation
 	other.Identity.Phase = "assembly"
@@ -95,9 +96,9 @@ func TestDistinctConsumersPrecedeSummaryCap(t *testing.T) {
 	for range outcome.SummaryLimit {
 		items = append(items, "second")
 	}
-	r.Diagnostics = []diag.Diagnostic{diag.Report(diag.PlanValue, diag.EffectiveSOURCEDATEEPOCHMustBeUnixSecondsFromThrough(), items...)}
+	r.Diagnostics = []diag.Diagnostic{diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), items...)}
 	full := r.Full()
-	summary, omitted := full.CappedDiagnostics()
+	summary, omitted := full.SummaryGroups()
 	if omitted != 0 || summary[0].ItemsOmitted != 0 || !reflect.DeepEqual(summary[0].Items, []string{"first", "second", "third"}) {
 		t.Fatalf("duplicate consumers reached the summary: %+v", summary)
 	}
@@ -120,5 +121,47 @@ func TestSignatureDiscardIdentityUsesCounts(t *testing.T) {
 	if len(full.Diagnostics) != 2 || !reflect.DeepEqual(full.Diagnostics[0].Items, []string{"/items/0", "/items/1"}) ||
 		!reflect.DeepEqual(full.Diagnostics[1].Items, []string{"/items/2"}) {
 		t.Fatalf("signature counts did not determine finding identity: %+v", full.Diagnostics)
+	}
+}
+
+// finding labels a synthetic diagnostic through its detail, which ordering ignores.
+func finding(code diag.Code, label string) diag.Diagnostic {
+	return diag.Report(code, diag.PDFProcessingFailure(label))
+}
+
+func TestSummaryGroupsRepeatedFindingsByCodeFileAndKind(t *testing.T) {
+	occurrence := func(file string, page, object int, item string) diag.Diagnostic {
+		d := diag.Report(diag.SourceURIBaseRemoved, diag.URIBaseEvidence(int64(object), 0, "Catalog.URI.Base", false), item)
+		d.File, d.PDFLocation = file, &diag.PDFLocation{Page: page, Object: object}
+		d.Detail = "object " + strconv.Itoa(object)
+		return d
+	}
+	r := outcome.New("check")
+	for i, page := range []int{3, 1, 2, 5} {
+		r.Diagnostics = append(r.Diagnostics, occurrence("a.pdf", page, 10+i, "/items/0"))
+	}
+	r.Diagnostics = append(r.Diagnostics, occurrence("b.pdf", 1, 7, "/items/1"),
+		diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), "/a"), diag.Report(diag.PlanValue, diag.SourceDateEpochRange(), "/b"))
+	full := r.Full()
+	if len(full.Diagnostics) != 7 {
+		t.Fatalf("full report lost occurrences: %d", len(full.Diagnostics))
+	}
+	groups, omitted := full.SummaryGroups()
+	if omitted != 0 || len(groups) != 4 {
+		t.Fatalf("groups: %+v", groups)
+	}
+	// Errors sort first; groups keep the order of their first occurrence.
+	a := groups[2]
+	if a.File != "a.pdf" || a.Occurrences != 4 || !reflect.DeepEqual(a.Pages, [][2]int{{1, 3}, {5, 5}}) ||
+		!reflect.DeepEqual(a.Objects, [][2]int{{10, 13}}) || a.PDFLocation != nil || a.Detail != "" ||
+		!reflect.DeepEqual(a.Items, []string{"/items/0"}) {
+		t.Fatalf("grouped occurrence: %+v", a)
+	}
+	if b := groups[3]; b.File != "b.pdf" || b.Occurrences != 1 || b.Pages != nil || b.PDFLocation == nil || b.Detail == "" {
+		t.Fatalf("single occurrence changed: %+v", b)
+	}
+	// Findings without a file or identity kind are never merged.
+	if groups[0].Occurrences != 1 || groups[1].Occurrences != 1 {
+		t.Fatalf("unattributed findings merged: %+v", groups[:2])
 	}
 }

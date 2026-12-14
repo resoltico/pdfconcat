@@ -229,7 +229,7 @@ func TestStagedByteWitnessRefusesSameSizeDifferentValidPDF(t *testing.T) {
 		}
 		if swap {
 			if published || stage.Published() || len(findings) != 1 || findings[0].Code != diag.OutputInvalid ||
-				!strings.Contains(findings[0].Message, "SHA-256") || string(saved) != "incumbent" {
+				!strings.Contains(findings[0].Detail, "SHA-256") || string(saved) != "incumbent" {
 				t.Fatalf("same-size substitution escaped the byte witness: %v %v", published, findings)
 			}
 		} else if !published || len(findings) != 0 || testPDFIdentity(saved) != emitted {
@@ -317,7 +317,7 @@ func TestStageCleanupPreservesPrimaryFindingsAndReportsOperation(t *testing.T) {
 			if err := handle.Close(); err != nil {
 				t.Fatal(err)
 			}
-			findings := []diag.Diagnostic{diag.New(diag.OutputInvalid, "synthetic pre-publication refusal")}
+			findings := []diag.Diagnostic{diag.IOFailure(diag.OutputInvalid, diag.IOCause{NativeDetail: "synthetic pre-publication refusal"})}
 			abortStage(stage, tc.role, target, &findings)
 			if len(findings) != 2 || findings[0].Code != diag.OutputInvalid || findings[1].Code != tc.code ||
 				findings[1].File != target || !strings.Contains(findings[1].Message, tc.word) ||

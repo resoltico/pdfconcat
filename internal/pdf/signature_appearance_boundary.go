@@ -94,7 +94,7 @@ func appearanceBoundaryFailure(c context.Context, s *model.Context, ref types.In
 }
 
 func appearanceBoundaryIOFailure(site sourceSite, reason string, err error) error {
-	finding := diag.IOFailure(diag.SourceUnreadable, diag.IOCause{Reason: reason, NativeDetail: err.Error()})
+	finding := diag.IOFailure(diag.SourceUnreadable, diag.IOCause{NativeDetail: reason + ": " + err.Error()})
 	finding.PDFLocation = site.location()
 	return &policyError{finding: finding, err: err}
 }

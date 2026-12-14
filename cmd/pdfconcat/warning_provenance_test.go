@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,12 +86,14 @@ func TestLocatedWarningsSurviveIndependentSummaryCapsAndLaterFailure(t *testing.
 		if count != 25 || len(objects) != 25 {
 			t.Fatalf("distinct bindings collapsed: %d %v", count, objects)
 		}
-		if len(result.Diagnostics) != 20 || result.DiagnosticsOmitted != len(full.Diagnostics)-20 {
-			t.Fatalf("diagnostic cap: summary%d omitted%d full%d", len(result.Diagnostics), result.DiagnosticsOmitted, len(full.Diagnostics))
+		// The summary shows the 25 bindings as one group with their objects.
+		if result.DiagnosticsOmitted != 0 || len(result.Diagnostics) >= len(full.Diagnostics) {
+			t.Fatalf("diagnostic groups: summary%d omitted%d full%d", len(result.Diagnostics), result.DiagnosticsOmitted, len(full.Diagnostics))
 		}
 		for _, f := range result.Diagnostics {
 			if f.Code.String() == "source_navigation_removed" {
-				if len(f.Items) != 20 || f.ItemsOmitted != 2 || f.PDFLocation == nil {
+				if len(f.Items) != 20 || f.ItemsOmitted != 2 || f.Occurrences != 25 || f.PDFLocation != nil ||
+					!slices.Equal(f.PDFPages, [][2]int{{2, 2}}) || len(f.PDFObjects) == 0 {
 					t.Fatalf("independent item cap lost evidence: %+v", f)
 				}
 			}

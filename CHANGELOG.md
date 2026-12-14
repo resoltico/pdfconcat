@@ -2,6 +2,43 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Deliver originals separately if their scripts matter: retained actions that run code or launch programs are now removed with a warning. See [active content](docs/PDF-POLICY.md#active-content).
+- Accept result `format_version` 12: summaries group repeated findings with `occurrences`, `pdf_pages` and `pdf_objects`; full reports keep every occurrence. [Output](docs/CLI.md#output)
+- Treat exit 2 as the result of any path problem: missing, denied, in-use, nonregular or refused paths in every role are now `invalid` with typed causes, never exit 1. [Exit status](docs/CLI.md#output)
+- On Windows, rename paths using `< > " | ? *`, control characters or `name:stream`, and destinations ending in a dot or space or named like `CON`. [Paths](docs/PLAN.md#members-and-paths)
+
+### Changes
+
+- `help build` and `help check` list options, size syntax and one example, and link to the documentation for plans, output and PDF policy instead of repeating policy prose.
+- On Windows, staged `.pdfconcat.*.tmp` files are hidden and temporary until publication. See [cleanup after forced termination](docs/CLI.md).
+- Paper names match in any letter case and cover ISO 216 A0–A10 and B0–B10, besides Letter, Legal and Tabloid, in plans and `--fit-to`. See [plan sizes](docs/PLAN.md).
+- Untagged packets no longer warn per source: `source_structure_partial` appears only with `partial` coverage, and removed viewer settings warn only when they differ from the PDF default.
+- Text output prints findings first, one line per group, shows paths verbatim with only control and bidi characters escaped, omits unknown facts and names `check` destinations `Planned output`.
+- An existing destination that is read-only or open in another program is refused before the build as `output_unavailable` or `report_unavailable`.
+- Diagnostics carry their next step in a new `remedy` field, printed after the message as `Remedy:` in text output. [Diagnostic evidence](docs/CLI.md#diagnostic-evidence)
+- Every diagnostic message now comes from one catalog of whole sentences, with counts that agree in number and lengths shown to two decimals. [Message catalog](docs/CLI.md#message-catalog)
+- Native, backend and library error text moved from `message` to `detail`, so `message` no longer varies with the operating system or locale.
+- Plan syntax and type errors no longer repeat the JSON library's own error text; their code, JSON pointer and line and column locate the problem.
+
+### Fixed
+
+- Accept sources that use keys newer than their declared version, such as AFRelationship under 1.3, reading them at the required version with a `source_version_raised` warning.
+- Accept zero-length encoded page contents, Form XObjects and tiling patterns as empty content instead of refusing them as truncated.
+- Publish and clean up output on macOS exFAT and FAT32, where file identity changes once written; exFAT, lacking hard links, reserves the name. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
+
+### Security
+
+- The executable no longer links package `net`, HTTP, TLS or process-launching code; pdfcpu's network and certificate code compiles only with opt-in tags. [Security](SECURITY.md#input-and-pdf-behaviour)
+
+### Contributors
+
+- Tests run qpdf and Poppler through one runner that gives LF text and ignores per-host stderr noise, so the oracle suite passes on Windows; Windows CI now requires it.
+- Run tests with `-timeout 25m`, as CI does. See [CONTRIBUTING.md](CONTRIBUTING.md#build-and-ordinary-tests).
+- Build with Go 1.27.5 and refreshed dependencies, including golangci-lint 2.16 and govulncheck 1.11.
+- Test pdfcpu's network code with `-tags pdfcpu_network` and its certificate and signature code with `-tags pdfcpu_signatures`. [Provenance](third_party/pdfcpu/PROVENANCE.md)
+
 ## [0.23.0] - 2026-12-02
 
 - Preserve the standard roles of pre-1.5 PDFs when composing them, including in packets with later effective versions. [PDF policy](docs/PDF-POLICY.md#structure-ownership)

@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -75,11 +74,11 @@ func TestLargeRealContentOperatorsPassIndependentParserAndRaster(t *testing.T) {
 		if err = os.WriteFile(path, output.Bytes(), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if raw, err := exec.CommandContext(t.Context(), tools.QPDF, "--check", path).CombinedOutput(); err != nil {
+		if raw, err := tools.Combined(t.Context(), tools.QPDF, "--check", path); err != nil {
 			t.Fatalf("qpdf: %v %s", err, raw)
 		}
 		prefix := filepath.Join(t.TempDir(), "page")
-		if raw, err := exec.CommandContext(t.Context(), tools.PDFToPPM, "-f", "1", "-l", "1", "-singlefile", "-r", "72", "-png", path, prefix).CombinedOutput(); err != nil {
+		if raw, err := tools.Combined(t.Context(), tools.PDFToPPM, "-f", "1", "-l", "1", "-singlefile", "-r", "72", "-png", path, prefix); err != nil {
 			t.Fatalf("Poppler: %v %s", err, raw)
 		}
 		data, err := os.ReadFile(prefix + ".png")

@@ -14,7 +14,8 @@ This is a modified local source distribution of `github.com/pdfcpu/pdfcpu`
 The root module replaces pdfcpu with this directory. It is **modified source**,
 not the untouched released module. Build metadata exposes the local replacement;
 scanners must retain that identity. `PDFCONCAT-PATCH.json` records the exact changed
-source hashes and upstream hashes. This source tree is the canonical patch owner;
+source hashes and upstream hashes; `.github/scripts/verify-dependency.py --complete`
+checks against the downloaded release that it lists exactly the changed files. This source tree is the canonical patch owner;
 there is no second patch file or cache patching step.
 
 The strict source-object option collapses repeated direct `Type /ExtGState`

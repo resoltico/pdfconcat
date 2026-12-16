@@ -65,6 +65,10 @@ otherwise `~/.local/bin/pdfconcat`. On Windows it is
 `%LOCALAPPDATA%\Programs\PDFConcat\pdfconcat.exe`.
 Choose another absolute folder with `--install-dir DIR` or `-InstallDir DIR`.
 
+Before activating or removing the executable, the installer prints the operation,
+version and full path. The output also identifies planned PATH edits and any
+backup of a replaced executable.
+
 Open a new terminal after PATH changes, then verify:
 
 ```sh
@@ -181,8 +185,8 @@ program. An update requires intact ownership state and every remaining managed
 file to match its receipt. An intact receipt with a missing executable can be
 repaired by reinstalling; remaining owned files must verify.
 
-Alternatively, `PDFCONCAT_VERSION` supplies the release when no version argument
-is given. Clear an environment pin to return to latest:
+Alternatively, `PDFCONCAT_VERSION` supplies the release for install or update
+when no version argument is given. Uninstall uses the local receipt. Clear an environment pin to return to latest:
 
 ```sh
 unset PDFCONCAT_VERSION
@@ -302,8 +306,11 @@ merely because they became empty. Unrelated files are preserved.
 ## Uninstall
 
 Use the reviewed installer matching the installed release. If you used the
-README quick install, get the release number from `pdfconcat --version` and
-follow the matching [download and review steps](#update-and-choose-a-release).
+README quick install, run the exact executable path printed at installation with
+`--version` to identify its release. Follow the matching
+[download and review steps](#update-and-choose-a-release). Use the printed
+install directory when there are several installations or the default directory
+has changed.
 Run the saved installer as shown below to remove an unchanged installation and
 only the PATH entries it owns.
 
@@ -328,8 +335,10 @@ directory, then remove only the files you intend to remove. An installer-created
 directory is removed only if empty and never if it is a filesystem root.
 
 Unix PATH cleanup uses the exact recorded startup path and generated line or Fish
-entry for this install directory. It preserves other installations and user edits;
-symlinked startup files remain symlinks. Windows removes only its exact added user
+entry for this install directory. Identical duplicate entries are kept with the
+startup filename reported for inspection. A separator added to a file without
+a final newline is removed when the original content can be verified and no
+user content follows the entry. Symlinked startup files remain symlinks. Windows removes only its exact added user
 PATH entry, preserving raw text, empty segments, environment references and value
 kind. A PATH entry can be conservatively retained with a warning if unrelated
 files remain in the shared install directory; removing it could break other tools.
@@ -338,8 +347,9 @@ uninstall and reports the entry left for manual removal.
 
 Windows uninstall removes an owned PATH entry before deleting
 the executable or receipt. A failed PATH write leaves those files intact for
-retry. A later file-removal failure can leave partial progress; inspect the
-reported paths before retrying or using the manual cleanup above.
+retry. A later file-removal failure can leave partial progress. Use the same
+uninstall command to finish pending cleanup after resolving the reported cause.
+Preserve any reported transaction directory while diagnosing a failure.
 
 Your PDFs, plans and reports are not installer-managed files.
 
@@ -430,8 +440,10 @@ Open a new terminal after a saved PATH change.
 When another executable comes first on the installer's PATH, the installer
 reports its path. Use the quoted full path printed by the installer to run the
 new copy. On Windows, the check uses the installer session's PATH after any
-session update. To check what your terminal resolves, use `command -v pdfconcat`
-on macOS or Linux, or `Get-Command pdfconcat.exe` in PowerShell. Remove a
+session update. Windows also checks whether a machine PATH copy can take
+precedence when a new environment is built. To check what your terminal resolves,
+use `command -v pdfconcat` on macOS or Linux, or `Get-Command pdfconcat.exe` in
+PowerShell. Remove a
 conflicting installation using the method that installed it.
 
 On macOS, the installer reports a recognizable system-managed copy at

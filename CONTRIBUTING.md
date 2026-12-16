@@ -252,7 +252,9 @@ not cover browser downloads, Gatekeeper or SmartScreen prompts, managed-device
 policies, or proxies. Before releasing an installer change, also run the
 documented command by hand in a fresh account on at least one system per
 operating system, and check that the output reads well in a light and a dark
-terminal theme.
+terminal theme. After publication, the Release workflow independently checks
+the stable release's public shell installer on Linux, runs the installed binary
+by full path, and uninstalls with download commands blocked.
 
 ## Permanent corpus
 

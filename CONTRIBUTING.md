@@ -252,7 +252,9 @@ not cover browser downloads, Gatekeeper or SmartScreen prompts, managed-device
 policies, or proxies. Before releasing an installer change, also run the
 documented command by hand in a fresh account on at least one system per
 operating system, and check that the output reads well in a light and a dark
-terminal theme.
+terminal theme. After publication, the Release workflow independently checks
+the stable release's public shell installer on Linux, runs the installed binary
+by full path, and uninstalls with download commands blocked.
 
 ## Permanent corpus
 
@@ -328,6 +330,13 @@ Merge it after the required PR checks pass. Tag the resulting `main` commit as
 `vX.Y.Z` and push that tag. The [release workflow](.github/workflows/release.yml)
 qualifies the tagged source and publishes its artifacts after `Required CI` passes.
 Follow that run through publication. Use its output as the release record.
+
+For a runner assignment or artifact download failure, re-run the failed job
+in the original Release run. Packaging retains its verified first build for
+30 days. The reproducibility job compares an independent clean build against
+that artifact, and each installer job downloads the same artifact by ID.
+Targeted re-runs keep successful producers and their outputs. A failed
+packaging job with no retained output must build its own output again.
 
 To retry qualification for an existing unpublished tag after a workflow repair,
 run the **Release** workflow manually from `main` with its `tag` input. It resolves
@@ -451,5 +460,5 @@ against the independently required six targets, hashes and archive members.
 `-compare /absolute/second/dist` also compares delivered checksums from another
 clean checkout of the identical commit. Both builds require identical pinned
 tools and effective environment. CI qualifies only the first build's assets and
-native installers consume those bytes; the second build supplies comparison
-evidence. Neither source delivery nor reproducibility authorizes publication.
+native installers consume those bytes. The separate reproducibility job downloads
+the same artifact and compares an independent build. Neither source delivery nor reproducibility authorizes publication.

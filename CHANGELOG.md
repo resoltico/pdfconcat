@@ -11,6 +11,8 @@
 
 ### Changes
 
+- Install and uninstall report the target, planned PATH edits and any backup before activation or removal. [Installation](docs/INSTALL.md)
+
 - `help build` and `help check` list options, size syntax and one example, and link to the documentation for plans, output and PDF policy instead of repeating policy prose.
 - On Windows, staged `.pdfconcat.*.tmp` files are hidden and temporary until publication. See [cleanup after forced termination](docs/CLI.md).
 - Paper names match in any letter case and cover ISO 216 A0–A10 and B0–B10, besides Letter, Legal and Tabloid, in plans and `--fit-to`. See [plan sizes](docs/PLAN.md).
@@ -25,6 +27,12 @@
 - The `destination_exists` and `source_signature_discard_guidance` remedies name the capability, not command-line syntax. [Message catalog](docs/CLI.md#message-catalog)
 
 ### Fixed
+
+- Retry Windows uninstall after a failure removing the ownership receipt. [Uninstall](docs/INSTALL.md#uninstall)
+- Warn when a Windows machine PATH copy can take precedence in a fresh session. Treat Unix PATH aliases of the installed file as the same copy. [Installation](docs/INSTALL.md#troubleshooting)
+- Preserve duplicate Unix startup entries and restore an installer-added separator when the original bytes still match. [Uninstall](docs/INSTALL.md#uninstall)
+- Detect the native macOS processor even when PATH omits `/usr/sbin`.
+- Ignore inherited release pins during offline uninstall on macOS and Linux. [Uninstall](docs/INSTALL.md#uninstall)
 
 - Accept sources that use keys newer than their declared version, such as AFRelationship under 1.3, reading them at the required version with a `source_version_raised` warning.
 - Accept zero-length encoded page contents, Form XObjects and tiling patterns as empty content instead of refusing them as truncated.

@@ -143,7 +143,7 @@ func verifyLinuxExecutable(payload io.ReaderAt, machine elf.Machine) error {
 	}
 	for _, program := range file.Progs {
 		if program.Type == elf.PT_INTERP {
-			return errors.New("Linux executable requests a dynamic loader")
+			return errors.New("executable requests a dynamic loader")
 		}
 	}
 	libraries, err := file.ImportedLibraries()
@@ -151,7 +151,7 @@ func verifyLinuxExecutable(payload io.ReaderAt, machine elf.Machine) error {
 		return err
 	}
 	if len(libraries) != 0 {
-		return fmt.Errorf("Linux executable requires shared libraries: %v", libraries)
+		return fmt.Errorf("executable requires shared libraries: %v", libraries)
 	}
 	return nil
 }

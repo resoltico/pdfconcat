@@ -4,6 +4,10 @@ on:
   # Protected main requires PR CI; version tags invoke this workflow for release qualification.
   pull_request:
   workflow_call:
+    outputs:
+      artifact-id:
+        description: Immutable release asset artifact qualified by this run
+        value: ${{ jobs.package.outputs.artifact-id }}
     inputs:
       source_ref:
         description: Exact source commit selected by the release workflow
@@ -234,6 +238,8 @@ jobs:
 
   package:
     name: Release packaging
+    outputs:
+      artifact-id: ${{ steps.release-files.outputs.artifact-id }}
     # Darwin executables are ad hoc signed during the build, which needs macOS.
     runs-on: macos-15
     timeout-minutes: 20
@@ -248,7 +254,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: Install pinned GoReleaser for both clean builds
+      - name: Install pinned GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
@@ -293,26 +299,12 @@ jobs:
             /usr/bin/otool -l "$staging_dir/pdfconcat" | /usr/bin/grep -E 'minos 15\.0(\.0)?$'
             /bin/rm -rf "$staging_dir"
           done
-      - name: Reproduce all delivered bytes in an independent clean checkout
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          second="$RUNNER_TEMP/pdfconcat-reproducibility"
-          git worktree add --detach "$second" HEAD
-          goreleaser_binary=$(command -v goreleaser)
-          if [[ -n "$GORELEASER_CURRENT_TAG" || "$GITHUB_REF_TYPE" == tag ]]; then
-            (cd "$second" && "$goreleaser_binary" release --clean --skip=publish)
-          else
-            (cd "$second" && "$goreleaser_binary" release --snapshot --clean)
-          fi
-          cp "$second/.tools/installers/install.sh" "$second/.tools/installers/install.ps1" "$second/.tools/SOURCE.tar.gz" "$second/dist/"
-          go run ./internal/releasecheck -dir dist -compare "$second/dist"
-          git worktree remove --force "$second"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: release-files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
           if-no-files-found: error
-          retention-days: 3
+          retention-days: ${{ inputs.release_tag != '' && 30 || 3 }}
           path: |
             dist/*.tar.gz
             dist/*.zip
@@ -320,6 +312,51 @@ jobs:
             dist/*.cdx.json
             dist/install.sh
             dist/install.ps1
+
+  reproduce:
+    name: Reproduce the retained release files
+    needs: package
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      GORELEASER_CURRENT_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.source_ref || github.sha }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install pinned GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.3
+          install-only: true
+      - name: Require the retained release artifact ID
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ needs.package.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/primary
+          digest-mismatch: error
+      - name: Compare an independent clean build with the retained files
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -n "$GORELEASER_CURRENT_TAG" || "$GITHUB_REF_TYPE" == tag ]]; then
+            goreleaser release --clean --skip=publish
+          else
+            goreleaser release --snapshot --clean
+          fi
+          cp .tools/installers/install.sh .tools/installers/install.ps1 .tools/SOURCE.tar.gz dist/
+          go run ./internal/releasecheck -dir "$RUNNER_TEMP/primary" -compare dist
 
   install:
     name: Install (${{ matrix.os }})
@@ -335,10 +372,17 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.source_ref || github.sha }}
+      - name: Require the retained release artifact ID
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ needs.package.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-files
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          merge-multiple: true
           path: release
+          digest-mismatch: error
       - name: Shells for startup-file checks
         if: runner.os == 'Linux'
         run: |
@@ -372,7 +416,7 @@ jobs:
   required:
     name: Required CI
     if: always()
-    needs: [lint, test, media, build, package, install]
+    needs: [lint, test, media, build, package, reproduce, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

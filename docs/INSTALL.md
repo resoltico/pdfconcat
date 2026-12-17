@@ -57,8 +57,9 @@ Make a nonzero installer exit fail the parent command as well.
 
 Supported systems are macOS 15 or later on Apple Silicon and Intel, Linux on
 x86-64 and ARM64, and Windows 10/11 on x64 and ARM64. Linux builds use
-`CGO_ENABLED=0` and do not need a system C library; execution can still be limited
-by the kernel or device policy. Native CPU selection also handles translated shells.
+`CGO_ENABLED=0` and ship as one static executable per CPU architecture. They run
+on musl-based distributions such as Alpine without a C library or dynamic loader.
+Execution can still be limited by the kernel or device policy. Native CPU selection also handles translated shells.
 
 The default location is `$XDG_BIN_HOME/pdfconcat` when `XDG_BIN_HOME` is set,
 otherwise `~/.local/bin/pdfconcat`. On Windows it is

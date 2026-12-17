@@ -7,8 +7,10 @@ package main
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"debug/elf"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -129,7 +131,39 @@ func manifest(dir string) (map[string]string, error) {
 	}
 	return result, nil
 }
+func verifyLinuxExecutable(payload io.ReaderAt, machine elf.Machine) error {
+	file, err := elf.NewFile(payload)
+	if err != nil {
+		return err
+	}
+	if file.Machine != machine || file.Class != elf.ELFCLASS64 || file.Data != elf.ELFDATA2LSB ||
+		(file.Type != elf.ET_EXEC && file.Type != elf.ET_DYN) {
+		return fmt.Errorf("expected a 64-bit executable for %s, got %s %s %s %s",
+			machine, file.Machine, file.Class, file.Data, file.Type)
+	}
+	for _, program := range file.Progs {
+		if program.Type == elf.PT_INTERP {
+			return errors.New("Linux executable requests a dynamic loader")
+		}
+	}
+	libraries, err := file.ImportedLibraries()
+	if err != nil {
+		return err
+	}
+	if len(libraries) != 0 {
+		return fmt.Errorf("Linux executable requires shared libraries: %v", libraries)
+	}
+	return nil
+}
+
 func archiveMembers(path string) ([]string, error) {
+	machine := elf.EM_NONE
+	switch filepath.Base(path) {
+	case "pdfconcat_linux_amd64.tar.gz":
+		machine = elf.EM_X86_64
+	case "pdfconcat_linux_arm64.tar.gz":
+		machine = elf.EM_AARCH64
+	}
 	result := []string{}
 	if strings.HasSuffix(path, ".zip") {
 		reader, err := zip.OpenReader(path)
@@ -165,6 +199,15 @@ func archiveMembers(path string) ([]string, error) {
 			}
 			if header.Typeflag != tar.TypeReg {
 				return nil, fmt.Errorf("nonregular archive member: %s", header.Name)
+			}
+			if machine != elf.EM_NONE && header.Name == "pdfconcat" {
+				payload, err := io.ReadAll(reader)
+				if err != nil {
+					return nil, err
+				}
+				if err := verifyLinuxExecutable(bytes.NewReader(payload), machine); err != nil {
+					return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+				}
 			}
 			result = append(result, header.Name)
 		}

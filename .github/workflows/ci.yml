@@ -21,6 +21,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GORELEASER_VERSION: v2.20.6
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -63,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=v0.11.0
+          version=v0.12.0
           archive="$RUNNER_TEMP/shellcheck.tar.xz"
           gh release download "$version" --repo koalaman/shellcheck --pattern "shellcheck-${version}.linux.x86_64.tar.xz" --output "$archive"
-          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $archive" | sha256sum --check --strict
+          echo "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754  $archive" | sha256sum --check --strict
           tar -xJf "$archive" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/shellcheck-$version/shellcheck" --version
           echo "$RUNNER_TEMP/shellcheck-$version" >> "$GITHUB_PATH"
@@ -117,6 +120,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      QPDF_CI_VERSION: 12.4.3
     # go test's own -timeout (25m) expires first, so a hang prints stacks.
     timeout-minutes: 35
     steps:
@@ -136,9 +141,9 @@ jobs:
           sudo apt-get install --no-install-recommends -y poppler-utils default-jre-headless
           pdftoppm -v
           java -version
-          qpdf_version=$(cat internal/oracle/qpdf.version)
+          qpdf_version=$QPDF_CI_VERSION
           gh release download "v$qpdf_version" --repo qpdf/qpdf --pattern "qpdf-${qpdf_version}-bin-linux-x86_64.zip" --output "$RUNNER_TEMP/qpdf.zip"
-          echo "db367d897829f22c4198ce1094143c9d467bd6ee7dfabc44ba6f02056b24f8b1  $RUNNER_TEMP/qpdf.zip" | sha256sum --check --strict
+          echo "03de273657212297dd27d1c7d827e30b181a96dac7f0ce8466f20b38455c1781  $RUNNER_TEMP/qpdf.zip" | sha256sum --check --strict
           unzip -q "$RUNNER_TEMP/qpdf.zip" -d "$RUNNER_TEMP/qpdf"
           chmod +x "$RUNNER_TEMP/qpdf/bin/qpdf"
           "$RUNNER_TEMP/qpdf/bin/qpdf" --version
@@ -157,10 +162,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $qpdfVersion = (Get-Content internal/oracle/qpdf.version -Raw).Trim()
+          $qpdfVersion = $env:QPDF_CI_VERSION
           $popplerRelease = 'v26.09.0-0'
           $downloads = @(
-            @{ Repo = 'qpdf/qpdf'; Tag = "v$qpdfVersion"; Asset = "qpdf-$qpdfVersion-msvc64.zip"; Sha256 = 'db87077e683630c1217e0e8f9a20a9749d952ab676e881c3689187763a5de25d'; Program = 'qpdf.exe' },
+            @{ Repo = 'qpdf/qpdf'; Tag = "v$qpdfVersion"; Asset = "qpdf-$qpdfVersion-msvc64.zip"; Sha256 = 'ca71e0cf021ba87613d791ac4c5ce735c10b6e21aee3ed1dae40a87f48cb7e30'; Program = 'qpdf.exe' },
             @{ Repo = 'oschwartz10612/poppler-windows'; Tag = $popplerRelease; Asset = 'Release-26.09.0-0.zip'; Sha256 = '7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0'; Program = 'pdftoppm.exe' }
           )
           foreach ($download in $downloads) {
@@ -258,7 +263,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: v2.20.3
+          version: ${{ env.GORELEASER_VERSION }}
           install-only: true
       - name: Build the qualified release files without publishing
         env:
@@ -333,7 +338,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: v2.20.3
+          version: ${{ env.GORELEASER_VERSION }}
           install-only: true
       - name: Require the retained release artifact ID
         shell: bash

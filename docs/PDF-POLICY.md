@@ -44,7 +44,7 @@ and filesystem boundary is in [SECURITY](../SECURITY.md).
 | Embedded-files index and catalog `AF` | Remove with warning; page FileAttachment annotations remain |
 | Catalog `PageLayout`, `PageMode`, `ViewerPreferences` | Remove before semantic validation, with `source_viewer_settings_removed` per entry whose value differs from the PDF default, including unreadable values |
 | Document Info and catalog-level XMP | Replace/remove. Read PDF 2.0 direct trailer Info without allocating an object number. Metadata attached to retained pages or other objects may remain |
-| Retained actions that run code: `JavaScript`, `Launch`, `ImportData`, `RichMediaExecute`, and `Rendition` with a script | Remove from page `AA`, annotation and widget `A`/`AA`, field `AA` and outline actions, with one located `source_active_content_removed` warning per action. A removed action's `Next` successors take its place. See [active content](#active-content) |
+| Retained actions that run code: `JavaScript`, `Launch`, `ImportData`, `RichMediaExecute`, and `Rendition` with a script | Remove from page `AA`, annotation and widget `A`/`AA`, field `AA` and outline actions, with one located `source_active_content_removed` warning per action. See [active content](#active-content) for how removal affects the action chain |
 | Other retained actions: `GoTo`, `GoToR`, `URI`, `Named`, `SubmitForm`, `ResetForm` and the like | Keep; PDFConcat does not execute them or verify network targets |
 | Relative external actions and catalog URI Base | Keep retained action operands, remove the source Base and warn about location dependence. See [external action context](#external-action-context). |
 
@@ -379,20 +379,13 @@ resource ownership.
 
 ## Active content
 
-Until this release, retained page and annotation actions were kept, including
-scripts and program launchers, on the reasoning that PDFConcat does not execute
-them. That left an assembled packet able to carry, for example, a Launch action
-for `calc.exe` without telling the person who assembled it, while catalog
-scripts were already removed with a warning. The policy now treats every action
-that runs code or launches a program the same way wherever it occurs in retained
-content (owner decision, 2026-12-11).
-
-One classification of action subtypes decides this. A Rendition runs code only
-when it carries a `JS` script. When a removed action begins or continues a
-`Next` chain, its single successor takes its slot, so later safe actions
-remain; a successor given as an array is dropped with it. A Link left without
-any target follows the targetless-link removal described below. This is not a
-sanitizer: other content can still behave differently in a viewer.
+PDFConcat removes actions that run code or launch a program from retained
+content. A Rendition action is removed when it has a `JS` script. If a removed
+action has a single `Next` action, PDFConcat processes that successor in its
+place. If its `Next` is an array, PDFConcat omits that array with the removed
+action. A Link left without a target follows the targetless-link removal rules.
+Other retained actions, including external links and form submissions, can
+still act in a viewer.
 
 ## Destination byte identity
 

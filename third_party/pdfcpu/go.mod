@@ -5,11 +5,11 @@ go 1.26.0
 require (
 	github.com/google/jsonschema-go v0.4.4
 	github.com/hhrutter/tiff v1.0.8
-	github.com/mattn/go-runewidth v0.0.32
+	github.com/mattn/go-runewidth v0.0.33
 	github.com/spf13/cobra v1.10.2
 	github.com/xdg-go/stringprep v1.0.5
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
 	golang.org/x/text v0.45.0
 )

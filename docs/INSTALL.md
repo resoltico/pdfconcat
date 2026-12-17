@@ -414,11 +414,10 @@ gh attestation verify ./install-pdfconcat.sh --repo resoltico/pdfconcat \
   --signer-workflow resoltico/pdfconcat/.github/workflows/release.yml
 ```
 
-The scripts do not disable Gatekeeper, SmartScreen or managed-device policy.
-Mac executables are ad hoc signed, without Developer ID or notarization; Windows
-executables are unsigned. Browser downloads may carry internet markings and
-system policy may block execution even after a matching checksum. Inspect the
-candidate diagnostic shown by the installer before its temporary files are cleaned.
+Mac executables are ad hoc signed without Developer ID or notarization. Windows
+executables are unsigned. Gatekeeper, SmartScreen, Smart App Control and
+managed-device policy remain in effect after checksum verification. Browser
+downloads can carry internet markings that affect execution.
 
 ## Manual installation
 
@@ -438,14 +437,26 @@ If the verified candidate cannot run, use its reported diagnostic to check the
 CPU, minimum OS/runtime and device policy. Do not bypass checksum verification.
 Open a new terminal after a saved PATH change.
 
+On Windows 11, an Application Control policy message in the candidate diagnostic
+can indicate a Smart App Control block. Look for the policy in Event Viewer under
+**Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
+Operational**. [Microsoft's App Control event guide](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/operations/event-id-explanations)
+
+Smart App Control can block an unsigned executable when it cannot establish
+trust through reputation. It offers no per-app exception.
+The install command's PowerShell execution policy applies to the script. Windows
+evaluates the executable separately, including when you extract the archive
+yourself. If device policy blocks the executable, use a system where your policy
+permits it or contact the device administrator.
+[Microsoft's Smart App Control FAQ](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
+
 When another executable comes first on the installer's PATH, the installer
 reports its path. Use the quoted full path printed by the installer to run the
 new copy. On Windows, the check uses the installer session's PATH after any
 session update. Windows also checks whether a machine PATH copy can take
 precedence when a new environment is built. To check what your terminal resolves,
 use `command -v pdfconcat` on macOS or Linux, or `Get-Command pdfconcat.exe` in
-PowerShell. Remove a
-conflicting installation using the method that installed it.
+PowerShell. Remove a conflicting installation using the method that installed it.
 
 On macOS, the installer reports a recognizable system-managed copy at
 `/usr/local/bin/pdfconcat` even when it is absent from PATH. A candidate warning

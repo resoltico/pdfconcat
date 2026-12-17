@@ -15,10 +15,10 @@ import (
 	"github.com/resoltico/pdfconcat/internal/pdffixture"
 )
 
-// TestActionsThatRunCodeAreRemovedWithLocatedWarnings covers a Launch link,
-// page-open JavaScript, a widget keystroke script, a Next chain mixing GoTo,
-// JavaScript and URI, and an outline Launch action. Safe actions stay, and a
-// removed action's successors keep its place in the chain.
+// TestActionsThatRunCodeAreRemovedWithLocatedWarnings covers a Launch link with
+// a mixed Next array, page and widget scripts, a chain of more scripts than
+// the PDF has xref entries, and an outline Launch action. Safe single
+// successors stay, including the URI at the end of the long chain.
 func TestActionsThatRunCodeAreRemovedWithLocatedWarnings(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "active.pdf")
@@ -41,8 +41,8 @@ func TestActionsThatRunCodeAreRemovedWithLocatedWarnings(t *testing.T) {
 				found = append(found, *d.PDFLocation)
 			}
 		}
-		if len(found) != 5 {
-			t.Fatalf("%s: want five located removals, got %+v", op, r.Diagnostics)
+		if len(found) != 24 {
+			t.Fatalf("%s: want 24 located removals, got %d: %+v", op, len(found), r.Diagnostics)
 		}
 		if located == nil {
 			located = found
@@ -58,11 +58,15 @@ func TestActionsThatRunCodeAreRemovedWithLocatedWarnings(t *testing.T) {
 	}
 	kinds := map[types.Name]int{}
 	chained := false
+	links := 0
 	for _, entry := range s.Table {
 		if entry == nil || entry.Free {
 			continue
 		}
 		for _, d := range dictionaries(entry.Object) {
+			if d["Subtype"] == types.Name("Link") {
+				links++
+			}
 			kind, _ := d["S"].(types.Name)
 			kinds[kind]++
 			if kind == "GoTo" && d["Next"] != nil {
@@ -77,8 +81,8 @@ func TestActionsThatRunCodeAreRemovedWithLocatedWarnings(t *testing.T) {
 	if kinds["JavaScript"] != 0 || kinds["Launch"] != 0 {
 		t.Fatalf("code-running actions survived: %v", kinds)
 	}
-	if kinds["GoTo"] < 2 || kinds["URI"] != 1 || !chained {
-		t.Fatalf("safe actions or chain successors lost: %v chained=%t", kinds, chained)
+	if kinds["GoTo"] != 2 || kinds["URI"] != 1 || !chained || links != 1 {
+		t.Fatalf("unexpected retained navigation: actions=%v chained=%t links=%d", kinds, chained, links)
 	}
 }
 

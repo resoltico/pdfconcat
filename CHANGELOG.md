@@ -2,9 +2,11 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-17
+
 ### Action required
 
-- Deliver originals separately if their scripts matter: retained actions that run code or launch programs are now removed with a warning. See [active content](docs/PDF-POLICY.md#active-content).
+- Deliver originals separately if scripts or launch actions matter. PDFConcat removes these actions with warnings and omits their successor arrays. [Active content](docs/PDF-POLICY.md#active-content)
 - Accept result `format_version` 12: summaries group repeated findings with `occurrences`, `pdf_pages` and `pdf_objects`; full reports keep every occurrence. [Output](docs/CLI.md#output)
 - Treat exit 2 as the result of any path problem: missing, denied, in-use, nonregular or refused paths in every role are now `invalid` with typed causes, never exit 1. [Exit status](docs/CLI.md#output)
 - On Windows, rename paths using `< > " | ? *`, control characters or `name:stream`, and destinations ending in a dot or space or named like `CON`. [Paths](docs/PLAN.md#members-and-paths)
@@ -12,7 +14,6 @@
 ### Changes
 
 - Install and uninstall report the target, planned PATH edits and any backup before activation or removal. [Installation](docs/INSTALL.md)
-
 - `help build` and `help check` list options, size syntax and one example, and link to the documentation for plans, output and PDF policy instead of repeating policy prose.
 - On Windows, staged `.pdfconcat.*.tmp` files are hidden and temporary until publication. See [cleanup after forced termination](docs/CLI.md).
 - Paper names match in any letter case and cover ISO 216 A0–A10 and B0–B10, besides Letter, Legal and Tabloid, in plans and `--fit-to`. See [plan sizes](docs/PLAN.md).
@@ -33,7 +34,6 @@
 - Preserve duplicate Unix startup entries and restore an installer-added separator when the original bytes still match. [Uninstall](docs/INSTALL.md#uninstall)
 - Detect the native macOS processor even when PATH omits `/usr/sbin`.
 - Ignore inherited release pins during offline uninstall on macOS and Linux. [Uninstall](docs/INSTALL.md#uninstall)
-
 - Accept sources that use keys newer than their declared version, such as AFRelationship under 1.3, reading them at the required version with a `source_version_raised` warning.
 - Accept zero-length encoded page contents, Form XObjects and tiling patterns as empty content instead of refusing them as truncated.
 - Publish and clean up output on macOS exFAT and FAT32, where file identity changes once written; exFAT, lacking hard links, reserves the name. ([#81](https://github.com/resoltico/pdfconcat/issues/81))
@@ -48,6 +48,9 @@
 - Tests run qpdf and Poppler through one runner that gives LF text and ignores per-host stderr noise, so the oracle suite passes on Windows; Windows CI now requires it.
 - Run tests with `-timeout 25m`, as CI does. See [CONTRIBUTING.md](CONTRIBUTING.md#build-and-ordinary-tests).
 - Build with Go 1.27.5 and refreshed dependencies, including golangci-lint 2.16 and govulncheck 1.11.
+- Package with GoReleaser 2.20.6, which addresses GHSA-5gw7-cgm7-rvfg and GHSA-79fr-fm79-p6hc.
+- Release checks verify static Linux executables on x86-64 and ARM64, and smoke-test the public installer after publication. [Release procedure](CONTRIBUTING.md#release)
+- Retry release qualification using the original verified assets after a runner or download failure. [Release procedure](CONTRIBUTING.md#release)
 - Test pdfcpu's network code with `-tags pdfcpu_network` and its certificate and signature code with `-tags pdfcpu_signatures`. [Provenance](third_party/pdfcpu/PROVENANCE.md)
 - `verify-dependency.py --complete` checks that the pdfcpu patch manifest lists exactly the files the fork changes; CI runs it. [Provenance](third_party/pdfcpu/PROVENANCE.md)
 

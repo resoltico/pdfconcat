@@ -18,6 +18,9 @@ between runs. See [temporary files and saved outputs](docs/CLI.md#reports-and-co
 - [Compare with the pdfcpu CLI](#pdfconcat-or-the-pdfcpu-cli)
 - [Check the limits](#limits)
 
+For detailed contracts, see the [CLI and result reference](docs/CLI.md),
+[plan reference](docs/PLAN.md) and [PDF handling policy](docs/PDF-POLICY.md).
+
 ## Scope and boundaries
 
 Plans can insert blanks for odd-page starts, organize sections with title
@@ -94,6 +97,8 @@ These commands download and execute a release installer. If Windows installation
 fails after download, the command prints the temporary script path for retry.
 To inspect or keep a copy for offline uninstall, pin a release, choose a custom
 directory or avoid PATH changes, follow the [installation guide](docs/INSTALL.md).
+For a Windows application policy error, see
+[troubleshooting](docs/INSTALL.md#troubleshooting).
 Open a new terminal after installation, then verify:
 
 ```sh
@@ -312,7 +317,7 @@ commands. A dash indicates no dedicated built-in workflow.
 
 | Task | pdfcpu CLI v0.16.4 | PDFConcat |
 | --- | --- | --- |
-| Compose source PDFs in a chosen order | [`merge`](https://pdfcpu.io/core/merge/) with one or more inputs in create mode | Direct operands or plan with one or more sources |
+| Compose source PDFs in a chosen order | [`merge --mode create`](https://pdfcpu.io/core/merge/) with one or more inputs [1] | Direct operands or plan with one or more sources |
 | Rewrite an existing output PDF with appended pages | `merge --mode append` | — |
 | Automatically alternate pages from two PDFs | `merge --mode zip` [1] | — |
 | Read a PDF from stdin while merging | One `-` input in `merge` create mode [1] | — |
@@ -343,8 +348,9 @@ commands. A dash indicates no dedicated built-in workflow.
 | Encrypt, decrypt and change PDF passwords | [Security commands](https://pdfcpu.io/getting_started/usage/#security) | — |
 | Fill interactive forms | [`form fill`](https://pdfcpu.io/form/form_fill/) | — |
 
-1. **Merge inputs and order.** pdfcpu zip alternates pages from two files with
-   PDF versions earlier than 2.0 and emits the remainder of the longer input.
+1. **Merge inputs and order.** pdfcpu create mode also accepts a single input.
+   Zip alternates pages from two files with PDF versions earlier than 2.0 and
+   emits the remainder of the longer input.
    PDFConcat uses ascending, non-overlapping ranges within each source item.
    Separate items can repeat, reorder or alternate selections. [pdfcpu merge and piping](https://pdfcpu.io/getting_started/piping/) ·
    [PDFConcat selection rules](docs/PLAN.md#source-selections)

@@ -54,7 +54,7 @@ installers do not disable Gatekeeper, SmartScreen or other protections. Browser
 downloads may carry the operating system's internet mark. A matching checksum
 does not override device policy; inspect the installer's candidate diagnostic.
 Managed devices and features such as Windows Smart App Control may still refuse
-execution.
+execution. See [platform troubleshooting](docs/INSTALL.md#troubleshooting).
 
 ## Input and PDF behaviour
 

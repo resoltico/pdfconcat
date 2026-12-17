@@ -11,12 +11,12 @@
     },
     {
       "path": "go.mod",
-      "sha256": "c2ac24d7bb58a9ee14c08b2160a0fd29d500881517104c29060cc312fef97816",
+      "sha256": "9b4784e35273889976b8373951dc3d65e56fd94d3d3578445921ef887d133583",
       "upstream_sha256": "84cafa715bb4f153155f4f6824b1dbe5bac7f4e3a915af753a7ba51b0c85e1e6"
     },
     {
       "path": "go.sum",
-      "sha256": "d489df17e4280a7ce9f72ba597a4fb5d7128c94e8eb6b324fc862c2552eae426",
+      "sha256": "06b33cf2959b95c9e0341157072ec672b142f6d50998bdbd775b13bbc5a44c37",
       "upstream_sha256": "7b09d9423f9320b8ce8d38d73d21acbaa5c9ab5abffb14be3bef23b9af0c5fdd"
     },
     {

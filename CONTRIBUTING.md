@@ -427,8 +427,8 @@ The CI producer uses `release --snapshot --clean` for non-tag builds and
 Both modes stage six binary archives, `SOURCE.tar.gz`, six SBOMs, two standalone
 installers and `checksums.txt` flat in one workflow artifact.
 
-CI verifies hashes, archive contents, SBOM platforms, Darwin ad hoc signatures
-and minimum OS; scans Darwin binaries with `govulncheck -mode=binary`; and runs
+CI verifies hashes, archive contents, SBOM platforms, Linux ELF architecture and
+static linkage, Darwin ad hoc signatures and minimum OS; scans Darwin binaries with `govulncheck -mode=binary`; and runs
 all seven native installer jobs against those exact staged files. A tag's
 publisher waits for that reusable CI, downloads the qualified artifact, and
 rechecks the complete filename set and hashes. It extracts one nonempty, dated

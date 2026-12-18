@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, report that the archive SHA-256 matches its checksum entry. On all platforms, name the checksum file when verification fails. ([#89](https://github.com/resoltico/pdfconcat/issues/89))
+
 ## [0.24.0] - 2026-12-17
 
 ### Action required

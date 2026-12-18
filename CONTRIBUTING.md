@@ -192,13 +192,16 @@ PDFConcat owns the common engine bodies used by
 [EML Attachment Remover](https://github.com/resoltico/EMLAttachmentRemover/blob/main/install/engine-source.txt),
 [Auditory Lab](https://github.com/resoltico/AuditoryLab/blob/main/install/engine-source.txt)
 and [HTMLCut](https://github.com/resoltico/HTMLCut/blob/main/install/engine-source.txt).
-Keep only literal product differences between `BEGIN PRODUCT SETTINGS` and
-`END PRODUCT SETTINGS`; change common behavior in all four repositories together.
-The copies are self-contained and have no runtime cross-repository dependency.
-Consumers pin a reviewed PDFConcat commit for development/CI parity checks.
-Commit the canonical PDF engine change first, preserve each consumer's product
-settings when copying the scripts, then update every `install/engine-source.txt`
-file to that full PDF commit. From a consumer checkout run:
+The standalone installers differ only in the bounded literal product settings.
+The Bash and PowerShell harnesses share their qualification drivers, with local
+`install_test_product.sh` and `install_test_product.ps1` fixtures for product cases.
+The public smoke scripts are also shared and receive the release manifest name
+from their workflow. The published installers are self-contained.
+
+Commit changes to shared files in PDFConcat first. Copy the reviewed files into
+each consumer, preserve its installer settings and product fixtures, and update
+each `install/engine-source.txt` to the same full commit. Run the native
+qualification checks in each repository. From a consumer checkout run:
 
 ```sh
 python3 install/check-sync.py /absolute/path/to/PDFConcat
@@ -436,8 +439,10 @@ matching changelog section, attests the qualified bytes and creates the release
 with `gh release create --verify-tag --notes-file`. It does not rebuild, re-sign,
 create tags or overwrite an existing release. Prerelease tags remain prereleases.
 Missing or expired qualified artifacts fail publication rather than trigger an
-untested rebuild. Ad hoc signing, checksums and attestations do not establish
-Apple notarization.
+untested rebuild. After a stable release is published, the public installer
+checks on Linux and Windows verify the tagged scripts against `checksums.txt`,
+install the pinned version, and check offline uninstall. Ad hoc signing,
+checksums and attestations do not establish Apple notarization.
 
 ## Contracts and source delivery
 

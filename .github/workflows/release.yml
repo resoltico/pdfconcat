@@ -271,4 +271,4 @@ jobs:
           persist-credentials: false
       - env:
           TAG: ${{ needs.source.outputs.tag }}
-        run: sh install/smoke-public.sh "$GITHUB_REPOSITORY" "$TAG" pdfconcat
+        run: sh install/smoke-public.sh "$GITHUB_REPOSITORY" "$TAG" pdfconcat checksums.txt

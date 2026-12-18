@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Exact published-script qualification against real archives, in isolated homes.
 set -euo pipefail
+# Bash 4.4 added inheritance of errexit in command substitutions. macOS
+# system Bash predates it, so keep explicit failure handling in helpers.
+if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
+    shopt -s inherit_errexit
+fi
 
 completed=0
 work=
@@ -60,7 +65,7 @@ case "${machine}" in x86_64 | amd64) processor=x64 ;; arm64 | aarch64) processor
 platform_suffix=$(setting "${platform}_${processor}")
 [[ -n "${platform_suffix}" ]] || { echo "No release for native ${platform}/${processor}" >&2; exit 2; }
 if [[ "${archive_versioned}" == 1 ]]; then
-    candidates=("${dist}/${archive_prefix}"*"${archive_separator}${platform_suffix}.tar.gz")
+    candidates=("${dist}/${archive_prefix}"[0-9]*"${archive_separator}${platform_suffix}.tar.gz")
     [[ ${#candidates[@]} -eq 1 && -f "${candidates[0]}" ]] || { echo 'Expected one native versioned archive' >&2; exit 2; }
     native_archive=${candidates[0]}
 else native_archive=${dist}/${archive_prefix}${platform_suffix}.tar.gz; fi
@@ -82,6 +87,9 @@ if [[ "${2:-}" == --verify-primary ]]; then
     completed=1
     exit 0
 fi
+driver_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+product_fixture=${driver_dir}/install_test_product.sh
+[[ -f "${product_fixture}" ]] || { echo "Missing product installer fixture: ${product_fixture}" >&2; exit 2; }
 
 fail() { printf '    FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 assert() { local reason=$1; shift; if "$@"; then :; else fail "${reason}"; fi; }
@@ -225,10 +233,6 @@ if command -v zsh >/dev/null; then
     assert 'original last line preserved' grep -qx 'export KEEP=1' "${fixture_home}/.zshrc"
     count=$(marker_count "${fixture_home}/.zshrc"); assert 'one PATH line' test "${count}" = 1
     resolved=$(resolve_in "${zsh_path}" -i -c "command -v ${command_name}"); assert 'new zsh finds installed program' test "${resolved}" = "${fixture_home}/.local/bin/${command_name}"
-    if [[ "${command_name}" == pdfconcat ]]; then
-        env -i HOME="${fixture_home}" PATH="${base_path}" "${fixture_home}/.local/bin/pdfconcat" build -o "${fixture_home}/blank.pdf" --blank --fit-to A4
-        assert 'installed PDFConcat creates a PDF' test -s "${fixture_home}/blank.pdf"
-    fi
     run_installer /bin/zsh; expect_exit 0 'reinstall'
     assert 'reinstall reported' grep -q reinstalled "${work}/out"
     count=$(marker_count "${fixture_home}/.zshrc"); assert 'still one owned line' test "${count}" = 1
@@ -316,6 +320,11 @@ awk '/^sh install.sh --uninstall / {print}' "${work}/out" > "${work}/hint.sh"
 assert 'printed uninstall command has valid shell syntax' sh -n "${work}/hint.sh"
 help_command=$(sed -n 's/^Open a new terminal after a PATH change. Run: //p' "${work}/out")
 assert 'printed quoted command runs installed program' env -i HOME="${fixture_home}" PATH="${base_path}" sh -c "${help_command}"
+for legal in ${legal_files}; do
+    assert "installer retains ${legal}" test -s "${custom_dir}/.${command_name}-install/legal/${legal}"
+done
+assert 'installed product passes its native smoke test' env -i HOME="${fixture_home}" PATH="${base_path}" TMPDIR="${work}" \
+    /bin/bash "${product_fixture}" smoke "${custom_dir}/${command_name}"
 run_installer /bin/sh --install-dir "${custom_dir}" --uninstall; expect_exit 0 'custom uninstall'
 assert 'installer-created folder removed' test ! -e "${custom_dir}"
 
@@ -356,7 +365,8 @@ begin 'uninstall restores a profile without a final newline'
 printf '# existing profile without a newline' > "${fixture_home}/.profile"
 cp "${fixture_home}/.profile" "${work}/original-startup"
 run_installer /bin/sh; expect_exit 0 'install adds its entry after a separator'
-assert 'installer still adds a PATH entry' test "$(marker_count "${fixture_home}/.profile")" = 1
+entries=$(marker_count "${fixture_home}/.profile")
+assert 'installer still adds a PATH entry' test "${entries}" = 1
 run_installer /bin/sh; expect_exit 0 'update retains the recorded separator ownership'
 run_installer /bin/sh --uninstall; expect_exit 0 'uninstall removes the entry and its verified separator'
 assert 'startup file restored byte-for-byte' cmp -s "${fixture_home}/.profile" "${work}/original-startup"
@@ -1207,7 +1217,7 @@ if [ "$matched" = 1 ] && [ "$INSTALLER_TEST_MODE" = failure ]; then exit 91; fi
 if [ "$matched" = 1 ]; then
     recipient=$PPID
     [ "$INSTALLER_TEST_MODE" != group ] || recipient=-$recipient
-    kill -s "$INSTALLER_TEST_SIGNAL" -- "$recipient"
+    exec python3 -c 'import os, signal, sys; os.kill(int(sys.argv[1]), signal.Signals["SIG" + sys.argv[2]])' "$recipient" "$INSTALLER_TEST_SIGNAL"
 fi
 ''')
     shim.chmod(0o755)
@@ -1495,106 +1505,10 @@ PY
 then :; else fail 'startup rewrite recovery matrix'; fi
 
 printf '\n'
-if [[ "${platform}" == macos && "${command_name}" == pdfconcat ]]; then
-    begin 'retired managed system advisory recognizes both PATH orders and protects unverified layouts'
-    legacy_engine=${fixture_home}/legacy-engine.sh
-    # Exercise the real recognition and display logic without accessing a host
-    # installation. Fixture ownership and the authenticated helper digest are
-    # supplied at the metadata boundary.
-    sed '$d' "${installer}" > "${legacy_engine}"
-    if env -i HOME="${fixture_home}" PATH="${base_path}" /bin/sh -s -- "${legacy_engine}" > "${work}/out" 2>&1 <<'EOF'
-. "$1"
-umask 022
-identity_kernel=Darwin
-identity_option=-f
-prefix=$HOME/usr/local
-root=$prefix/libexec/pdfconcat
-binary=$HOME/new/pdfconcat
-mkdir -p -m 755 "$HOME/usr" "$prefix" "$prefix/bin" "$prefix/libexec" "$root" "$root/releases" "$root/fixture" "$root/fixture/payload" "$HOME/new"
-chmod 755 "$HOME/usr" "$prefix" "$prefix/bin" "$prefix/libexec" "$root" "$root/releases" "$root/fixture" "$root/fixture/payload" "$HOME/new"
-for candidate in "$binary" "$root/fixture/setup.sh" "$root/fixture/payload/pdfconcat"; do
-    printf '#!/bin/sh\n: > "$HOME/executed"\n' > "$candidate"; chmod 755 "$candidate"
-done
-expected=4cb122a8fdf38ffd2a8fdd5d66615d5f0ab12dbac42ca7bd27cdb28444711ab3
-payload_hash=$(legacy_hash "$root/fixture/payload/pdfconcat")
-printf 'PDFCONCAT-MACOS-1\nversion v0.6.2\narchitecture arm64\nd payload\nf 755 %s payload/pdfconcat\nf 755 %s setup.sh\n' "$payload_hash" "$expected" > "$root/fixture/receipt"
-chmod 644 "$root/fixture/receipt"
-digest=$(legacy_hash "$root/fixture/receipt")
-mv "$root/fixture" "$root/releases/$digest"
-generation=$root/releases/$digest
-ln -s "releases/$digest" "$root/current"
-ln -s "$root/current/payload/pdfconcat" "$prefix/bin/pdfconcat"
-legacy_mac_stat() {
-    if [ "${mock_mutable_parent:-0}" = 1 ] && [ "$1" = '%u %Lp' ] && [ "$2" = "$prefix" ]; then
-        printf '501 775\n'
-        return
-    fi
-    fixture_meta=$(/usr/bin/stat -f "$1" "$2") || return 1
-    case "$1" in '%u '* ) printf '0 %s\n' "${fixture_meta#* }" ;; *) printf '%s\n' "$fixture_meta" ;; esac
-}
-legacy_hash() {
-    if [ "$1" = "$generation/setup.sh" ] && [ "${mock_helper_match:-0}" = 1 ]; then
-        printf '%s\n' "$expected"
-    else
-        fixture_hash=$(/usr/bin/shasum -a 256 < "$1") || return 1
-        printf '%s\n' "${fixture_hash%% *}"
-    fi
-}
-mock_helper_match=1
-PATH="$prefix/bin:$HOME/new:/usr/bin:/bin" report_command_paths "$prefix" > "$HOME/legacy-first"
-PATH="$HOME/new:$prefix/bin:/usr/bin:/bin" report_command_paths "$prefix" > "$HOME/legacy-second"
-grep -q 'installer session finds another' "$HOME/legacy-first"
-if grep -q 'installer session finds another' "$HOME/legacy-second"; then exit 1; fi
-for report in "$HOME/legacy-first" "$HOME/legacy-second"; do
-    grep -Fq "Retired managed PDFConcat v0.6.2: $prefix/bin/pdfconcat" "$report"
-    grep -Fq '/blob/v0.6.2/docs/MACOS.md#uninstall-pdfconcat' "$report"
-    grep -Fq "/bin/bash $root/current/setup.sh uninstall" "$report"
-done
-mock_mutable_parent=1
-chmod 775 "$prefix"
-PATH="$HOME/new:$prefix/bin:/usr/bin:/bin" report_command_paths "$prefix" > "$HOME/mutable"
-grep -Fq "candidate: $prefix/bin/pdfconcat" "$HOME/mutable"
-grep -q 'parent directory failed the ownership, permission or ACL checks' "$HOME/mutable"
-grep -q '#uninstall-pdfconcat' "$HOME/mutable"
-if grep -q 'Historical removal command' "$HOME/mutable"; then exit 1; fi
-mock_mutable_parent=0
-legacy_system_advice "$prefix" > "$HOME/root-mutable"
-grep -q 'parent directory failed the ownership, permission or ACL checks' "$HOME/root-mutable"
-if grep -q 'Historical removal command' "$HOME/root-mutable"; then exit 1; fi
-chmod 755 "$prefix"
-printf '#!/bin/sh\nexit 86\n' > "$generation/payload/pdfconcat"
-legacy_system_advice "$prefix" > "$HOME/changed"
-grep -Fq "candidate: $prefix/bin/pdfconcat" "$HOME/changed"
-grep -q 'Receipt version v0.6.2. Executable bytes do not match' "$HOME/changed"
-grep -q '#uninstall-pdfconcat' "$HOME/changed"
-if grep -Eq 'Historical removal command|Retired managed PDFConcat v0.6.2' "$HOME/changed"; then exit 1; fi
-cp "$binary" "$generation/payload/pdfconcat"
-mock_helper_match=0
-legacy_system_advice "$prefix" > "$HOME/unverified"
-grep -q 'Retired managed' "$HOME/unverified"
-if grep -q 'Historical removal command' "$HOME/unverified"; then exit 1; fi
-mock_helper_match=1
-chmod 777 "$generation/setup.sh"
-legacy_system_advice "$prefix" > "$HOME/unsafe"
-grep -q 'Retired managed' "$HOME/unsafe"
-if grep -q 'Historical removal command' "$HOME/unsafe"; then exit 1; fi
-chmod 777 "$root/releases"
-legacy_system_advice "$prefix" > "$HOME/unsafe-parent"
-[ ! -s "$HOME/unsafe-parent" ]
-chmod 755 "$root/releases"
-mv "$generation/receipt" "$generation/receipt.saved"
-legacy_system_advice "$prefix" > "$HOME/receiptless"
-mv "$generation/receipt.saved" "$generation/receipt"
-mv "$prefix/bin/pdfconcat" "$prefix/bin/managed-saved"
-cp "$binary" "$prefix/bin/pdfconcat"
-PATH="$prefix/bin:$HOME/new:/usr/bin:/bin" report_command_paths "$prefix" > "$HOME/unrelated"
-grep -q 'installer session finds another' "$HOME/unrelated"
-if grep -q 'Retired managed' "$HOME/unrelated"; then exit 1; fi
-legacy_system_advice "$HOME/absent" > "$HOME/no-install"
-[ ! -s "$HOME/no-install" ] && [ ! -s "$HOME/receiptless" ] && [ ! -e "$HOME/executed" ]
-EOF
-    then last_exit=0; else last_exit=$?; fi
-    expect_exit 0 'retired managed advice only observes verified layout and helper'
+if [[ "${platform}" == macos ]]; then
+    begin 'product-specific macOS compatibility checks'
+    assert 'product-specific macOS compatibility checks pass' env -i HOME="${fixture_home}" PATH="${base_path}" TMPDIR="${work}" \
+        /bin/bash "${product_fixture}" macos-compatibility "${installer}"
 fi
 
 if [[ "${failures}" -gt 0 ]]; then printf '%s check(s) failed.\n' "${failures}" >&2; exit 1; fi

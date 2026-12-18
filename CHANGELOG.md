@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-18
+
+### Fixed
+
+- On Windows, report that the archive SHA-256 matches its checksum entry. On all platforms, name the checksum file when verification fails. ([#89](https://github.com/resoltico/pdfconcat/issues/89))
+
+### Contributors
+
+- Fail installer qualification if the Bash harness exits before completing the requested checks.
+
 ## [0.24.0] - 2026-12-17
 
 ### Action required

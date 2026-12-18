@@ -909,6 +909,8 @@ try {
         $receiptFile = Join-Path $state 'receipt.json'
         $receiptSeal = Join-Path $state 'receipt.sha256'
         Check 'fresh -File install succeeds' ((Invoke-Installer $shell @('-InstallDir', $dir, '-NoModifyPath') -AsFile) -eq 0)
+        $verified = '(?m)^  Verified +{0}\r?$' -f [regex]::Escape("The archive SHA-256 matches its entry in $checksumName.")
+        Check 'checksum success names the archive and manifest' ((Get-Output) -cmatch $verified)
         Check 'executable installed' (Test-Path -LiteralPath $exe)
         if (-not (Test-Path -LiteralPath $exe)) { continue }
         Check 'receipt installed' (Test-Path -LiteralPath $receiptFile)
@@ -987,7 +989,8 @@ try {
         $lines = @([IO.File]::ReadAllLines((Join-Path $Dist $checksumName)) | ForEach-Object { $_ -replace '\A[0-9a-fA-F]{64}', ('0' * 64) })
         [IO.File]::WriteAllLines((Join-Path $tampered $checksumName), $lines)
         Check 'bad checksum fails through -File' ((Invoke-Installer $shell @('-InstallDir', $dir, '-NoModifyPath') $tampered -AsFile) -ne 0)
-        Check 'checksum cause is shown' ((Get-Output) -match 'does not match its published SHA-256')
+        Check 'checksum cause is shown' ((Get-Output).Contains("The archive SHA-256 does not match its entry in $checksumName."))
+        Check 'checksum mismatch omits success output' ((Get-Output) -cnotmatch '(?m)^  Verified +')
         Check 'binary and receipt unchanged' ((Get-FileHash -LiteralPath $exe).Hash -eq $before -and [IO.File]::ReadAllText($receiptFile) -ceq $beforeReceipt -and [IO.File]::ReadAllText($receiptSeal) -ceq $beforeSeal)
         Check 'version mismatch fails' ((Invoke-Installer $shell @('-InstallDir', $dir, '-NoModifyPath', '-Version', '999.0.0')) -ne 0)
         Check 'version mismatch reported' ((Get-Output) -match 'not 999.0.0')

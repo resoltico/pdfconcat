@@ -24,21 +24,18 @@ jobs:
     outputs:
       tag: ${{ steps.source.outputs.tag }}
       sha: ${{ steps.source.outputs.sha }}
+      smoke_sha: ${{ steps.source.outputs.smoke_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.workflow_sha }}
       - id: source
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" == v* ]]
-          git check-ref-format "refs/tags/$TAG"
-          source_sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
-          git merge-base --is-ancestor "$source_sha" origin/main
-          printf 'tag=%s\nsha=%s\n' "$TAG" "$source_sha" >> "$GITHUB_OUTPUT"
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 .github/scripts/release_candidate.py
 
   ci:
     if: ${{ !inputs.qualified_run_id }}
@@ -193,6 +190,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
           TAG: ${{ needs.source.outputs.tag }}
+          SMOKE_SHA: ${{ needs.source.outputs.smoke_sha }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
@@ -217,6 +215,7 @@ jobs:
                   'resolvedDependencies': [
                       {'name': 'release-workflow', 'uri': 'git+' + repository + '@' + e['GITHUB_REF'], 'digest': {'gitCommit': e['WORKFLOW_SHA']}},
                       {'name': 'release-source', 'uri': 'git+' + repository + '@' + tag_ref, 'digest': {'gitCommit': e['SOURCE_SHA']}},
+                      {'name': 'public-smoke', 'uri': 'git+' + repository + '@' + e['SMOKE_SHA'], 'digest': {'gitCommit': e['SMOKE_SHA']}},
                   ],
               },
               'runDetails': {
@@ -252,12 +251,7 @@ jobs:
           TAG: ${{ needs.source.outputs.tag }}
         run: |
           set -euo pipefail
-          # Prerelease tags stay prereleases; build metadata may contain hyphens.
-          version="${TAG#v}"
-          base_version="${version%%+*}"
-          options=()
-          case "$base_version" in *-*) options+=(--prerelease) ;; esac
-          gh release create "$TAG" --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" "${options[@]}" \
+          gh release create "$TAG" --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" \
             release/*.tar.gz release/*.zip release/*.cdx.json release/install.sh release/install.ps1 release/checksums.txt
 
   public-install:
@@ -269,6 +263,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.source.outputs.smoke_sha }}
       - env:
           TAG: ${{ needs.source.outputs.tag }}
         run: sh install/smoke-public.sh "$GITHUB_REPOSITORY" "$TAG" pdfconcat checksums.txt
@@ -282,6 +277,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.source.outputs.smoke_sha }}
       - env:
           TAG: ${{ needs.source.outputs.tag }}
         shell: pwsh

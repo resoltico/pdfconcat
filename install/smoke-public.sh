@@ -6,9 +6,12 @@ repository=${1:?usage: smoke-public.sh OWNER/REPO TAG COMMAND INSTALLER_MANIFEST
 tag=${2:?expected a release tag}
 command_name=${3:?expected the installed command name}
 manifest=${4:?expected the installer checksum manifest}
-if ! printf '%s\n' "${tag}" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-    printf 'Public install smoke applies to stable release tags; skipped %s.\n' "${tag}"
-    exit 0
+case "${tag}" in
+    *[!v0123456789.]*) printf 'Expected a canonical stable release tag.\n' >&2; exit 1 ;;
+esac
+if ! printf '%s\n' "${tag}" | grep -Eq '^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'; then
+    printf 'Expected a canonical stable release tag.\n' >&2
+    exit 1
 fi
 printf '%s\n' "${repository}" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
 printf '%s\n' "${command_name}" | grep -Eq '^[A-Za-z0-9_-]+$'

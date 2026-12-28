@@ -58,6 +58,12 @@ def isolated_env(work):
     return env
 
 
+def native_target():
+    cpu = os.environ.get("RUNNER_ARCH", platform.machine()).lower()
+    arch = {"x64": "amd64", "x86_64": "amd64", "amd64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[cpu]
+    return ("windows" if WINDOWS else sys.platform), arch
+
+
 def verify_installation(destination, tag, source, work, env):
     version = tag[1:]
     executable = destination / ("pdfconcat" + SUFFIX)
@@ -69,6 +75,8 @@ def verify_installation(destination, tag, source, work, env):
     metadata = json.loads(invoke([executable, "version", "--json"], work, env, capture=True).stdout)
     if (metadata["version"], metadata["commit"]) != (version, source):
         raise ValueError(f"Installed executable differs from {tag} at {source}: {metadata}")
+    if metadata["platform"] != "/".join(native_target()):
+        raise ValueError(f"The installed executable is not the native target: {metadata['platform']}.")
     record = destination / ".pdfconcat-install"
     legal = record / "legal"
     if {entry.name for entry in legal.iterdir()} != LEGAL or not (record / "record.sha256").is_file():
@@ -96,9 +104,7 @@ def uninstall(engine, destination, sentinel, work, env):
 
 
 def legacy_fixture(work, mirror):
-    cpu = os.environ.get("RUNNER_ARCH", platform.machine()).lower()
-    arch = {"x64": "amd64", "x86_64": "amd64", "amd64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[cpu]
-    system = "windows" if WINDOWS else sys.platform
+    system, arch = native_target()
     archive = f"pdfconcat_{system}_{arch}." + ("zip" if WINDOWS else "tar.gz")
     if mirror is None:
         mirror = work / "legacy-assets"

@@ -100,10 +100,13 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if command.Name == "version" {
 		v, err := Version(host.BuildMetadata, host.ReleaseOverride)
 		if err == nil {
-			if !command.JSON {
-				_, err = fmt.Fprintf(stdout, "pdfconcat %s (%s, %s, %s)\n", v.Version, v.Commit, v.Go, v.Platform)
-			} else {
+			switch {
+			case command.JSON:
 				err = JSON(stdout, v)
+			case command.ShortVersion:
+				_, err = fmt.Fprintf(stdout, "pdfconcat %s\n", v.Version)
+			default:
+				_, err = fmt.Fprintf(stdout, "pdfconcat %s (%s, %s, %s)\n", v.Version, v.Commit, v.Go, v.Platform)
 			}
 		}
 		return query(err)

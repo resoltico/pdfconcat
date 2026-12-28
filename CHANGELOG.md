@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Use `pdfconcat version` for text build metadata. `pdfconcat --version` prints only the command and version for installer checks. [Command line](docs/CLI.md)
+
 ### Contributors
 
 - Verify shared installer harnesses against the existing source pin. Native Windows tests require a live prior executable during an update.

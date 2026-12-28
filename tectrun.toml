@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+schema_version = 2
+
+[product]
+id = "pdfconcat"
+name = "PDFConcat"
+command = "pdfconcat"
+environment_prefix = "PDFCONCAT"
+windows_folder = "PDFConcat"
+
+[release]
+repository = "resoltico/pdfconcat"
+
+[[targets]]
+os = "linux"
+arch = "x86_64"
+libc = "static"
+asset = "pdfconcat_linux_amd64.tar.gz"
+executable = "pdfconcat"
+legal_files = ["LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"]
+
+[[targets]]
+os = "linux"
+arch = "aarch64"
+libc = "static"
+asset = "pdfconcat_linux_arm64.tar.gz"
+executable = "pdfconcat"
+legal_files = ["LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"]
+
+[[targets]]
+os = "macos"
+arch = "x86_64"
+asset = "pdfconcat_darwin_amd64.tar.gz"
+executable = "pdfconcat"
+legal_files = ["LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"]
+
+[[targets]]
+os = "macos"
+arch = "aarch64"
+asset = "pdfconcat_darwin_arm64.tar.gz"
+executable = "pdfconcat"
+legal_files = ["LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"]
+
+[[targets]]
+os = "windows"
+arch = "x86_64"
+asset = "pdfconcat_windows_amd64.zip"
+executable = "pdfconcat.exe"
+legal_files = ["LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"]
+
+[[targets]]
+os = "windows"
+arch = "aarch64"
+asset = "pdfconcat_windows_arm64.zip"
+executable = "pdfconcat.exe"
+legal_files = ["LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"]

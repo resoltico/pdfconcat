@@ -24,7 +24,7 @@ type Operand struct {
 type Command struct {
 	Name, Plan, Output, BaseDir, Report, Schema string
 	Fitting                                     *packet.FitPolicy
-	Overwrite, Help, JSON                       bool
+	Overwrite, Help, JSON, ShortVersion         bool
 	Operands                                    []Operand
 }
 
@@ -75,6 +75,7 @@ func Parse(args []string) (Command, *app.Result) {
 		return c, nil
 	case "--version":
 		c.Name = "version"
+		c.ShortVersion = true
 	case "help":
 		c.Help = true
 		if len(args) == 1 {
@@ -310,7 +311,7 @@ func Help(command string) string {
 	case "licenses":
 		return "Usage: pdfconcat licenses\nPrint the licenses of PDFConcat and of the third-party software it contains.\n"
 	case "version":
-		b.WriteString("Usage: pdfconcat version [--json]\n")
+		b.WriteString("Usage: pdfconcat version [--json]\n       pdfconcat --version [--json]\n")
 	default:
 		fmt.Fprintf(&b, "Usage: pdfconcat %s [options] (--plan FILE|- | ITEM...)\n", command)
 		b.WriteString("Each ITEM is a PDF path or --blank, in supplied order. Blank-only input needs --fit-to SIZE.\n")

@@ -438,13 +438,21 @@ names carry no version, for example `pdfconcat_linux_amd64.tar.gz`.
 The CI producer uses `release --snapshot --clean` for non-tag builds and
 `release --clean --skip=publish` for the canonical stable tag. Both modes stage six
 binary archives, `SOURCE.tar.gz`, six SBOMs, two legacy installers and a qualification
-checksum manifest. For a stable tag, the pinned Tectrun action builds and verifies
-the bundle in the same artifact using [tectrun.toml](tectrun.toml). The archives
-keep the individual notices and add `NOTICES.txt` from `pdfconcat licenses`.
+checksum manifest. The pinned Tectrun action builds and verifies the bundle in
+the same artifact using [tectrun.toml](tectrun.toml). PR snapshots report `0.0.0`
+so the native lanes can exercise the exact-version probe and legacy migration.
+The probe uses `v0.0.0` as a disposable Tectrun plan input. CI creates no Git tag
+or GitHub release for a snapshot, and records the source SHA to distinguish
+snapshots. Tagged builds use the actual release tag for the executable and plan.
+The archives keep the individual notices and add `NOTICES.txt` from `pdfconcat licenses`.
 
 CI verifies hashes, archive contents, SBOM platforms, Linux ELF architecture and
 static linkage, Darwin ad hoc signatures and minimum OS; scans Darwin binaries with `govulncheck -mode=binary`; and runs
-all seven native installer jobs against those exact staged files. The publisher
+all seven native installer jobs against those exact staged files. Each job
+reports the standalone installer checks and the Tectrun checks in separate
+steps. Tectrun qualification includes a refused install over the real `v0.24.1`
+receipt, removal with the original exact-tag installer, and a fresh install.
+Both steps must pass. The publisher
 waits for reusable CI, binds its retained asset set to the tag and checks the
 Tectrun plan against the qualified archives and engines. It publishes the verified
 Tectrun launchers, engines and release plan alongside the archives, source,
@@ -459,6 +467,11 @@ tag is already public by its exact URL. Both public jobs must explicitly pass
 for that tag before Latest can move. The promotion job checks the prior Latest
 again, then verifies the promoted tag and each launcher route. The workflow uses
 the built-in `GITHUB_TOKEN` throughout.
+
+Record saved-launcher upgrades and installed-engine `update` as separate
+rehearsals. For the latter, use an older qualified Tectrun-managed fixture and
+run its installed engine with `update --version vX.Y.Z` against the staged
+exact tag. The public smoke jobs check fresh install and offline uninstall.
 
 ## Contracts and source delivery
 

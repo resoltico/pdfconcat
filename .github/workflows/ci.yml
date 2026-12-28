@@ -245,6 +245,8 @@ jobs:
     name: Release packaging
     outputs:
       artifact-id: ${{ steps.release-files.outputs.artifact-id }}
+      bundle-tag: ${{ steps.bundle-identity.outputs.tag }}
+      bundle-source: ${{ steps.bundle-identity.outputs.sha }}
     # Darwin executables are ad hoc signed during the build, which needs macOS.
     runs-on: macos-15
     timeout-minutes: 20
@@ -304,13 +306,22 @@ jobs:
             /usr/bin/otool -l "$staging_dir/pdfconcat" | /usr/bin/grep -E 'minos 15\.0(\.0)?$'
             /bin/rm -rf "$staging_dir"
           done
+      - name: Identify the version and source of the packaged binaries
+        id: bundle-identity
+        run: |
+          tag=$(jq -er '"v" + .version' dist/metadata.json)
+          source_sha=$(git rev-parse HEAD)
+          test "$(jq -er .commit dist/metadata.json)" = "$source_sha"
+          if [[ -n "$GORELEASER_CURRENT_TAG" ]]; then
+            test "$tag" = "$GORELEASER_CURRENT_TAG"
+          fi
+          printf 'tag=%s\nsha=%s\n' "$tag" "$source_sha" >> "$GITHUB_OUTPUT"
       - name: Build and verify the Tectrun bundle from these exact archives
-        if: inputs.release_tag != ''
         uses: resoltico/tectrun@4f4057bed4e07af9e92dc93a24f0e66f06a50a07 # v0.4.0
         with:
           tectrun-tag: v0.4.0
-          tag: ${{ inputs.release_tag }}
-          product-revision: ${{ inputs.source_ref }}
+          tag: ${{ steps.bundle-identity.outputs.tag }}
+          product-revision: ${{ steps.bundle-identity.outputs.sha }}
           archives: dist
           output: dist/tectrun
       - id: release-files
@@ -428,10 +439,9 @@ jobs:
         shell: pwsh
         run: ./install/install_test.ps1 -Dist "$PWD\release"
       - name: Qualify the exact Tectrun bundle and native product version probe
-        if: inputs.release_tag != ''
         env:
-          TAG: ${{ inputs.release_tag }}
-          SOURCE_SHA: ${{ inputs.source_ref }}
+          TAG: ${{ needs.package.outputs.bundle-tag }}
+          SOURCE_SHA: ${{ needs.package.outputs.bundle-source }}
           PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
         shell: bash
         run: |

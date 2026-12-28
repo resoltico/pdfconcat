@@ -14,6 +14,7 @@
 ### Contributors
 
 - Verify shared installer harnesses against the existing source pin. Native Windows tests require a live prior executable during an update.
+- PR snapshots use version `0.0.0` so all seven native lanes can qualify the exact Tectrun bundle and legacy migration before merge. [Qualification](CONTRIBUTING.md#qualification-and-publication)
 - Enable immutable releases and use a canonical stable tag for publication. The Linux and Windows exact-tag installer checks gate Latest. [Release procedure](CONTRIBUTING.md#release)
 
 ## [0.24.1] - 2026-12-18

@@ -12,6 +12,44 @@ for offline removal, save it using the instructions below.
 Release installers link to this guide at the build's Git commit. Installers
 from the source tree link to the guide on `main`.
 
+For a release that includes `release-plan.json`, use the
+[Tectrun installer instructions](#tectrun-managed-releases). The remaining
+sections describe the earlier standalone installers and their receipts.
+
+## Tectrun-managed releases
+
+Download `install.sh` or `install.ps1` from the exact PDFConcat release. Verify
+the release and saved asset with GitHub CLI before running it. The saved launcher
+installs its own release. Both launchers use `--install-dir` and
+`--no-modify-path`, including the PowerShell launcher. Use `--help` to display
+the supported options. [Tectrun release and asset verification](https://github.com/resoltico/tectrun/blob/v0.4.0/RELEASE.md#verify-a-saved-installer)
+
+If the directory already contains a legacy-managed PDFConcat installation,
+uninstall it first using the standalone `install.sh` or `install.ps1` asset
+from its exact release tag. Use the same directory and PATH settings as that
+installation. Then run the new release's saved launcher. See the legacy
+[uninstall instructions](#uninstall) for the argument spelling. This preserves
+your PDFs, plans and other files that PDFConcat does not own.
+
+To update or uninstall a Tectrun-managed copy, use the saved engine in
+`.pdfconcat-install/engine/` under the install directory. On Windows the engine
+is `tectrun-engine.exe`. The default locations are shown below.
+
+```sh
+engine="${XDG_BIN_HOME:-$HOME/.local/bin}/.pdfconcat-install/engine/tectrun-engine"
+"$engine" update
+```
+
+```powershell
+$engine = "$env:LOCALAPPDATA\Programs\PDFConcat\.pdfconcat-install\engine\tectrun-engine.exe"
+& $engine update
+```
+
+Use `uninstall` in place of `update` for offline removal. The engine may leave
+its persistent product lock in the installation directory. For an update to a
+specific Tectrun-managed release, verify and run that release's saved launcher
+against the same directory. [Tectrun update and uninstall](https://github.com/resoltico/tectrun/tree/v0.4.0#update)
+
 ## Download, inspect and install
 
 On macOS or Linux, save the latest installer, inspect it, then run it:

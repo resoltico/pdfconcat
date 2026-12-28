@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pdfconcat-publication
+  cancel-in-progress: false
+
 jobs:
   source:
     name: Resolve the existing release tag
@@ -46,12 +50,16 @@ jobs:
       release_tag: ${{ needs.source.outputs.tag }}
 
   release:
-    name: Publish the qualified artifacts
+    name: Stage and verify the immutable release
     needs: [source, ci]
     if: ${{ !cancelled() && needs.source.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.qualified_run_id != '')) }}
     # Signing, packaging and all seven native installer jobs ran in reusable CI.
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    outputs:
+      release_id: ${{ steps.stage.outputs.release_id }}
+      previous_latest: ${{ steps.stage.outputs.previous_latest }}
+      digests: ${{ steps.stage.outputs.digests }}
     permissions:
       contents: write      # create the GitHub release; never create its tag
       actions: read        # retrieve a prior qualified artifact without rebuilding
@@ -63,6 +71,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ needs.source.outputs.sha }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.source.outputs.smoke_sha }}
+          path: orchestration
       - name: Validate a previously qualified run
         id: qualification
         if: ${{ inputs.qualified_run_id != '' }}
@@ -186,6 +199,12 @@ jobs:
           if version['commit'] != e['SOURCE_SHA'] or version['version'] != e['TAG'][1:]:
               raise SystemExit('Qualified executable does not match the tag commit/version.')
           PYTHON
+      - name: Verify the plan and prepare the final asset inventory
+        env:
+          TAG: ${{ needs.source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          SMOKE_SHA: ${{ needs.source.outputs.smoke_sha }}
+        run: python3 orchestration/.github/scripts/release_publish.py prepare
       - name: Bind provenance to source and workflow revisions
         env:
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
@@ -200,6 +219,7 @@ jobs:
           e = os.environ
           repository = e['GITHUB_SERVER_URL'] + '/' + e['GITHUB_REPOSITORY']
           tag_ref = 'refs/tags/' + e['TAG']
+          tectrun = json.loads(Path('publish/release-plan.json').read_bytes())
           predicate = {
               'buildDefinition': {
                   'buildType': 'https://actions.github.io/buildtypes/workflow/v1',
@@ -216,6 +236,7 @@ jobs:
                       {'name': 'release-workflow', 'uri': 'git+' + repository + '@' + e['GITHUB_REF'], 'digest': {'gitCommit': e['WORKFLOW_SHA']}},
                       {'name': 'release-source', 'uri': 'git+' + repository + '@' + tag_ref, 'digest': {'gitCommit': e['SOURCE_SHA']}},
                       {'name': 'public-smoke', 'uri': 'git+' + repository + '@' + e['SMOKE_SHA'], 'digest': {'gitCommit': e['SMOKE_SHA']}},
+                      {'name': 'tectrun', 'uri': 'git+https://github.com/resoltico/tectrun@refs/tags/v' + tectrun['tectrun_version'], 'digest': {'gitCommit': tectrun['tectrun_revision']}},
                   ],
               },
               'runDetails': {
@@ -238,47 +259,77 @@ jobs:
         with:
           predicate-type: https://slsa.dev/provenance/v1
           predicate-path: ${{ runner.temp }}/release-provenance.json
-          subject-path: |
-            release/*.tar.gz
-            release/*.zip
-            release/checksums.txt
-            release/*.cdx.json
-            release/install.sh
-            release/install.ps1
-      - name: Publish without rebuilding or modifying the qualified files
+          subject-path: publish/*
+      - name: Verify the draft and publish without changing Latest
+        id: stage
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.source.outputs.tag }}
-        run: |
-          set -euo pipefail
-          gh release create "$TAG" --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" \
-            release/*.tar.gz release/*.zip release/*.cdx.json release/install.sh release/install.ps1 release/checksums.txt
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+        run: python3 orchestration/.github/scripts/release_publish.py stage
 
   public-install:
     name: Smoke-test the public installer
     needs: [source, release]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      passed: ${{ steps.smoke.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.source.outputs.smoke_sha }}
-      - env:
+      - id: smoke
+        env:
           TAG: ${{ needs.source.outputs.tag }}
-        run: sh install/smoke-public.sh "$GITHUB_REPOSITORY" "$TAG" pdfconcat checksums.txt
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          DIGEST: ${{ fromJSON(needs.release.outputs.digests)['install.sh'] }}
+        run: |
+          python3 .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --digest "$DIGEST"
+          echo "passed=$TAG" >> "$GITHUB_OUTPUT"
 
   public-install-windows:
     name: Smoke-test the public Windows installer
     needs: [source, release]
     runs-on: windows-2022
     timeout-minutes: 10
+    outputs:
+      passed: ${{ steps.smoke.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.source.outputs.smoke_sha }}
+      - id: smoke
+        env:
+          TAG: ${{ needs.source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          DIGEST: ${{ fromJSON(needs.release.outputs.digests)['install.ps1'] }}
+        shell: bash
+        run: |
+          python .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --digest "$DIGEST"
+          echo "passed=$TAG" >> "$GITHUB_OUTPUT"
+
+  promote:
+    name: Promote the smoke-tested candidate to Latest
+    needs: [source, release, public-install, public-install-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.source.outputs.smoke_sha }}
       - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.source.outputs.tag }}
-        shell: pwsh
-        run: ./install/smoke-public.ps1 -Repository $env:GITHUB_REPOSITORY -Tag $env:TAG -Command pdfconcat -Manifest checksums.txt -Prefix PDFCONCAT
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          RELEASE_ID: ${{ needs.release.outputs.release_id }}
+          PREVIOUS_LATEST: ${{ needs.release.outputs.previous_latest }}
+          DIGESTS: ${{ needs.release.outputs.digests }}
+          UNIX_SMOKE: ${{ needs.public-install.outputs.passed }}
+          WINDOWS_SMOKE: ${{ needs.public-install-windows.outputs.passed }}
+        run: python3 .github/scripts/release_publish.py promote

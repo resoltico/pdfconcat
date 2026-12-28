@@ -109,9 +109,10 @@ pdfconcat --help
 If your shell resolves a different copy, use the quoted path printed by the
 installer. See [PATH troubleshooting](docs/INSTALL.md#troubleshooting).
 
-Re-run the download-and-install command to update an unchanged installer-managed
-copy. Receiptless executables require the
-[replacement or keep-existing steps](docs/INSTALL.md#existing-executable-without-an-installer-receipt).
+If the release includes `release-plan.json`, follow the
+[Tectrun update or migration instructions](docs/INSTALL.md#tectrun-managed-releases).
+For an earlier standalone installer, re-run the download-and-install command
+using a release that still uses the standalone installer.
 
 Use documentation matching the installed executable's
 [release tag](https://github.com/resoltico/pdfconcat/releases).

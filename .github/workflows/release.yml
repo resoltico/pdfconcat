@@ -74,7 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ needs.source.outputs.smoke_sha }}
+          ref: ${{ github.workflow_sha }}
           path: orchestration
       - name: Validate a previously qualified run
         id: qualification
@@ -279,7 +279,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ needs.source.outputs.smoke_sha }}
+          ref: ${{ github.workflow_sha }}
       - id: smoke
         env:
           TAG: ${{ needs.source.outputs.tag }}
@@ -300,7 +300,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ needs.source.outputs.smoke_sha }}
+          ref: ${{ github.workflow_sha }}
       - id: smoke
         env:
           TAG: ${{ needs.source.outputs.tag }}
@@ -322,7 +322,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ needs.source.outputs.smoke_sha }}
+          ref: ${{ github.workflow_sha }}
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.source.outputs.tag }}

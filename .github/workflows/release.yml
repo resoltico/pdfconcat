@@ -59,6 +59,7 @@ jobs:
     outputs:
       release_id: ${{ steps.stage.outputs.release_id }}
       previous_latest: ${{ steps.stage.outputs.previous_latest }}
+      update_required: ${{ steps.stage.outputs.update_required }}
       digests: ${{ steps.stage.outputs.digests }}
     permissions:
       contents: write      # create the GitHub release; never create its tag
@@ -99,10 +100,11 @@ jobs:
           if run['status'] != 'completed' or run['workflow_id'] != workflow['id'] or run['event'] not in ('push', 'workflow_dispatch'):
               raise SystemExit('Expected a completed Release workflow run.')
           subprocess.run(['git', 'merge-base', '--is-ancestor', run['head_sha'], 'origin/main'], check=True)
-          def definition(revision):
-              return subprocess.check_output(['git', 'show', revision + ':.github/workflows/ci.yml'])
-          if definition(run['head_sha']) != definition(e['WORKFLOW_SHA']):
-              raise SystemExit('Qualification workflow changed; complete fresh qualification.')
+          def definition(revision, name):
+              return subprocess.check_output(['git', 'show', revision + ':.github/workflows/' + name])
+          for name in ('ci.yml', 'package.yml'):
+              if definition(run['head_sha'], name) != definition(e['WORKFLOW_SHA'], name):
+                  raise SystemExit('Qualification workflow changed; complete fresh qualification.')
           def items(path, key):
               pages = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp', prefix + path]))
               return [item for page in pages for item in page[key]]
@@ -311,9 +313,63 @@ jobs:
           python .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --digest "$DIGEST"
           echo "passed=$TAG" >> "$GITHUB_OUTPUT"
 
+  update-fixture:
+    name: Package the older Tectrun-managed fixture
+    needs: [source, release]
+    if: needs.release.outputs.update_required == 'true'
+    uses: ./.github/workflows/package.yml
+    with:
+      source_ref: ${{ needs.source.outputs.sha }}
+      artifact_name: installed-update-fixture
+
+  public-update:
+    name: Exercise installed-engine update against the staged exact tag
+    needs: [source, release, update-fixture]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      evidence: ${{ steps.update.outputs.evidence }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.workflow_sha }}
+      - name: Require the older fixture artifact
+        env:
+          FIXTURE_ID: ${{ needs.update-fixture.outputs.artifact-id }}
+        run: test -n "$FIXTURE_ID"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.update-fixture.outputs.artifact-id }}
+          merge-multiple: true
+          path: fixture
+          digest-mismatch: error
+      - id: update
+        env:
+          TAG: ${{ needs.source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          DIGEST: ${{ fromJSON(needs.release.outputs.digests)['install.sh'] }}
+          FIXTURE_ID: ${{ needs.update-fixture.outputs.artifact-id }}
+        run: |
+          test "$(jq -er .product_tag fixture/tectrun/release-plan.json)" = v0.0.0
+          test "$(jq -er .product_revision fixture/tectrun/release-plan.json)" = "$SOURCE_SHA"
+          cp fixture/pdfconcat_*.tar.gz fixture/pdfconcat_*.zip fixture/tectrun/
+          python3 .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --digest "$DIGEST" \
+            --previous-mirror fixture/tectrun --installed-engine-update
+          printf 'evidence=%s/%s/%s\n' "$TAG" "$SOURCE_SHA" "$DIGEST" >> "$GITHUB_OUTPUT"
+          printf 'Installed-engine exact-tag update passed for %s at %s with install.sh SHA-256 %s from unpublished fixture v0.0.0 (artifact %s).\n' \
+            "$TAG" "$SOURCE_SHA" "$DIGEST" "$FIXTURE_ID" >> "$GITHUB_STEP_SUMMARY"
+
   promote:
     name: Promote the smoke-tested candidate to Latest
-    needs: [source, release, public-install, public-install-windows]
+    needs: [source, release, public-install, public-install-windows, public-update]
+    if: >-
+      ${{
+        !cancelled() && needs.source.result == 'success' && needs.release.result == 'success'
+        && needs.public-install.result == 'success' && needs.public-install-windows.result == 'success'
+        && (needs.public-update.result == 'success'
+            || (needs.public-update.result == 'skipped' && needs.release.outputs.update_required == 'false'))
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -332,4 +388,5 @@ jobs:
           DIGESTS: ${{ needs.release.outputs.digests }}
           UNIX_SMOKE: ${{ needs.public-install.outputs.passed }}
           WINDOWS_SMOKE: ${{ needs.public-install-windows.outputs.passed }}
+          UPDATE_EVIDENCE: ${{ needs.public-update.outputs.evidence }}
         run: python3 .github/scripts/release_publish.py promote

@@ -22,9 +22,14 @@ class Releases:
         self.events = []
         self.draft = draft
         self.immutable = True
+        self.previous_immutable = False
+        self.previous_tectrun = False
 
     def latest(self):
         return self.latest_tag
+
+    def latest_release(self):
+        return {"id": 2, "tag_name": self.latest_tag, "prerelease": False, "immutable": self.previous_immutable}
 
     def verify_tag(self, tag, source):
         if (tag, source) != (self.tag, SOURCE):
@@ -51,6 +56,8 @@ class Releases:
         self.latest_tag = self.tag
 
     def assets(self, release_id):
+        if release_id == 2:
+            return [{"name": "release-plan.json", "state": "uploaded"}] if self.previous_tectrun else []
         self.events.append("inventory")
         return [{"name": name, "digest": f"sha256:{digest}", "state": "uploaded"}
                 for name, digest in self.digests.items()]
@@ -86,8 +93,10 @@ class ReleaseGateTests(unittest.TestCase):
     def stage(self):
         return stage(self.github, TAG, SOURCE, self.notes, self.payload)
 
-    def promote(self, release, unix=TAG, windows=TAG):
-        promote(self.github, TAG, SOURCE, *release, unix, windows)
+    def promote(self, release, unix=TAG, windows=TAG, update=None):
+        if update is None:
+            update = f"{TAG}/{SOURCE}/{release[2]['install.sh']}"
+        promote(self.github, TAG, SOURCE, *release, unix, windows, update)
 
     def test_require_exact_public_smoke_and_verify_latest(self):
         release = self.stage()
@@ -103,6 +112,30 @@ class ReleaseGateTests(unittest.TestCase):
         self.promote(release)
         self.assertEqual(self.github.latest(), TAG)
         self.assertEqual(events[-5:], ["promote", *LAUNCHERS])
+
+    def test_cutover_holds_latest_without_matching_installed_engine_update(self):
+        release = self.stage()
+        for evidence in ("", f"{PREVIOUS}/{SOURCE}/{release[2]['install.sh']}",
+                         f"{TAG}/{'b' * 40}/{release[2]['install.sh']}",
+                         f"{TAG}/{SOURCE}/{'b' * 64}"):
+            with self.subTest(evidence=evidence), self.assertRaisesRegex(ValueError, "update evidence must match"):
+                self.promote(release, update=evidence)
+            self.assertEqual(self.github.latest(), PREVIOUS)
+        self.assertNotIn("promote", self.github.events)
+        self.promote(release)
+        self.assertEqual(self.github.latest(), TAG)
+
+    def test_later_release_with_immutable_tectrun_latest_needs_the_two_fresh_smokes(self):
+        self.github.previous_immutable = True
+        self.github.previous_tectrun = True
+        self.promote(self.stage(), update="")
+        self.assertEqual(self.github.latest(), TAG)
+
+    def test_immutable_legacy_latest_still_requires_the_cutover_rehearsal(self):
+        self.github.previous_immutable = True
+        with self.assertRaisesRegex(ValueError, "update evidence must match"):
+            self.promote(self.stage(), update="")
+        self.assertEqual(self.github.latest(), PREVIOUS)
 
     def test_resume_complete_draft_and_public_candidate(self):
         self.github.draft = True

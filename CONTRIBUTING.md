@@ -472,11 +472,15 @@ again, then verifies the promoted tag and each launcher route. The workflow uses
 the built-in `GITHUB_TOKEN` throughout.
 
 The first cutover uses the same pinned packaging workflow to build a disposable
-older `v0.0.0` fixture from the candidate source. The run verifies the fixture
-bundle, retains it as `installed-update-fixture`, and records its artifact ID
-alongside the successful update evidence. Each attempt can build its own fixture
-without depending on an expiring PR artifact. A failed or unavailable fixture or
-update leaves the prior Latest in place.
+older `v0.0.0` fixture from the candidate source and retains it as
+`installed-update-fixture`. A read-only job downloads that exact artifact,
+verifies its digest, and exercises installation and offline uninstall before
+the release can be staged. The public update job then uses the same artifact
+against the staged tag and records its ID alongside the update evidence. Each
+run can build its own fixture without depending on an expiring PR artifact.
+A failed or unavailable fixture blocks staging. A failed or unverified update
+leaves the prior Latest in place. Releases after an immutable Tectrun-backed
+Latest skip the cutover fixture and still require both fresh-install smokes.
 
 For a separate local installed-engine rehearsal, retain the older PR qualification
 artifact and record its SHA-256, PR head, packaged source SHA and plan tag. The

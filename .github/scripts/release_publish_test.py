@@ -90,13 +90,14 @@ class ReleaseGateTests(unittest.TestCase):
             (self.payload / name).write_bytes(name.encode())
         self.github = Releases(path.name for path in self.payload.iterdir())
 
-    def stage(self):
-        return stage(self.github, TAG, SOURCE, self.notes, self.payload)
+    def stage(self, fixture="42", previous=PREVIOUS):
+        return stage(self.github, TAG, SOURCE, self.notes, self.payload, previous, fixture)
 
     def promote(self, release, unix=TAG, windows=TAG, update=None):
         if update is None:
             update = f"{TAG}/{SOURCE}/{release[2]['install.sh']}"
-        promote(self.github, TAG, SOURCE, *release, unix, windows, update)
+        release_id, previous, digests, _ = release
+        promote(self.github, TAG, SOURCE, release_id, previous, digests, unix, windows, update)
 
     def test_require_exact_public_smoke_and_verify_latest(self):
         release = self.stage()
@@ -125,10 +126,24 @@ class ReleaseGateTests(unittest.TestCase):
         self.promote(release)
         self.assertEqual(self.github.latest(), TAG)
 
+    def test_cutover_requires_verified_fixture_before_creating_or_publishing_a_draft(self):
+        for draft, fixture in ((None, ""), (True, ""), (True, "unverified")):
+            with self.subTest(draft=draft, fixture=fixture):
+                self.github.draft = draft
+                with self.assertRaisesRegex(ValueError, "fixture is required before staging"):
+                    self.stage(fixture=fixture)
+                self.assertEqual(self.github.events, [])
+                self.assertEqual(self.github.latest(), PREVIOUS)
+        release = self.stage()
+        self.assertTrue(release[3])
+        self.assertIn("publish", self.github.events)
+
     def test_later_release_with_immutable_tectrun_latest_needs_the_two_fresh_smokes(self):
         self.github.previous_immutable = True
         self.github.previous_tectrun = True
-        self.promote(self.stage(), update="")
+        release = self.stage(fixture="")
+        self.assertFalse(release[3])
+        self.promote(release, update="")
         self.assertEqual(self.github.latest(), TAG)
 
     def test_immutable_legacy_latest_still_requires_the_cutover_rehearsal(self):
@@ -176,3 +191,9 @@ class ReleaseGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Latest unexpectedly changed"):
             self.promote(release)
         self.assertNotIn("promote", self.github.events)
+
+    def test_staging_refuses_latest_change_after_preflight(self):
+        self.github.latest_tag = "v0.24.0"
+        with self.assertRaisesRegex(ValueError, "Latest unexpectedly changed"):
+            self.stage()
+        self.assertEqual(self.github.events, [])

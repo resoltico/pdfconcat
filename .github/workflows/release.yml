@@ -29,6 +29,8 @@ jobs:
       tag: ${{ steps.source.outputs.tag }}
       sha: ${{ steps.source.outputs.sha }}
       smoke_sha: ${{ steps.source.outputs.smoke_sha }}
+      previous_latest: ${{ steps.preflight.outputs.previous_latest }}
+      update_required: ${{ steps.preflight.outputs.update_required }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,6 +42,12 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: python3 .github/scripts/release_candidate.py
+      - name: Determine whether to prepare a cutover fixture
+        id: preflight
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.source.outputs.tag }}
+        run: python3 .github/scripts/release_publish.py preflight
 
   ci:
     if: ${{ !inputs.qualified_run_id }}
@@ -49,10 +57,58 @@ jobs:
       source_ref: ${{ needs.source.outputs.sha }}
       release_tag: ${{ needs.source.outputs.tag }}
 
+  update-fixture:
+    name: Package the older Tectrun-managed fixture
+    needs: source
+    if: needs.source.outputs.update_required == 'true'
+    uses: ./.github/workflows/package.yml
+    with:
+      source_ref: ${{ needs.source.outputs.sha }}
+      artifact_name: installed-update-fixture
+
+  verify-update-fixture:
+    name: Verify the older update fixture before staging
+    needs: [source, update-fixture]
+    if: needs.source.outputs.update_required == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      verified_id: ${{ steps.fixture.outputs.verified_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.workflow_sha }}
+      - name: Require the older fixture artifact before staging
+        env:
+          FIXTURE_ID: ${{ needs.update-fixture.outputs.artifact-id }}
+        run: test -n "$FIXTURE_ID"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.update-fixture.outputs.artifact-id }}
+          merge-multiple: true
+          path: fixture
+          digest-mismatch: error
+      - name: Verify the older fixture can install and uninstall before staging
+        id: fixture
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          FIXTURE_ID: ${{ needs.update-fixture.outputs.artifact-id }}
+        run: |
+          cp fixture/pdfconcat_*.tar.gz fixture/pdfconcat_*.zip fixture/tectrun/
+          python3 .github/scripts/tectrun_smoke.py v0.0.0 "$SOURCE_SHA" --mirror fixture/tectrun
+          printf 'verified_id=%s\n' "$FIXTURE_ID" >> "$GITHUB_OUTPUT"
+
   release:
     name: Stage and verify the immutable release
-    needs: [source, ci]
-    if: ${{ !cancelled() && needs.source.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.qualified_run_id != '')) }}
+    needs: [source, ci, verify-update-fixture]
+    if: >-
+      ${{
+        !cancelled() && needs.source.result == 'success'
+        && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.qualified_run_id != ''))
+        && (needs.verify-update-fixture.result == 'success'
+            || (needs.verify-update-fixture.result == 'skipped' && needs.source.outputs.update_required == 'false'))
+      }}
     # Signing, packaging and all seven native installer jobs ran in reusable CI.
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -60,6 +116,7 @@ jobs:
       release_id: ${{ steps.stage.outputs.release_id }}
       previous_latest: ${{ steps.stage.outputs.previous_latest }}
       update_required: ${{ steps.stage.outputs.update_required }}
+      verified_fixture_id: ${{ needs.verify-update-fixture.outputs.verified_id }}
       digests: ${{ steps.stage.outputs.digests }}
     permissions:
       contents: write      # create the GitHub release; never create its tag
@@ -268,6 +325,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.source.outputs.tag }}
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          PREVIOUS_LATEST: ${{ needs.source.outputs.previous_latest }}
+          VERIFIED_FIXTURE_ID: ${{ needs.verify-update-fixture.outputs.verified_id }}
         run: python3 orchestration/.github/scripts/release_publish.py stage
 
   public-install:
@@ -313,18 +372,10 @@ jobs:
           python .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --digest "$DIGEST"
           echo "passed=$TAG" >> "$GITHUB_OUTPUT"
 
-  update-fixture:
-    name: Package the older Tectrun-managed fixture
-    needs: [source, release]
-    if: needs.release.outputs.update_required == 'true'
-    uses: ./.github/workflows/package.yml
-    with:
-      source_ref: ${{ needs.source.outputs.sha }}
-      artifact_name: installed-update-fixture
-
   public-update:
     name: Exercise installed-engine update against the staged exact tag
-    needs: [source, release, update-fixture]
+    needs: [source, release]
+    if: needs.release.outputs.update_required == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -336,11 +387,11 @@ jobs:
           ref: ${{ github.workflow_sha }}
       - name: Require the older fixture artifact
         env:
-          FIXTURE_ID: ${{ needs.update-fixture.outputs.artifact-id }}
+          FIXTURE_ID: ${{ needs.release.outputs.verified_fixture_id }}
         run: test -n "$FIXTURE_ID"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.update-fixture.outputs.artifact-id }}
+          artifact-ids: ${{ needs.release.outputs.verified_fixture_id }}
           merge-multiple: true
           path: fixture
           digest-mismatch: error
@@ -349,7 +400,7 @@ jobs:
           TAG: ${{ needs.source.outputs.tag }}
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
           DIGEST: ${{ fromJSON(needs.release.outputs.digests)['install.sh'] }}
-          FIXTURE_ID: ${{ needs.update-fixture.outputs.artifact-id }}
+          FIXTURE_ID: ${{ needs.release.outputs.verified_fixture_id }}
         run: |
           test "$(jq -er .product_tag fixture/tectrun/release-plan.json)" = v0.0.0
           test "$(jq -er .product_revision fixture/tectrun/release-plan.json)" = "$SOURCE_SHA"

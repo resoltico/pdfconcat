@@ -469,9 +469,24 @@ again, then verifies the promoted tag and each launcher route. The workflow uses
 the built-in `GITHUB_TOKEN` throughout.
 
 Record saved-launcher upgrades and installed-engine `update` as separate
-rehearsals. For the latter, use an older qualified Tectrun-managed fixture and
-run its installed engine with `update --version vX.Y.Z` against the staged
-exact tag. The public smoke jobs check fresh install and offline uninstall.
+rehearsals. For the latter, retain the older PR qualification artifact and
+record its SHA-256, PR head, packaged source SHA and plan tag. The packaged
+source SHA is the PR merge commit. In a separate local mirror, put the older
+`tectrun/` bundle and all six product archives side by side. Once the candidate
+passes immutable exact-tag verification, run from a native host with the
+candidate's tag, source SHA and platform launcher digest from the stage summary.
+
+```sh
+python3 .github/scripts/tectrun_smoke.py "$candidate_tag" "$candidate_source" \
+  --digest "$launcher_sha256" --previous-mirror "$older_fixture_mirror" \
+  --installed-engine-update
+```
+
+Use the SHA-256 of `install.sh` on Unix or `install.ps1` on Windows. The harness
+installs the snapshot from the mirror, then runs its installed engine with
+`update --version` against the staged exact tag over HTTPS. It checks the new
+executable, sealed receipt, PATH, user file and offline uninstall. The public
+smoke jobs check fresh install and offline uninstall.
 
 ## Contracts and source delivery
 

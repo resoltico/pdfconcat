@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Exercise the saved Tectrun launcher and installed offline uninstall on this host."""
+"""Exercise Tectrun installation, update and offline uninstall on this host."""
 
 import argparse
 import hashlib
@@ -79,7 +79,11 @@ def verify_installation(destination, tag, source, work, env):
         raise ValueError(f"The installed executable is not the native target: {metadata['platform']}.")
     record = destination / ".pdfconcat-install"
     legal = record / "legal"
-    if {entry.name for entry in legal.iterdir()} != LEGAL or not (record / "record.sha256").is_file():
+    receipt = record / "record.json"
+    if (sha256(receipt) != (record / "record.sha256").read_text(encoding="ascii").strip()
+            or json.loads(receipt.read_bytes())["version"] != tag):
+        raise ValueError(f"The installed receipt does not verify for {tag}.")
+    if {entry.name for entry in legal.iterdir()} != LEGAL:
         raise ValueError("The installer did not record the complete legal inventory.")
     notices = invoke([executable, "licenses"], work, env, capture=True).stdout
     if (legal / "NOTICES.txt").read_bytes() != notices:
@@ -192,6 +196,10 @@ def smoke(args, work):
     destination.mkdir()
     sentinel = destination / "user-file.txt"
     sentinel.write_bytes(b"user file\n")
+    if args.installed_engine_update:
+        if not WINDOWS:
+            (Path(env["HOME"]) / ".profile").write_bytes(b"# user startup file\n")
+        original_path = path_state(work, env)
     if args.mirror:
         launcher = args.mirror / LAUNCHER
         env["PDFCONCAT_DOWNLOAD_BASE"] = str(args.mirror)
@@ -205,12 +213,23 @@ def smoke(args, work):
         if stable_version(prior["product_tag"]) >= stable_version(args.tag):
             raise ValueError("Use an older verified bundle as the update fixture.")
         prior_env = dict(env, PDFCONCAT_DOWNLOAD_BASE=str(args.previous_mirror))
-        install(args.previous_mirror / LAUNCHER, destination, prior["product_tag"],
-                prior["product_revision"], work, prior_env)
+        prior_engine = install(args.previous_mirror / LAUNCHER, destination, prior["product_tag"],
+                               prior["product_revision"], work, prior_env)
         print(f"Installed qualified update fixture {prior['product_tag']} at {prior['product_revision']}.", flush=True)
-    engine = install(launcher, destination, args.tag, args.source, work, env)
+    if args.installed_engine_update:
+        print(f"Running the installed engine's update --version {args.tag} via the public exact-tag route.", flush=True)
+        invoke([prior_engine, "update", "--version", args.tag], work, env)
+        engine = verify_installation(destination, args.tag, args.source, work, env)
+        if path_state(work, env) != original_path:
+            raise ValueError("The installed-engine update changed the pre-existing PATH state.")
+        check = "Installed-engine exact-tag update"
+    else:
+        engine = install(launcher, destination, args.tag, args.source, work, env)
+        check = "Saved-launcher update" if args.previous_mirror else f"Tectrun {LAUNCHER} install"
     uninstall(engine, destination, sentinel, work, env)
-    print(f"Tectrun {LAUNCHER} install and offline uninstall passed for {args.tag} at {args.source}.", flush=True)
+    if args.installed_engine_update and path_state(work, env) != original_path:
+        raise ValueError("Offline uninstall changed the pre-existing PATH state after update.")
+    print(f"{check} and offline uninstall passed for {args.tag} at {args.source}.", flush=True)
 
 
 if __name__ == "__main__":
@@ -226,10 +245,16 @@ if __name__ == "__main__":
     parser.add_argument("--check-legacy-refusal", action="store_true",
                         help="Also require exact-tag removal to work after a refused Tectrun install.")
     parser.add_argument("--previous-mirror", type=lambda path: Path(path).resolve(),
-                        help="Older qualified bundle for a saved-launcher update rehearsal.")
+                        help="Older qualified bundle for an update rehearsal.")
+    parser.add_argument("--installed-engine-update", action="store_true",
+                        help="Run the older fixture's installed engine against the staged tag.")
     args = parser.parse_args()
-    if (args.legacy_public or args.legacy_mirror or args.previous_mirror) and not args.mirror:
-        parser.error("Qualification fixtures require --mirror.")
+    if (args.legacy_public or args.legacy_mirror) and not args.mirror:
+        parser.error("Legacy migration fixtures require --mirror.")
+    if args.installed_engine_update and not (args.digest and args.previous_mirror):
+        parser.error("Installed-engine update requires --digest and --previous-mirror.")
+    if args.previous_mirror and not (args.mirror or args.installed_engine_update):
+        parser.error("An older fixture requires --mirror or --installed-engine-update.")
     if args.check_legacy_refusal and not (args.legacy_public or args.legacy_mirror):
         parser.error("The refusal check requires a legacy fixture.")
     try:

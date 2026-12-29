@@ -91,7 +91,7 @@ func inventory(root string) (map[string][]string, error) {
 			members = append(members, filepath.ToSlash(name))
 		}
 	}
-	result := map[string][]string{"SOURCE.tar.gz": nil, "install.sh": nil, "install.ps1": nil}
+	result := map[string][]string{"SOURCE.tar.gz": nil}
 	for _, target := range required {
 		parts := strings.Split(target, "/")
 		base := config.Project + "_" + parts[0] + "_" + parts[1]

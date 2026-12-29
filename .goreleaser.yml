@@ -10,7 +10,6 @@ before:
   hooks:
     - python3 .github/scripts/source-archive.py
     - sh -c 'go run ./cmd/pdfconcat licenses > .tools/NOTICES.txt'
-    - python3 install/prepare-installers.py --revision "{{ .FullCommit }}" --output-dir .tools/installers
     # Windows file properties (product, version, copyright) and an asInvoker
     # manifest. The .syso files are build inputs only and are git-ignored.
     - >-
@@ -112,8 +111,6 @@ checksum:
   name_template: checksums.txt
   extra_files:
     - glob: ./.tools/SOURCE.tar.gz
-    - glob: ./.tools/installers/install.sh
-    - glob: ./.tools/installers/install.ps1
 
 # Tagged CHANGELOG.md is the sole source of published notes.
 changelog:

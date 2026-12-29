@@ -178,31 +178,10 @@ def require_latest(gh, expected):
         raise ValueError(f"Latest unexpectedly changed from {expected} to {actual}.")
 
 
-def update_required(gh, tag, previous):
-    if tag == previous:
-        return False
-    latest = gh.latest_release()
-    require_release(latest, previous)
-    return latest.get("immutable") is not True or not any(
-        asset["name"] == "release-plan.json" and asset["state"] == "uploaded"
-        for asset in gh.assets(latest["id"])
-    )
-
-
-def staging_plan(gh, tag):
+def stage(gh, tag, source, notes, payload):
     previous = gh.latest()
     if stable_version(tag) < stable_version(previous):
         raise ValueError(f"Refusing to retry older {tag} while Latest is {previous}.")
-    return previous, update_required(gh, tag, previous)
-
-
-def stage(gh, tag, source, notes, payload, expected_latest, verified_fixture_id):
-    previous, rehearsal = staging_plan(gh, tag)
-    if previous != expected_latest:
-        raise ValueError(f"Latest unexpectedly changed from {expected_latest} to {previous}.")
-    if rehearsal and not (verified_fixture_id.isascii() and verified_fixture_id.isdecimal()
-                          and int(verified_fixture_id) > 0):
-        raise ValueError(f"A verified installed-engine update fixture is required before staging {tag}.")
     gh.verify_tag(tag, source)
     files = sorted(payload.iterdir())
     digests = {path.name: sha256(path) for path in files}
@@ -232,7 +211,7 @@ def stage(gh, tag, source, notes, payload, expected_latest, verified_fixture_id)
         raise ValueError(f"The verified release attestation asset set differs for {tag}.")
     verify_remote_bytes(gh, release_id, digests)
     require_latest(gh, previous)
-    return release_id, previous, digests, rehearsal
+    return release_id, previous, digests
 
 
 def promote(gh, tag, source, release_id, previous, digests, unix_smoke, windows_smoke, update_evidence):
@@ -244,8 +223,8 @@ def promote(gh, tag, source, release_id, previous, digests, unix_smoke, windows_
     verify_inventory(gh, release_id, digests)
     gh.verify_tag(tag, source)
     require_latest(gh, previous)
-    if update_required(gh, tag, previous) and update_evidence != f"{tag}/{source}/{digests['install.sh']}":
-        raise ValueError(f"Installed-engine update evidence must match the staged {tag}, source and launcher digest.")
+    if tag != previous and update_evidence != f"{previous}/{tag}/{source}/{digests['install.sh']}":
+        raise ValueError(f"Installed-engine update evidence must match {previous}, staged {tag}, source and launcher digest.")
     if tag != previous:
         gh.promote(release_id)
     require_latest(gh, tag)
@@ -259,44 +238,35 @@ def promote(gh, tag, source, release_id, previous, digests, unix_smoke, windows_
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "prepare", "stage", "promote"))
+    parser.add_argument("phase", choices=("prepare", "stage", "promote"))
     args = parser.parse_args()
     env = os.environ
     repo, tag = env["GITHUB_REPOSITORY"], env["TAG"]
     stable_version(tag)
     gh = GitHub(repo)
-    if args.phase == "preflight":
-        previous, rehearsal = staging_plan(gh, tag)
-        with Path(env["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-            print(f"previous_latest={previous}\nupdate_required={str(rehearsal).lower()}", file=output)
-        return
     source = env["SOURCE_SHA"]
     if args.phase == "prepare":
         prepare(Path("release"), Path("publish"), repo, tag, source, env["SMOKE_SHA"])
         return
     if args.phase == "stage":
-        release_id, previous, digests, rehearsal = stage(
-            gh, tag, source, Path(env["RUNNER_TEMP"], "release-notes.md"), Path("publish"),
-            env["PREVIOUS_LATEST"], env["VERIFIED_FIXTURE_ID"],
-        )
+        release_id, previous, digests = stage(gh, tag, source, Path(env["RUNNER_TEMP"], "release-notes.md"),
+                                              Path("publish"))
         with Path(env["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-            print(f"release_id={release_id}\nprevious_latest={previous}\nupdate_required={str(rehearsal).lower()}"
-                  f"\ndigests={json.dumps(digests)}", file=output)
+            print(f"release_id={release_id}\nprevious_latest={previous}\ndigests={json.dumps(digests)}", file=output)
         with Path(env["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
             print(f"Verified immutable `{tag}` (release {release_id}) against its release attestation "
                   f"and downloaded bytes. Latest is `{previous}`.\n\n```text", file=summary)
             for name, digest in digests.items():
                 print(f"{digest}  {name}", file=summary)
             print("```", file=summary)
-            if rehearsal:
-                print(f"Verified older update fixture artifact `{env['VERIFIED_FIXTURE_ID']}` before staging.",
-                      file=summary)
     else:
         previous = env["PREVIOUS_LATEST"]
         promote(gh, tag, source, env["RELEASE_ID"], previous, json.loads(env["DIGESTS"]),
                 env["UNIX_SMOKE"], env["WINDOWS_SMOKE"], env["UPDATE_EVIDENCE"])
         with Path(env["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
-            print(f"Both smokes passed for `{tag}`. Verified Latest `{tag}` (before smoke `{previous}`) "
+            if tag != previous:
+                print(f"Installed-engine update passed from `{previous}` to `{tag}`.", file=summary)
+            print(f"Both fresh-install smokes passed for `{tag}`. Verified Latest `{tag}` (before smoke `{previous}`) "
                   "and all four launcher routes.", file=summary)
 
 

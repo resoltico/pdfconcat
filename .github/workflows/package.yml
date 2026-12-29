@@ -11,10 +11,6 @@ on:
         description: Canonical release tag, or empty for a disposable snapshot
         type: string
         default: ''
-      artifact_name:
-        description: Artifact name within the calling workflow run
-        type: string
-        default: release-files
     outputs:
       artifact-id:
         value: ${{ jobs.package.outputs.artifact-id }}
@@ -71,11 +67,11 @@ jobs:
           else
             goreleaser release --snapshot --clean
           fi
-      - name: Stage the published installer bytes
-        run: cp .tools/installers/install.sh .tools/installers/install.ps1 .tools/SOURCE.tar.gz dist/
+      - name: Stage the corresponding source archive
+        run: cp .tools/SOURCE.tar.gz dist/
       - name: Verify checksums, archive contents, macOS signatures and minimum OS
         run: |
-          # All published assets are staged flat, including the exact installer bytes.
+          # Verify the archives, source and SBOMs before the Tectrun bundle is built.
           (cd dist && /usr/bin/shasum -a 256 --check --strict checksums.txt)
           go run ./internal/releasecheck -dir dist
           # Each SBOM describes its own executable's platform.
@@ -122,7 +118,7 @@ jobs:
       - id: release-files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.artifact_name }}
+          name: release-files
           if-no-files-found: error
           retention-days: ${{ inputs.release_tag != '' && 30 || 3 }}
           path: |
@@ -130,6 +126,4 @@ jobs:
             dist/*.zip
             dist/checksums.txt
             dist/*.cdx.json
-            dist/install.sh
-            dist/install.ps1
             dist/tectrun/

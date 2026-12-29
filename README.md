@@ -62,8 +62,6 @@ and output are files. The CLI accepts a JSON plan on stdin.
 Install PDFConcat for your user account on macOS 15 or later, Linux, or Windows
 10/11. Download and verify the installer, then follow the commands for your
 platform in the [installation guide](docs/INSTALL.md#tectrun-managed-releases).
-If you already use a standalone installer, follow the
-[exact-tag legacy removal instructions](docs/INSTALL.md#uninstall) before migrating.
 
 ### Build from source
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Contributors
+
+- Use the native Tectrun smoke harness for release checks. Source archives omit the standalone installers and their tests. [Qualification](CONTRIBUTING.md#qualification-and-publication)
+
 ## [0.24.2] - 2026-12-29
 
 ### Action required

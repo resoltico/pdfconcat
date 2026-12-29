@@ -8,7 +8,7 @@ import subprocess
 
 
 def stable_version(tag):
-    # Tectrun v0.4.0 accepts three canonical decimal components of at most nine digits.
+    # The pinned Tectrun builder accepts three canonical decimal components of at most nine digits.
     component = r"(0|[1-9][0-9]{0,8})"
     match = re.fullmatch(rf"v{component}\.{component}\.{component}", tag)
     if not match:

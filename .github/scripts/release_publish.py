@@ -17,7 +17,7 @@ from tectrun_smoke import download, sha256
 
 
 LAUNCHERS = ("install.sh", "install.ps1", "quick-install.sh", "quick-install.ps1")
-TECTRUN_REVISION = "4f4057bed4e07af9e92dc93a24f0e66f06a50a07"
+TECTRUN_REVISION = "8d0af20cdf355182b8441e39b62d7517c0cd8407"
 
 
 def write_json(path, value):

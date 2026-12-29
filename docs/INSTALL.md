@@ -44,7 +44,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Installer verification failed.' }
 
 To choose a specific Tectrun-managed release, set `tag` or `$tag` to its exact
 `vX.Y.Z` tag in place of the Latest lookup. The saved launcher installs the
-release it came from. [Release and asset verification](https://github.com/resoltico/tectrun/blob/v0.4.0/RELEASE.md#verify-a-saved-installer)
+release it came from. [Release and asset verification](https://github.com/resoltico/tectrun/blob/v0.4.1/RELEASE.md#verify-a-saved-installer)
 
 ### Install from the verified launcher
 
@@ -103,7 +103,7 @@ For offline removal, use the same engine path and run:
 
 Uninstall removes managed files and PATH edits it can verify, and keeps the
 persistent product lock. On Windows, read any reported cleanup paths after the
-engine exits. [Tectrun update and uninstall](https://github.com/resoltico/tectrun/tree/v0.4.0#update)
+engine exits. [Tectrun update and uninstall](https://github.com/resoltico/tectrun/tree/v0.4.1#update)
 
 ### Troubleshooting
 
@@ -113,7 +113,7 @@ For an unmanaged executable, choose a different directory or follow the
 launcher's instructions for explicit replacement and backup. For an existing
 legacy receipt, use the matching standalone installer to remove it first.
 For PATH, PowerShell policy, Gatekeeper and mirror diagnostics, see
-[Tectrun troubleshooting](https://github.com/resoltico/tectrun/tree/v0.4.0#mirrors-and-troubleshooting).
+[Tectrun troubleshooting](https://github.com/resoltico/tectrun/tree/v0.4.1#mirrors-and-troubleshooting).
 
 ## Legacy standalone installers
 

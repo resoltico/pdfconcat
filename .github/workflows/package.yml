@@ -109,9 +109,9 @@ jobs:
           fi
           printf 'tag=%s\nsha=%s\n' "$tag" "$source_sha" >> "$GITHUB_OUTPUT"
       - name: Build and verify the Tectrun bundle from these exact archives
-        uses: resoltico/tectrun@4f4057bed4e07af9e92dc93a24f0e66f06a50a07 # v0.4.0
+        uses: resoltico/tectrun@8d0af20cdf355182b8441e39b62d7517c0cd8407 # v0.4.1
         with:
-          tectrun-tag: v0.4.0
+          tectrun-tag: v0.4.1
           tag: ${{ steps.bundle-identity.outputs.tag }}
           product-revision: ${{ steps.bundle-identity.outputs.sha }}
           archives: dist

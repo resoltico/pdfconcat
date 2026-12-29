@@ -18,7 +18,7 @@ For a Tectrun-managed release, verify the immutable release and saved launcher
 with GitHub CLI before running it. The launcher checks the engine digest, and
 the engine verifies the product archive and probes the executable's version
 before installing it as the current user. See [release and launcher verification](docs/INSTALL.md#download-and-verify-latest)
-and [Tectrun's trust and recovery contract](https://github.com/resoltico/tectrun/blob/v0.4.0/RELEASE.md#trust-and-recovery).
+and [Tectrun's trust and recovery contract](https://github.com/resoltico/tectrun/blob/v0.4.1/RELEASE.md#trust-and-recovery).
 
 The [legacy standalone installers](docs/INSTALL.md#legacy-standalone-installers)
 download the selected release's archive and `checksums.txt` over HTTPS, verify

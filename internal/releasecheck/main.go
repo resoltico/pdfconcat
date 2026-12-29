@@ -71,7 +71,10 @@ func inventory(root string) (map[string][]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(paths) == 0 {
+		if file.Src == ".tools/NOTICES.txt" {
+			// The packaging hook generates this input. The publisher only has the checkout.
+			paths = []string{filepath.Join(root, file.Src)}
+		} else if len(paths) == 0 {
 			return nil, fmt.Errorf("required archive input missing: %s", file.Src)
 		}
 		for _, path := range paths {

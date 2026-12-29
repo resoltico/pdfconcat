@@ -158,6 +158,9 @@ We test behavior at the boundary where users rely on it:
   structural font/pruning checks.
 - File publication natively on Linux, macOS and Windows; core report safety
   and cancellation use small product tests.
+- Removable-media publication on exFAT and FAT32. On macOS, one job runs both
+  cases on separate disk images and reports each result. Linux runs each case
+  on its own runner. Required CI requires both macOS cases and both Linux jobs.
 - Installation, update and removal from the exact release archives on Linux,
   macOS and Windows; see [installer verification](#installer-verification).
 
@@ -182,7 +185,8 @@ The user contract is in [the installation guide](docs/INSTALL.md).
 such as dash on Ubuntu. Keep `install/install.ps1` ASCII-compatible for Windows
 PowerShell 5.1 and compatible with PowerShell 7. Reserve `exit` for the final
 handler to support invocation in an existing PowerShell session.
-Both are published as standalone release assets beside the archives they install.
+Published legacy releases carry both as standalone assets. Keep these sources and
+the qualification drivers available while the three projects below use them.
 Latest is resolved once to a stable tag before downloading archive/checksum data;
 version and archive identity must agree. Keep network and mirror paths subject
 to the same checksum, regular-file and ownership checks. Explicit release pins
@@ -255,9 +259,11 @@ not cover browser downloads, Gatekeeper or SmartScreen prompts, managed-device
 policies, or proxies. Before releasing an installer change, also run the
 documented command by hand in a fresh account on at least one system per
 operating system, and check that the output reads well in a light and a dark
-terminal theme. After publication, the Release workflow independently checks
-the stable release's public shell installer on Linux, runs the installed binary
-by full path, and uninstalls with download commands blocked.
+terminal theme. Release qualification exercises the exact Tectrun bundle in each
+native lane. The migration gate checks both the uninstall-first path and whether
+a refused Tectrun install leaves exact-tag legacy uninstall usable. Before
+promotion, the public Linux and Windows jobs use the exact tagged launcher and
+run offline uninstall through the installed engine.
 
 ## Permanent corpus
 
@@ -326,13 +332,32 @@ the frozen corpus; no timing threshold gates builds.
 
 ## Release
 
-Release publication requires maintainer authorization. Review the intended
-changes, changelog, linked licenses and notices, and installation instructions.
+Release settings changes, the merge, the tag push and publication require
+maintainer authorization. Review the intended changes, changelog, linked
+licenses and notices, and installation instructions.
 Include the matching dated, nonempty changelog section in the release pull request.
-Merge it after the required PR checks pass. Tag the resulting `main` commit as
-`vX.Y.Z` and push that tag. The [release workflow](.github/workflows/release.yml)
-qualifies the tagged source and publishes its artifacts after `Required CI` passes.
-Follow that run through publication. Use its output as the release record.
+Merge it after the required PR checks pass.
+
+Before pushing any release tag, verify that immutable releases are enabled in
+the repository settings. With a maintainer's GitHub CLI credentials, run:
+
+```sh
+enabled=$(gh api repos/resoltico/pdfconcat/immutable-releases --jq .enabled) &&
+  test "$enabled" = true
+```
+
+Proceed only if the check succeeds. The status route requires Administration
+read access. The release workflow uses the built-in `GITHUB_TOKEN` with its
+existing permissions and verifies the published release's immutable flag.
+[GitHub immutability status endpoint](https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository)
+
+Tag the authorized `main` commit as `vX.Y.Z` and push that tag. Keep the existing
+Latest release in place through smoke. The [release workflow](.github/workflows/release.yml)
+qualifies the tagged source and stages its artifacts after `Required CI` passes.
+Only canonical stable tags are accepted. Use three decimal components of at most
+nine digits, each without leading zeroes except zero itself. Pre-release suffixes
+and build metadata are refused before qualification. Follow the run through
+promotion and use its summary as the release record.
 
 For a runner assignment or artifact download failure, re-run the failed job
 in the original Release run. Packaging retains its verified first build for
@@ -344,11 +369,13 @@ packaging job with no retained output must build its own output again.
 To retry qualification for an existing unpublished tag after a workflow repair,
 run the **Release** workflow manually from `main` with its `tag` input. It resolves
 the tag once, checks out that exact source commit in every qualification and
-publication job, and uses the explicit tag for both nonpublishing builds. It
-never moves the tag or replaces an existing release. The attestation identifies
-the tagged source and the orchestration workflow revision separately; its signer
-identity remains the actual workflow that ran. Check both identities when
-verifying a manually retried release.
+publication job, and uses the explicit tag for both nonpublishing builds. Both
+public smoke jobs check out the reviewed release workflow SHA. `release-identity.json`
+and the build provenance record the exact tag, candidate source SHA and smoke SHA.
+Before retrying a staged release, check that its identity and inventory match.
+Re-run the same workflow revision after a staging failure. An incomplete draft
+requires maintainer review before retrying. Published assets and tags are never
+overwritten, and an older retry cannot replace a newer Latest.
 
 If only publication failed after `Required CI` passed, supply that Release run's
 numeric ID as `qualified_run_id`. The workflow verifies its completed Release
@@ -426,23 +453,70 @@ names carry no version, for example `pdfconcat_linux_amd64.tar.gz`.
 ### Qualification and publication
 
 The CI producer uses `release --snapshot --clean` for non-tag builds and
-`release --clean --skip=publish` with stable/prerelease metadata for `v*` tags.
-Both modes stage six binary archives, `SOURCE.tar.gz`, six SBOMs, two standalone
-installers and `checksums.txt` flat in one workflow artifact.
+`release --clean --skip=publish` for the canonical stable tag. Both modes stage six
+binary archives, `SOURCE.tar.gz`, six SBOMs, two legacy installers and a qualification
+checksum manifest. The pinned Tectrun action builds and verifies the bundle in
+the same artifact using [tectrun.toml](tectrun.toml). PR snapshots report `0.0.0`
+so the native lanes can exercise the exact-version probe and legacy migration.
+The probe uses `v0.0.0` as a disposable Tectrun plan input. CI creates no Git tag
+or GitHub release for a snapshot, and records the source SHA to distinguish
+snapshots. Tagged builds use the actual release tag for the executable and plan.
+The archives keep the individual notices and add `NOTICES.txt` from `pdfconcat licenses`.
 
 CI verifies hashes, archive contents, SBOM platforms, Linux ELF architecture and
 static linkage, Darwin ad hoc signatures and minimum OS; scans Darwin binaries with `govulncheck -mode=binary`; and runs
-all seven native installer jobs against those exact staged files. A tag's
-publisher waits for that reusable CI, downloads the qualified artifact, and
-rechecks the complete filename set and hashes. It extracts one nonempty, dated
-matching changelog section, attests the qualified bytes and creates the release
-with `gh release create --verify-tag --notes-file`. It does not rebuild, re-sign,
-create tags or overwrite an existing release. Prerelease tags remain prereleases.
-Missing or expired qualified artifacts fail publication rather than trigger an
-untested rebuild. After a stable release is published, the public installer
-checks on Linux and Windows verify the tagged scripts against `checksums.txt`,
-install the pinned version, and check offline uninstall. Ad hoc signing,
-checksums and attestations do not establish Apple notarization.
+all seven native installer jobs against those exact staged files. Each job
+reports the standalone installer checks and the Tectrun checks in separate
+steps. Tectrun qualification includes a refused install over the real `v0.24.1`
+receipt, removal with the original exact-tag installer, and a fresh install.
+Both steps must pass. The publisher
+waits for reusable CI, binds its retained asset set to the tag and checks the
+Tectrun plan against the qualified archives and engines. It publishes the verified
+Tectrun launchers, engines and release plan alongside the archives, source,
+SBOMs, release identity and final `checksums.txt`. The legacy scripts in the
+qualification artifact serve as a baseline for the archive tests.
+
+One Release run at a time can publish and promote. It attests the final assets,
+downloads and checks every remote draft asset, then publishes the draft with
+`make_latest=false`. The workflow checks the exact tag, immutable flag, signed
+release attestation and downloaded bytes before starting public smoke. The staged
+tag is already public by its exact URL. Both fresh-install jobs must explicitly
+pass for that tag before Latest can move. Before the first Tectrun promotion,
+the Linux installed-engine update rehearsal must also pass. Promotion checks its
+evidence against the exact tag, candidate source SHA and `install.sh` digest.
+The promotion job checks the prior Latest
+again, then verifies the promoted tag and each launcher route. The workflow uses
+the built-in `GITHUB_TOKEN` throughout.
+
+The first cutover uses the same pinned packaging workflow to build a disposable
+older `v0.0.0` fixture from the candidate source and retains it as
+`installed-update-fixture`. A read-only job downloads that exact artifact,
+verifies its digest, and exercises installation and offline uninstall before
+the release can be staged. The public update job then uses the same artifact
+against the staged tag and records its ID alongside the update evidence. Each
+run can build its own fixture without depending on an expiring PR artifact.
+A failed or unavailable fixture blocks staging. A failed or unverified update
+leaves the prior Latest in place. Releases after an immutable Tectrun-backed
+Latest skip the cutover fixture and still require both fresh-install smokes.
+
+For a separate local installed-engine rehearsal, retain the older PR qualification
+artifact and record its SHA-256, PR head, packaged source SHA and plan tag. The
+packaged source SHA is the PR merge commit. In a separate local mirror, put the older
+`tectrun/` bundle and all six product archives side by side. Once the candidate
+passes immutable exact-tag verification, run from a native host with the
+candidate's tag, source SHA and platform launcher digest from the stage summary.
+
+```sh
+python3 .github/scripts/tectrun_smoke.py "$candidate_tag" "$candidate_source" \
+  --digest "$launcher_sha256" --previous-mirror "$older_fixture_mirror" \
+  --installed-engine-update
+```
+
+Use the SHA-256 of `install.sh` on Unix or `install.ps1` on Windows. The harness
+installs the snapshot from the mirror, then runs its installed engine with
+`update --version` against the staged exact tag over HTTPS. It checks the new
+executable, sealed receipt, PATH, user file and offline uninstall. Record saved-
+launcher upgrades separately from installed-engine updates.
 
 ## Contracts and source delivery
 

@@ -2,10 +2,21 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Use `pdfconcat version` for text build metadata. `pdfconcat --version` prints only the command and version for installer checks. [Command line](docs/CLI.md)
+- Uninstall a legacy-managed copy with its exact release installer before installing the Tectrun-managed release. [Installation](docs/INSTALL.md#tectrun-managed-releases)
+
+### Changes
+
+- Use the installed Tectrun engine to update or uninstall PDFConcat. Uninstall works offline. [Installation](docs/INSTALL.md#tectrun-managed-releases)
+
 ### Contributors
 
 - Verify shared installer harnesses against the existing source pin. Native Windows tests require a live prior executable during an update.
-- Smoke-test the published installers by release tag on Linux and Windows.
+- PR snapshots use version `0.0.0` so all seven native lanes can qualify the exact Tectrun bundle and legacy migration before merge. [Qualification](CONTRIBUTING.md#qualification-and-publication)
+- Enable immutable releases and use a canonical stable tag for publication. The Linux and Windows exact-tag installer checks gate Latest. [Release procedure](CONTRIBUTING.md#release)
+- The Tectrun cutover also holds Latest until the installed engine updates to the staged tag from a verified older fixture. [Qualification](CONTRIBUTING.md#qualification-and-publication)
 
 ## [0.24.1] - 2026-12-18
 

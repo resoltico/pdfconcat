@@ -171,6 +171,17 @@ func TestEveryUsageClassAndNoReportAfterArgvFailure(t *testing.T) {
 }
 
 func TestVersionAndSchemas(t *testing.T) {
+	var short, detailed, stderr bytes.Buffer
+	if exit := run([]string{"--version"}, nil, &short, &stderr); exit != 0 || stderr.Len() != 0 {
+		t.Fatalf("short version exit %d: %s", exit, &stderr)
+	}
+	if exit := run([]string{"version"}, nil, &detailed, &stderr); exit != 0 || stderr.Len() != 0 {
+		t.Fatalf("detailed version exit %d: %s", exit, &stderr)
+	}
+	if !strings.HasPrefix(short.String(), "pdfconcat ") || len(strings.Fields(short.String())) != 2 ||
+		!strings.HasSuffix(short.String(), "\n") || !strings.HasPrefix(detailed.String(), strings.TrimSuffix(short.String(), "\n")+" (") {
+		t.Fatalf("short version %q, detailed version %q", short.String(), detailed.String())
+	}
 	for _, args := range [][]string{{"version", "--json"}, {"--version", "--json"}, {"schema", "plan"}, {"schema", "result"}} {
 		var stdout, stderr bytes.Buffer
 		if code := run(args, strings.NewReader(""), &stdout, &stderr); code != 0 || stderr.Len() > 0 {

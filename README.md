@@ -59,62 +59,11 @@ and output are files. The CLI accepts a JSON plan on stdin.
 
 ## Install
 
-Install a standalone release for your user account. On macOS 15 or later
-(Apple Silicon or Intel), or Linux (ARM64 or x86-64):
-
-```sh
-sh -c '
-    installer=$(curl --proto "=https" --proto-redir "=https" -fsSL https://github.com/resoltico/pdfconcat/releases/latest/download/install.sh) &&
-        printf "%s\n" "$installer" | sh
-'
-```
-
-On Windows 10/11 (x64 or ARM64), use PowerShell.
-
-```powershell
-& {
-    $ErrorActionPreference = 'Stop'
-    $directory = New-Item -ItemType Directory -Path ([IO.Path]::GetTempPath()) -Name ('pdfconcat-install-' + [guid]::NewGuid())
-    $installer = Join-Path $directory.FullName 'install-pdfconcat.ps1'
-    $keepInstaller = $false
-    try {
-        Invoke-WebRequest -UseBasicParsing -Uri https://github.com/resoltico/pdfconcat/releases/latest/download/install.ps1 -OutFile $installer
-        $keepInstaller = $true
-        powershell -NoProfile -ExecutionPolicy ByPass -File $installer
-        if ($LASTEXITCODE -ne 0) { throw "Installer failed ($LASTEXITCODE)." }
-        $keepInstaller = $false
-    } finally {
-        if ($keepInstaller) {
-            Write-Warning "Installer kept for retry at $installer"
-        } else {
-            Remove-Item -LiteralPath $directory.FullName -Recurse -Force -ErrorAction Continue
-        }
-    }
-}
-```
-
-These commands download and execute a release installer. If Windows installation
-fails after download, the command prints the temporary script path for retry.
-To inspect or keep a copy for offline uninstall, pin a release, choose a custom
-directory or avoid PATH changes, follow the [installation guide](docs/INSTALL.md).
-For a Windows application policy error, see
-[troubleshooting](docs/INSTALL.md#troubleshooting).
-Open a new terminal after installation, then verify:
-
-```sh
-pdfconcat version
-pdfconcat --help
-```
-
-If your shell resolves a different copy, use the quoted path printed by the
-installer. See [PATH troubleshooting](docs/INSTALL.md#troubleshooting).
-
-Re-run the download-and-install command to update an unchanged installer-managed
-copy. Receiptless executables require the
-[replacement or keep-existing steps](docs/INSTALL.md#existing-executable-without-an-installer-receipt).
-
-Use documentation matching the installed executable's
-[release tag](https://github.com/resoltico/pdfconcat/releases).
+Install PDFConcat for your user account on macOS 15 or later, Linux, or Windows
+10/11. Download and verify the installer, then follow the commands for your
+platform in the [installation guide](docs/INSTALL.md#tectrun-managed-releases).
+If you already use a standalone installer, follow the
+[exact-tag legacy removal instructions](docs/INSTALL.md#uninstall) before migrating.
 
 ### Build from source
 

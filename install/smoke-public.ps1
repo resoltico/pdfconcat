@@ -8,9 +8,8 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('\A[A-Z][A-Z0-9_]*\z')][string]$Prefix
 )
 $ErrorActionPreference = 'Stop'
-if ($Tag -cnotmatch '\Av(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') {
-    Write-Output "Public install smoke applies to stable release tags; skipped $Tag."
-    return
+if ($Tag -cnotmatch '\Av(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\z') {
+    throw 'Expected a canonical stable release tag.'
 }
 
 function Save-PublicAsset([string]$Uri, [string]$Destination) {

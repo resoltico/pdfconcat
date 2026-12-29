@@ -1,93 +1,130 @@
 # Install, update and uninstall the CLI
 
-Install a standalone PDFConcat release for the current user, or
-[build from source](../README.md#build-from-source). No administrator account,
-background updater, scheduled task or file association is needed. Your PDFs,
-plans and reports are outside the installer's scope.
+Install PDFConcat for your user account, or [build from source](../README.md#build-from-source).
+The installer manages the program and its installation files. Your PDFs, plans
+and reports stay outside its scope.
 
-Use an installer and payload from the same qualified build, with its matching
-documentation. The [README quick install](../README.md#install) keeps no script
-after a successful run. To inspect the installer before running it or keep it
-for offline removal, save it using the instructions below.
-Release installers link to this guide at the build's Git commit. Installers
-from the source tree link to the guide on `main`.
+## Tectrun-managed releases
 
-## Download, inspect and install
+Use this section when the release includes `release-plan.json`. For a copy
+installed by an earlier standalone installer, [uninstall the legacy copy](#uninstall)
+with its original exact-tag installer before installing the Tectrun-managed release.
+The product supports macOS 15 or later, Linux and Windows 10/11 on x86-64 or
+ARM64. The launcher selects the native CPU.
 
-On macOS or Linux, save the latest installer, inspect it, then run it:
+### Download and verify Latest
 
-```sh
-curl --proto '=https' --proto-redir '=https' -fL -o ./install-pdfconcat.sh https://github.com/resoltico/pdfconcat/releases/latest/download/install.sh &&
-  less ./install-pdfconcat.sh &&
-  sh ./install-pdfconcat.sh
-```
+Online installation requires `curl` on macOS and Linux or the system `curl.exe`
+on Windows. The Unix launcher also needs `sha256sum`, `shasum` or `openssl`.
+Use Windows PowerShell 5.1 or PowerShell 7 on Windows. The commands below use
+GitHub CLI to resolve Latest once, verify the release and save its verified
+launcher. Run them in a directory that does not already contain the installer.
 
-If curl is unavailable, use `wget --https-only -O ./install-pdfconcat.sh URL`
-with the same URL and `&&` chain. The installer itself can use curl or wget and
-requires standard shell tools, tar and a SHA-256 tool (`sha256sum`, `shasum` or
-`openssl`). Use `less` to review the exact copy you will run.
-
-On Windows, use Windows PowerShell 5.1 or PowerShell 7. Download the
-installer to your home directory and display the saved script for review.
-
-```powershell
-& {
-    $ErrorActionPreference = 'Stop'
-    $installer = Join-Path $HOME 'install-pdfconcat.ps1'
-    Invoke-WebRequest -UseBasicParsing -Uri https://github.com/resoltico/pdfconcat/releases/latest/download/install.ps1 -OutFile $installer
-    Get-Content -LiteralPath $installer
-}
-```
-
-After the download succeeds and you review the script, run it in a child session.
-If you saved it elsewhere, substitute its full path here and in the examples
-that reuse the saved installer.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy ByPass -File (Join-Path $HOME 'install-pdfconcat.ps1')
-if ($LASTEXITCODE -ne 0) { throw "Installer failed ($LASTEXITCODE)." }
-```
-
-Use `pwsh` in place of `powershell` to run the installer under PowerShell 7.
-`ByPass` sets the child session's execution policy. Persistent settings stay
-in place, and Group Policy takes precedence.
-
-Keep the Unix `&&` chain or the equivalent download-success check in automation.
-Make a nonzero installer exit fail the parent command as well.
-
-Supported systems are macOS 15 or later on Apple Silicon and Intel, Linux on
-x86-64 and ARM64, and Windows 10/11 on x64 and ARM64. Linux builds use
-`CGO_ENABLED=0` and ship as one static executable per CPU architecture. They run
-on musl-based distributions such as Alpine without a C library or dynamic loader.
-Execution can still be limited by the kernel or device policy. Native CPU selection also handles translated shells.
-
-The default location is `$XDG_BIN_HOME/pdfconcat` when `XDG_BIN_HOME` is set,
-otherwise `~/.local/bin/pdfconcat`. On Windows it is
-`%LOCALAPPDATA%\Programs\PDFConcat\pdfconcat.exe`.
-Choose another absolute folder with `--install-dir DIR` or `-InstallDir DIR`.
-
-Before activating or removing the executable, the installer prints the operation,
-version and full path. The output also identifies planned PATH edits and any
-backup of a replaced executable.
-
-Open a new terminal after PATH changes, then verify:
+On macOS or Linux:
 
 ```sh
-pdfconcat --version
-pdfconcat --help
+tag=$(gh release view --repo resoltico/pdfconcat --json tagName --jq .tagName) &&
+  gh release verify "$tag" --repo resoltico/pdfconcat &&
+  gh release download "$tag" --repo resoltico/pdfconcat --pattern install.sh &&
+  gh release verify-asset "$tag" ./install.sh --repo resoltico/pdfconcat
 ```
 
-For a quick functional check, run `pdfconcat build -o blank.pdf --blank --fit-to A4`.
+On Windows:
 
-The Windows command above runs in a child process, so its PATH changes do
-not reach an already-open parent terminal. Running the script directly in the
-current PowerShell session may also update that session's PATH. On macOS/Linux,
-use the quoted full executable path printed by the installer while this terminal
-keeps its current PATH, or open a new terminal after successful persistence.
-`--no-modify-path` / `-NoModifyPath` leaves persistent and current-session PATH
-unchanged.
+```powershell
+$tag = gh release view --repo resoltico/pdfconcat --json tagName --jq .tagName
+if ($LASTEXITCODE -ne 0) { throw 'Could not resolve Latest.' }
+gh release verify $tag --repo resoltico/pdfconcat
+if ($LASTEXITCODE -ne 0) { throw 'Release verification failed.' }
+gh release download $tag --repo resoltico/pdfconcat --pattern install.ps1
+if ($LASTEXITCODE -ne 0) { throw 'Installer download failed.' }
+gh release verify-asset $tag .\install.ps1 --repo resoltico/pdfconcat
+if ($LASTEXITCODE -ne 0) { throw 'Installer verification failed.' }
+```
 
-## Existing executable without an installer receipt
+To choose a specific Tectrun-managed release, set `tag` or `$tag` to its exact
+`vX.Y.Z` tag in place of the Latest lookup. The saved launcher installs the
+release it came from. [Release and asset verification](https://github.com/resoltico/tectrun/blob/v0.4.1/RELEASE.md#verify-a-saved-installer)
+
+### Install from the verified launcher
+
+After verification succeeds, review the saved script and then run it:
+
+```sh
+sh ./install.sh
+```
+
+```powershell
+.\install.ps1
+```
+
+Both launchers accept `--install-dir`, `--no-modify-path` and `--help`. For an
+absolute custom directory without PATH changes:
+
+```sh
+sh ./install.sh --install-dir "$HOME/my tools" --no-modify-path
+```
+
+```powershell
+.\install.ps1 --install-dir "$env:LOCALAPPDATA\My Tools" --no-modify-path
+```
+
+The default directory is `$XDG_BIN_HOME` when set and otherwise `~/.local/bin`
+on Unix, or `%LOCALAPPDATA%\Programs\PDFConcat` on Windows. Open a new terminal
+after PATH changes, or use the full executable path printed by the launcher.
+Run `pdfconcat --version` to confirm the installed release.
+
+### Update and uninstall with the installed engine
+
+Run the engine inside `.pdfconcat-install/engine/` under the install directory.
+Substitute your actual install directory if you used a custom one. Use `update`
+for Latest, or `update --version vX.Y.Z` for an exact Tectrun-managed release.
+Update needs HTTPS access.
+
+```sh
+engine="${XDG_BIN_HOME:-$HOME/.local/bin}/.pdfconcat-install/engine/tectrun-engine"
+"$engine" update
+```
+
+```powershell
+$engine = "$env:LOCALAPPDATA\Programs\PDFConcat\.pdfconcat-install\engine\tectrun-engine.exe"
+& $engine update
+```
+
+For offline removal, use the same engine path and run:
+
+```sh
+"$engine" uninstall
+```
+
+```powershell
+& $engine uninstall
+```
+
+Uninstall removes managed files and PATH edits it can verify, and keeps the
+persistent product lock. On Windows, read any reported cleanup paths after the
+engine exits. [Tectrun update and uninstall](https://github.com/resoltico/tectrun/tree/v0.4.1#update)
+
+### Troubleshooting
+
+If `pdfconcat` resolves to another copy, check `command -v pdfconcat` on Unix or
+`Get-Command pdfconcat.exe` in PowerShell, then use the installed full path.
+For an unmanaged executable, choose a different directory or follow the
+launcher's instructions for explicit replacement and backup. For an existing
+legacy receipt, use the matching standalone installer to remove it first.
+For PATH, PowerShell policy, Gatekeeper and mirror diagnostics, see
+[Tectrun troubleshooting](https://github.com/resoltico/tectrun/tree/v0.4.1#mirrors-and-troubleshooting).
+
+## Legacy standalone installers
+
+The rest of this guide applies to the standalone scripts from earlier releases.
+Their switches, receipts and recovery instructions are specific to those scripts.
+Use the [original v0.24.1 release](https://github.com/resoltico/pdfconcat/releases/tag/v0.24.1)
+for a v0.24.1 copy, or consult the documentation at the tag of the copy you
+installed. The shared standalone sources and qualification harness remain in
+[the install directory of the source tree](../install/).
+
+### Existing executable without an installer receipt
 
 `Existing executable has no installer receipt` means a file already exists at
 the printed path, but this installer has no record of managing it. It does not
@@ -137,15 +174,14 @@ state, symlinks or inaccessible targets. If activation reports incomplete
 restoration, preserve all reported recovery paths and inspect them before
 retrying. See [ownership and recovery](#ownership-and-recovery) for details.
 
-## Update and choose a release
+### Update and choose a release
 
-Repeat the latest download-and-install command to update an unchanged managed
-copy. To pin the installer and payload together, choose a stable tag from
-[Releases](https://github.com/resoltico/pdfconcat/releases) and replace `X.Y.Z`
-with its version number. The download URL adds the tag's leading `v`.
+Use the same exact tag for the standalone installer and its payload. The
+examples below save the original `v0.24.1` scripts. For an earlier copy,
+substitute the version of that copy. The URL adds the leading `v`.
 
 ```sh
-version=X.Y.Z
+version=0.24.1
 curl --proto '=https' --proto-redir '=https' -fL -o ./install-pdfconcat.sh \
   "https://github.com/resoltico/pdfconcat/releases/download/v${version}/install.sh" &&
   less ./install-pdfconcat.sh
@@ -160,7 +196,7 @@ sh ./install-pdfconcat.sh --version "$version"
 On Windows, set `$version` before downloading and reviewing the pinned installer:
 
 ```powershell
-$version = 'X.Y.Z'
+$version = '0.24.1'
 & {
     $ErrorActionPreference = 'Stop'
     $uri = "https://github.com/resoltico/pdfconcat/releases/download/v${version}/install.ps1"
@@ -179,15 +215,16 @@ if ($LASTEXITCODE -ne 0) { throw "Installer failed ($LASTEXITCODE)." }
 
 Re-running these commands with the same pin reinstalls the selected release.
 
-When no version is supplied, the installer resolves latest once to a stable
-`vX.Y.Z` tag, then downloads both archive and `checksums.txt` from that release.
+Keep the explicit version when installing from a legacy release. The archive
+and its `checksums.txt` come from that exact tag.
 A failed download, checksum or candidate test happens before replacing the active
 program. An update requires intact ownership state and every remaining managed
 file to match its receipt. An intact receipt with a missing executable can be
 repaired by reinstalling; remaining owned files must verify.
 
 Alternatively, `PDFCONCAT_VERSION` supplies the release for install or update
-when no version argument is given. Uninstall uses the local receipt. Clear an environment pin to return to latest:
+when no version argument is given. Uninstall uses the local receipt. To clear
+an inherited version pin:
 
 ```sh
 unset PDFCONCAT_VERSION
@@ -238,7 +275,7 @@ On Windows an update can retain one uniquely named, receipt-owned running
 executable. Close processes using it before another update or uninstall if
 cleanup is refused. The installer never adopts or deletes arbitrary `.old` files.
 
-## Custom directory and PATH
+### Custom directory and PATH
 
 Use the saved, reviewed installer with an absolute directory, for example:
 
@@ -255,7 +292,7 @@ Omit the no-PATH option to enable normal PATH setup. With it, use the full
 executable path printed by the installer; neither persistent nor current-session
 PATH changes. Reuse the same custom directory for update and uninstall.
 
-## Ownership and recovery
+### Ownership and recovery
 
 The installer requires a supported receipt and its complete managed-file
 inventory. It refuses incompatible receipts without changes. Use the installer
@@ -304,11 +341,11 @@ has not restored the prior installation.
 Pre-existing directories may be shared with other tools. They are never removed
 merely because they became empty. Unrelated files are preserved.
 
-## Uninstall
+### Uninstall
 
-Use the reviewed installer matching the installed release. If you used the
-README quick install, run the exact executable path printed at installation with
-`--version` to identify its release. Follow the matching
+Use the reviewed installer matching the installed release. Run the exact
+installed executable with `--version` to identify its release. The examples
+above download the original `v0.24.1` installer. Follow the matching
 [download and review steps](#update-and-choose-a-release). Use the printed
 install directory when there are several installations or the default directory
 has changed.
@@ -354,7 +391,7 @@ Preserve any reported transaction directory while diagnosing a failure.
 
 Your PDFs, plans and reports are not installer-managed files.
 
-## Options and mirrors
+### Options and mirrors
 
 | macOS/Linux | Windows | Environment | Effect |
 |---|---|---|---|
@@ -380,7 +417,7 @@ name. The installer reports unsupported persistence rather than claiming PATH
 was configured. Use the printed, correctly quoted full executable path or choose
 another directory. Startup/registry write failures are reported.
 
-## What the installer changes
+### What the installer changes
 
 - The executable at the selected install directory.
 - The private `.pdfconcat-install` ownership directory. Its receipt is data, not
@@ -397,7 +434,7 @@ own lock. Locks serialize cooperating installer operations, not hostile processe
 Do not remove a lock while another installer is running. The CLI does not require
 installer receipts to run.
 
-## Trust and verification
+### Trust and verification
 
 Both installer and program are code from this repository's release. SHA-256
 verification detects damaged or incomplete downloads, not a compromised repository
@@ -419,14 +456,7 @@ executables are unsigned. Gatekeeper, SmartScreen, Smart App Control and
 managed-device policy remain in effect after checksum verification. Browser
 downloads can carry internet markings that affect execution.
 
-## Manual installation
-
-For manual downloads, open [Releases](https://github.com/resoltico/pdfconcat/releases),
-choose the native CPU archive on the matching release tag,
-verify its entry in `checksums.txt`, then extract into a fresh directory. Keep the
-archive's legal material with any copy you redistribute.
-
-## Troubleshooting
+### Legacy troubleshooting
 
 If an ownership check fails, inspect the selected path and private directory.
 Use the state-specific diagnosis under [ownership and recovery](#ownership-and-recovery);
@@ -467,6 +497,13 @@ the executable matches the receipt and prints a removal command only after
 also verifying the removal helper. The advisory only reports findings. If the
 installer gives no removal command, have an administrator inspect the system
 installation before using a removal helper.
+
+## Manual installation
+
+For manual downloads, open [Releases](https://github.com/resoltico/pdfconcat/releases),
+choose the native CPU archive on the matching release tag,
+verify its entry in `checksums.txt`, then extract into a fresh directory. Keep the
+archive's legal material with any copy you redistribute.
 
 ## Archive names
 

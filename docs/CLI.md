@@ -9,6 +9,7 @@ pdfconcat build [options] (--plan FILE|- | ITEM...)
 pdfconcat check [options] (--plan FILE|- | ITEM...)
 pdfconcat schema plan|result
 pdfconcat version [--json]
+pdfconcat --version [--json]
 pdfconcat licenses
 pdfconcat help [COMMAND]
 ```
@@ -21,8 +22,10 @@ contain only blanks when `--fit-to` supplies their size. A plan cannot be combin
 with these direct items.
 
 `pdfconcat COMMAND --help` (or `-h`) and `pdfconcat help COMMAND` show the same
-command topic. Bare `help` and root `--help` list commands. `--version` is also
-accepted. Help is plain text. Options interleave with operands. `--` ends
+command topic. Bare `help` and root `--help` list commands. Help is plain text.
+`pdfconcat --version` prints `pdfconcat X.Y.Z` for a release. Use `pdfconcat version`
+for the commit, Go version and platform in text, or `--json` with either form
+for the structured version result. Options interleave with operands. `--` ends
 option parsing, and a path such as `./--blank` is always a source.
 
 | Option | Meaning |

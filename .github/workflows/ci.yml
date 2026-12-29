@@ -21,9 +21,6 @@ on:
 permissions:
   contents: read
 
-env:
-  GORELEASER_VERSION: v2.20.6
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -193,16 +190,36 @@ jobs:
           PDFCONCAT_REQUIRE_ORACLE: '1'
         run: go test -timeout 25m -count=1 ./...
 
-  media:
+  media-macos:
     # Issue #81: publication on removable-media filesystems whose file identity
-    # changes once data is allocated. macOS uses hdiutil images; Linux loop mounts.
-    name: Removable media (${{ matrix.os }}, ${{ matrix.fs }})
+    # changes once data is allocated. Each hdiutil case uses its own image.
+    name: Removable media (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_ref || github.sha }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+      - name: Stage, publish and replace on exFAT
+        timeout-minutes: 15
+        run: bash .github/scripts/removable-media.sh exfat
+      - name: Stage, publish and replace on FAT32
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
+        timeout-minutes: 15
+        run: bash .github/scripts/removable-media.sh fat32
+
+  media-linux:
+    name: Removable media (ubuntu-latest, ${{ matrix.fs }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
         fs: [exfat, fat32]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -213,7 +230,6 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Filesystem tools
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update --error-on=any
           sudo apt-get install --no-install-recommends -y dosfstools exfatprogs
@@ -243,80 +259,10 @@ jobs:
 
   package:
     name: Release packaging
-    outputs:
-      artifact-id: ${{ steps.release-files.outputs.artifact-id }}
-    # Darwin executables are ad hoc signed during the build, which needs macOS.
-    runs-on: macos-15
-    timeout-minutes: 20
-    env:
-      GORELEASER_CURRENT_TAG: ${{ inputs.release_tag }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          ref: ${{ inputs.source_ref || github.sha }}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Install pinned GoReleaser
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          distribution: goreleaser
-          version: ${{ env.GORELEASER_VERSION }}
-          install-only: true
-      - name: Build the qualified release files without publishing
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [[ -n "$GORELEASER_CURRENT_TAG" || "$GITHUB_REF_TYPE" == tag ]]; then
-            goreleaser release --clean --skip=publish
-          else
-            goreleaser release --snapshot --clean
-          fi
-      - name: Stage the published installer bytes
-        run: cp .tools/installers/install.sh .tools/installers/install.ps1 .tools/SOURCE.tar.gz dist/
-      - name: Verify checksums, archive contents, macOS signatures and minimum OS
-        run: |
-          # All published assets are staged flat, including the exact installer bytes.
-          (cd dist && /usr/bin/shasum -a 256 --check --strict checksums.txt)
-          go run ./internal/releasecheck -dir dist
-          # Each SBOM describes its own executable's platform.
-          for sbom in dist/pdfconcat_*.cdx.json; do
-            platform=${sbom#dist/pdfconcat_}; platform=${platform%.cdx.json}
-            goos=${platform%_*} goarch=${platform#*_}
-            test "$(jq -r '[.components[].purl | capture("goarch=(?<a>[^&]+)&goos=(?<o>[^&]+)") | "\(.o)_\(.a)"] | unique | join(",")' "$sbom")" = "${goos}_${goarch}"
-          done
-          # The delivered source builds without fetching linked module source.
-          source_dir=$(/usr/bin/mktemp -d "$RUNNER_TEMP/pdfconcat-source.XXXXXX")
-          /usr/bin/tar -xzf dist/SOURCE.tar.gz -C "$source_dir"
-          (cd "$source_dir/pdfconcat-source" && GOPROXY=off GOSUMDB=off go build -mod=vendor -trimpath -o "$RUNNER_TEMP/pdfconcat-from-source" ./cmd/pdfconcat)
-          /usr/bin/cmp LICENSE "$source_dir/pdfconcat-source/LICENSE"
-          /bin/rm -rf "$source_dir"
-          go build -modfile=tools/go.mod -o "$RUNNER_TEMP/govulncheck" golang.org/x/vuln/cmd/govulncheck
-          cd dist
-          for arch in amd64 arm64; do
-            staging_dir=$(/usr/bin/mktemp -d "$RUNNER_TEMP/pdfconcat-package.XXXXXX")
-            /usr/bin/tar -xzf "pdfconcat_darwin_$arch.tar.gz" -C "$staging_dir"
-            "$RUNNER_TEMP/govulncheck" -mode=binary "$staging_dir/pdfconcat"
-            /usr/bin/codesign --verify --strict "$staging_dir/pdfconcat"
-            /usr/bin/codesign --display --verbose=4 "$staging_dir/pdfconcat" 2>&1 | /usr/bin/grep '^Signature=adhoc$'
-            /usr/bin/otool -l "$staging_dir/pdfconcat" | /usr/bin/grep -E 'minos 15\.0(\.0)?$'
-            /bin/rm -rf "$staging_dir"
-          done
-      - id: release-files
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-files
-          if-no-files-found: error
-          retention-days: ${{ inputs.release_tag != '' && 30 || 3 }}
-          path: |
-            dist/*.tar.gz
-            dist/*.zip
-            dist/checksums.txt
-            dist/*.cdx.json
-            dist/install.sh
-            dist/install.ps1
+    uses: ./.github/workflows/package.yml
+    with:
+      source_ref: ${{ inputs.source_ref || github.sha }}
+      release_tag: ${{ inputs.release_tag }}
 
   reproduce:
     name: Reproduce the retained release files
@@ -330,7 +276,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.source_ref || github.sha }}
+      - name: Check out the verified packaging source
+        env:
+          SOURCE_SHA: ${{ needs.package.outputs.bundle-source }}
+        run: python3 .github/scripts/release_candidate.py checkout-package-source
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -338,7 +287,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: ${{ env.GORELEASER_VERSION }}
+          version: ${{ needs.package.outputs.goreleaser-version }}
           install-only: true
       - name: Require the retained release artifact ID
         shell: bash
@@ -355,7 +304,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [[ -n "$GORELEASER_CURRENT_TAG" || "$GITHUB_REF_TYPE" == tag ]]; then
+          if [[ -n "$GORELEASER_CURRENT_TAG" ]]; then
             goreleaser release --clean --skip=publish
           else
             goreleaser release --snapshot --clean
@@ -417,11 +366,21 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./install/install_test.ps1 -Dist "$PWD\release"
+      - name: Qualify the exact Tectrun bundle and native product version probe
+        env:
+          TAG: ${{ needs.package.outputs.bundle-tag }}
+          SOURCE_SHA: ${{ needs.package.outputs.bundle-source }}
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+        shell: bash
+        run: |
+          cp release/pdfconcat_*.tar.gz release/pdfconcat_*.zip release/tectrun/
+          "$PYTHON" .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --mirror release/tectrun \
+            --legacy-public --check-legacy-refusal
 
   required:
     name: Required CI
     if: always()
-    needs: [lint, test, media, build, package, reproduce, install]
+    needs: [lint, test, media-macos, media-linux, build, package, reproduce, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -276,7 +276,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.source_ref || github.sha }}
+      - name: Check out the verified packaging source
+        env:
+          SOURCE_SHA: ${{ needs.package.outputs.bundle-source }}
+        run: python3 .github/scripts/release_candidate.py checkout-package-source
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

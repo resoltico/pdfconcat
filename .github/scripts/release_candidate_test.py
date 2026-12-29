@@ -46,3 +46,21 @@ class ReleaseCandidateTests(unittest.TestCase):
                                      env=dict(env, WORKFLOW_SHA=source), capture_output=True, text=True)
             self.assertNotEqual(failure.returncode, 0)
             self.assertIn("checkout differs", failure.stderr)
+
+            unrelated = git("commit-tree", "HEAD^{tree}", "-m", "Unreviewed source")
+            package_env = dict(env, SOURCE_SHA=source, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_SHA=workflow)
+            for requested, event in ((unrelated, "workflow_dispatch"), ("origin/main", "workflow_dispatch"),
+                                     (source, "pull_request")):
+                with self.subTest(requested=requested, event=event):
+                    failure = subprocess.run(
+                        [sys.executable, script, "checkout-package-source"], cwd=work,
+                        env=dict(package_env, SOURCE_SHA=requested, GITHUB_EVENT_NAME=event),
+                        capture_output=True,
+                    )
+                    self.assertNotEqual(failure.returncode, 0)
+                    self.assertEqual(git("rev-parse", "HEAD"), workflow)
+            subprocess.run([sys.executable, script, "checkout-package-source"], cwd=work, check=True,
+                           env=dict(package_env, SOURCE_SHA=workflow, GITHUB_EVENT_NAME="pull_request"))
+            self.assertEqual(git("rev-parse", "HEAD"), workflow)
+            subprocess.run([sys.executable, script, "checkout-package-source"], cwd=work, check=True, env=package_env)
+            self.assertEqual(git("rev-parse", "HEAD"), source)

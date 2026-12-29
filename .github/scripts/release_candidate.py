@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 
 def stable_version(tag):
@@ -30,8 +31,24 @@ def resolve_candidate(tag, workflow_sha):
     return {"tag": tag, "sha": source_sha, "smoke_sha": workflow_sha}
 
 
+def checkout_package_source(source_sha, event, event_sha):
+    if not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", source_sha):
+        raise ValueError("Packaging requires a full commit SHA.")
+    if event == "pull_request":
+        if source_sha != event_sha or git("rev-parse", "HEAD") != source_sha:
+            raise ValueError("Packaging must use the GitHub pull request merge candidate.")
+        return
+    subprocess.run(["git", "merge-base", "--is-ancestor", source_sha, "origin/main"], check=True)
+    if git("rev-parse", "HEAD") != source_sha:
+        subprocess.run(["git", "switch", "--quiet", "--detach", source_sha], check=True)
+
+
 if __name__ == "__main__":
     try:
+        if sys.argv[1:] == ["checkout-package-source"]:
+            checkout_package_source(os.environ["SOURCE_SHA"], os.environ["GITHUB_EVENT_NAME"],
+                                    os.environ["GITHUB_SHA"])
+            raise SystemExit(0)
         candidate = resolve_candidate(os.environ["TAG"], os.environ["WORKFLOW_SHA"])
     except (ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from error

@@ -158,6 +158,9 @@ We test behavior at the boundary where users rely on it:
   structural font/pruning checks.
 - File publication natively on Linux, macOS and Windows; core report safety
   and cancellation use small product tests.
+- Removable-media publication on exFAT and FAT32. On macOS, one job runs both
+  cases on separate disk images and reports each result. Linux runs each case
+  on its own runner. Required CI requires both macOS cases and both Linux jobs.
 - Installation, update and removal from the exact release archives on Linux,
   macOS and Windows; see [installer verification](#installer-verification).
 
@@ -329,13 +332,27 @@ the frozen corpus; no timing threshold gates builds.
 
 ## Release
 
-Release publication requires maintainer authorization. Enable immutable releases
-in the repository settings before authorizing a tag push and keep the existing
-Latest release in place through smoke. Review the intended
-changes, changelog, linked licenses and notices, and installation instructions.
+Release settings changes, the merge, the tag push and publication require
+maintainer authorization. Review the intended changes, changelog, linked
+licenses and notices, and installation instructions.
 Include the matching dated, nonempty changelog section in the release pull request.
-Merge it after the required PR checks pass. Tag the resulting `main` commit as
-`vX.Y.Z` and push that tag. The [release workflow](.github/workflows/release.yml)
+Merge it after the required PR checks pass.
+
+Before pushing any release tag, verify that immutable releases are enabled in
+the repository settings. With a maintainer's GitHub CLI credentials, run:
+
+```sh
+enabled=$(gh api repos/resoltico/pdfconcat/immutable-releases --jq .enabled) &&
+  test "$enabled" = true
+```
+
+Proceed only if the check succeeds. The status route requires Administration
+read access. The release workflow uses the built-in `GITHUB_TOKEN` with its
+existing permissions and verifies the published release's immutable flag.
+[GitHub immutability status endpoint](https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository)
+
+Tag the authorized `main` commit as `vX.Y.Z` and push that tag. Keep the existing
+Latest release in place through smoke. The [release workflow](.github/workflows/release.yml)
 qualifies the tagged source and stages its artifacts after `Required CI` passes.
 Only canonical stable tags are accepted. Use three decimal components of at most
 nine digits, each without leading zeroes except zero itself. Pre-release suffixes

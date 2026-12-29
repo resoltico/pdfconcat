@@ -14,9 +14,15 @@ PDFs out of public issues and pull requests.
 
 ## Installation and release trust
 
-The [installers](docs/INSTALL.md) resolve latest once to a stable release tag,
-download that release's archive and `checksums.txt` over HTTPS, verify one exact
-SHA-256 entry, and test-run the program as the current user before installation.
+For a Tectrun-managed release, verify the immutable release and saved launcher
+with GitHub CLI before running it. The launcher checks the engine digest, and
+the engine verifies the product archive and probes the executable's version
+before installing it as the current user. See [release and launcher verification](docs/INSTALL.md#download-and-verify-latest)
+and [Tectrun's trust and recovery contract](https://github.com/resoltico/tectrun/blob/v0.4.0/RELEASE.md#trust-and-recovery).
+
+The [legacy standalone installers](docs/INSTALL.md#legacy-standalone-installers)
+download the selected release's archive and `checksums.txt` over HTTPS, verify
+one exact SHA-256 entry, and test-run the program as the current user before installation.
 Redirects must stay HTTPS. They need no administrator access. They write the
 program, a sibling private ownership directory and, unless disabled, exact owned
 shell startup or user PATH entries. Use the installer and documentation from the
@@ -40,12 +46,10 @@ attests the archives, SBOMs, checksum manifest and both installers.
 Per-executable CycloneDX SBOMs list the linked modules for dependency and license
 audits. See the [asset verification command](docs/INSTALL.md#trust-and-verification).
 
-Release CI builds the asset set and compares it with an independent clean
-build for reproducibility. All seven native installer jobs qualify the first
-set, including the archives containing ad hoc-signed Darwin executables.
-The publisher checks those qualified bytes and their manifest, attests them
-and creates the release. Snapshot CI produces unpublished artifacts, and
-GoReleaser's direct publisher stays disabled.
+Release CI compares the product files with an independent clean build and
+qualifies the archives and Tectrun bundle in all seven native installer jobs.
+The publisher attests the qualified bytes, stages an immutable release and
+gates Latest on exact-tag smoke. See the [release procedure](CONTRIBUTING.md#release).
 
 macOS executables have an [ad hoc signature](https://developer.apple.com/documentation/security/seccodesignatureflags/adhoc),
 which does not identify the publisher. PDFConcat has no Apple Developer ID

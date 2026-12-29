@@ -190,16 +190,36 @@ jobs:
           PDFCONCAT_REQUIRE_ORACLE: '1'
         run: go test -timeout 25m -count=1 ./...
 
-  media:
+  media-macos:
     # Issue #81: publication on removable-media filesystems whose file identity
-    # changes once data is allocated. macOS uses hdiutil images; Linux loop mounts.
-    name: Removable media (${{ matrix.os }}, ${{ matrix.fs }})
+    # changes once data is allocated. Each hdiutil case uses its own image.
+    name: Removable media (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_ref || github.sha }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+      - name: Stage, publish and replace on exFAT
+        timeout-minutes: 15
+        run: bash .github/scripts/removable-media.sh exfat
+      - name: Stage, publish and replace on FAT32
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
+        timeout-minutes: 15
+        run: bash .github/scripts/removable-media.sh fat32
+
+  media-linux:
+    name: Removable media (ubuntu-latest, ${{ matrix.fs }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
         fs: [exfat, fat32]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -210,7 +230,6 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Filesystem tools
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update --error-on=any
           sudo apt-get install --no-install-recommends -y dosfstools exfatprogs
@@ -358,7 +377,7 @@ jobs:
   required:
     name: Required CI
     if: always()
-    needs: [lint, test, media, build, package, reproduce, install]
+    needs: [lint, test, media-macos, media-linux, build, package, reproduce, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

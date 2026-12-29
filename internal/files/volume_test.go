@@ -5,10 +5,11 @@ package files
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+	"runtime"
 	"testing"
 )
 
@@ -30,7 +31,8 @@ func TestStagePublicationOnMountedVolume(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	target := filepath.Join(dir, "out.pdf")
+	const outputName = "out.pdf"
+	target := filepath.Join(dir, outputName)
 	stage := func(content string) *Staged {
 		t.Helper()
 		s, err := Create(target)
@@ -66,12 +68,33 @@ func TestStagePublicationOnMountedVolume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	foundOutput := false
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".pdfconcat.") {
-			t.Errorf("temporary name left behind: %s", entry.Name())
+		name := entry.Name()
+		if name == outputName {
+			foundOutput = true
+			continue
 		}
+		// macOS can store the output's com.apple.provenance attribute in
+		// an AppleDouble companion on FAT32 and exFAT.
+		if runtime.GOOS == "darwin" && name == "._"+outputName && entry.Type().IsRegular() &&
+			isAppleDouble(filepath.Join(dir, name)) {
+			continue
+		}
+		t.Errorf("unexpected directory entry: %q", name)
 	}
-	if len(entries) != 1 {
-		t.Errorf("directory holds %d entries, want only the output", len(entries))
+	if !foundOutput {
+		t.Errorf("directory is missing the published output %q", outputName)
 	}
+}
+
+func isAppleDouble(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }()
+	var header [8]byte
+	_, err = io.ReadFull(file, header[:])
+	return err == nil && header == [8]byte{0, 5, 0x16, 7, 0, 2, 0, 0}
 }

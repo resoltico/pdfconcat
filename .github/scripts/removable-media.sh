@@ -50,7 +50,7 @@ go build -o "$work/pdfconcat" ./cmd/pdfconcat
 "$work/pdfconcat" check "$mount/packet.pdf" | tee "$work/check.log"
 grep -qx 'Pages: 1' "$work/check.log"
 
-leftovers=$(find "$mount" -name '.pdfconcat.*.tmp' -print)
+leftovers=$(find "$mount" \( -name '.pdfconcat.*.tmp' -o -name '._.pdfconcat.*.tmp' \) -print)
 if [ -n "$leftovers" ]; then
   echo "temporary names left behind:" >&2
   echo "$leftovers" >&2

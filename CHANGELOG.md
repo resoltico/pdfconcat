@@ -2,10 +2,14 @@
 
 ## [Unreleased]
 
+## [0.24.2] - 2026-12-29
+
 ### Action required
 
 - Use `pdfconcat version` for text build metadata. `pdfconcat --version` prints only the command and version for installer checks. [Command line](docs/CLI.md)
 - Uninstall a legacy-managed copy with its exact release installer before installing the Tectrun-managed release. [Installation](docs/INSTALL.md#tectrun-managed-releases)
+- Use curl for HTTPS installation on macOS and Linux, or the system curl.exe on Windows. [Installation](docs/INSTALL.md#download-and-verify-latest)
+- Pass `--install-dir` and `--no-modify-path` to the Tectrun PowerShell launcher. Use the installed engine for removal. [Installation](docs/INSTALL.md#tectrun-managed-releases)
 
 ### Changes
 

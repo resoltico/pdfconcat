@@ -18,9 +18,8 @@ WINDOWS = os.name == "nt"
 SUFFIX = ".exe" if WINDOWS else ""
 LAUNCHER = "install.ps1" if WINDOWS else "install.sh"
 LEGAL = {"LICENSE", "PROJECT-NOTICE.md", "LICENSE-COMMERCIAL.md", "NOTICES.txt"}
-LEGACY_TAG = "v0.24.1"
-LEGACY_CHECKSUMS = "acb363b9e28f6693968baa50fa5c9672b2206f8d5aed8749b5cf9fce07bf9b1e"
-PRODUCT_URL = "https://github.com/resoltico/pdfconcat/releases/download"
+REPOSITORY = "resoltico/pdfconcat"
+PRODUCT_URL = f"https://github.com/{REPOSITORY}/releases/download"
 
 
 def sha256(path):
@@ -48,7 +47,8 @@ def invoke(command, work, env, capture=False, check=True):
 
 def isolated_env(work):
     env = {key: value for key, value in os.environ.items()
-           if not key.upper().startswith(("PDFCONCAT_", "TECTRUN_", "XDG_"))}
+           if not key.upper().startswith(("PDFCONCAT_", "TECTRUN_", "XDG_"))
+           and key.upper() not in {"GH_TOKEN", "GITHUB_TOKEN"}}
     home = work / "home"
     home.mkdir()
     env.update(HOME=str(home), SHELL="/bin/sh", XDG_CACHE_HOME=str(home / ".cache"),
@@ -107,24 +107,6 @@ def uninstall(engine, destination, sentinel, work, env):
         raise ValueError("Offline uninstall left managed files or changed user data.")
 
 
-def legacy_fixture(work, mirror):
-    system, arch = native_target()
-    archive = f"pdfconcat_{system}_{arch}." + ("zip" if WINDOWS else "tar.gz")
-    if mirror is None:
-        mirror = work / "legacy-assets"
-        mirror.mkdir()
-        for name in ("checksums.txt", LAUNCHER, archive):
-            download(f"{PRODUCT_URL}/{LEGACY_TAG}/{name}", mirror / name)
-    checksums = mirror / "checksums.txt"
-    if sha256(checksums) != LEGACY_CHECKSUMS:
-        raise ValueError(f"The legacy {LEGACY_TAG} checksum fixture has changed.")
-    entries = dict(line.split()[::-1] for line in checksums.read_text(encoding="ascii").splitlines())
-    for name in (LAUNCHER, archive):
-        if sha256(mirror / name) != entries[name]:
-            raise ValueError(f"The legacy {LEGACY_TAG} fixture differs for {name}.")
-    return mirror
-
-
 def path_state(work, env):
     if WINDOWS:
         return invoke(["pwsh", "-NoProfile", "-NonInteractive", "-Command",
@@ -133,61 +115,18 @@ def path_state(work, env):
     return (Path(env["HOME"]) / ".profile").read_bytes()
 
 
-def migrate(args, work, mirror, check_refusal):
-    work.mkdir()
-    env = isolated_env(work)
-    destination = work / "migration tools"
-    state = destination / ".pdfconcat-install"
-    executable = destination / ("pdfconcat" + SUFFIX)
-    sentinel = Path(env["HOME"]) / "user-file.txt"
-    sentinel.write_bytes(b"user file\n")
-    if not WINDOWS:
-        (Path(env["HOME"]) / ".profile").write_bytes(b"# user startup file\n")
-    before_path = path_state(work, env)
-
-    legacy = dict(env, PDFCONCAT_DOWNLOAD_BASE=str(mirror))
-    old_launcher = launcher_command(mirror / LAUNCHER)
-    if WINDOWS:
-        old_command = [*old_launcher, "-InstallDir", destination, "-NoModifyPath"]
-        install_flags, uninstall_flags = ["-Version", LEGACY_TAG[1:]], ["-Uninstall"]
-    else:
-        old_command = [*old_launcher, "--install-dir", destination]
-        install_flags, uninstall_flags = ["--version", LEGACY_TAG[1:]], ["--uninstall"]
-    invoke([*old_command, *install_flags], work, legacy)
-    old_digest = sha256(executable)
-    receipt = {path.relative_to(state): sha256(path) for path in state.rglob("*") if path.is_file()}
-    old_path = path_state(work, env)
-    if not receipt or (WINDOWS and old_path != before_path) or (not WINDOWS and old_path == before_path):
-        raise ValueError("The legacy installation did not establish the expected receipt and PATH state.")
-
-    launcher = args.mirror / LAUNCHER
-    env["PDFCONCAT_DOWNLOAD_BASE"] = str(args.mirror)
-    if check_refusal:
-        lock = destination / ".pdfconcat-install.lock"
-        had_lock = lock.exists()
-        attempt = invoke([*launcher_command(launcher), "--install-dir", destination, "--no-modify-path"],
-                         work, env, capture=True, check=False)
-        after = {path.relative_to(state): sha256(path) for path in state.rglob("*") if path.is_file()}
-        if (attempt.returncode == 0 or receipt != after or sha256(executable) != old_digest
-                or path_state(work, env) != old_path):
-            raise ValueError(f"Tectrun did not preserve the refused legacy installation: {attempt.stderr!r}")
-        if lock.exists() != had_lock:
-            raise ValueError(f"Refusal changed the legacy install lock and can prevent exact-tag removal: "
-                             f"{attempt.stderr!r}")
-
-    offline = dict(legacy, PDFCONCAT_DOWNLOAD_BASE=str(work / "unavailable mirror"))
-    invoke([*old_command, *uninstall_flags], work, offline)
-    if executable.exists() or state.exists() or path_state(work, env) != before_path:
-        raise ValueError("Exact-tag legacy uninstall left an executable, receipt or owned PATH edit.")
-
-    engine = install(launcher, destination, args.tag, args.source, work, env, modify_path=not WINDOWS)
-    if (path_state(work, env) == before_path) != WINDOWS:
-        raise ValueError("Fresh Tectrun install did not establish the expected PATH state.")
-    uninstall(engine, destination, sentinel, work, env)
-    if path_state(work, env) != before_path:
-        raise ValueError("Tectrun uninstall changed the pre-existing PATH state.")
-    sequence = " after a refused Tectrun install" if check_refusal else " before installing Tectrun"
-    print(f"Legacy {LEGACY_TAG} exact-tag removal{sequence}, then fresh Tectrun install, passed.", flush=True)
+def previous_release(tag, work):
+    previous = work / "previous"
+    previous.mkdir()
+    for name in (LAUNCHER, "release-plan.json"):
+        asset = previous / name
+        download(f"{PRODUCT_URL}/{tag}/{name}", asset)
+        subprocess.run(["gh", "release", "verify-asset", tag, asset, "--repo", REPOSITORY],
+                       check=True, timeout=120)
+    plan = json.loads((previous / "release-plan.json").read_bytes())
+    if plan["product_tag"] != tag:
+        raise ValueError(f"The verified update starting point does not match {tag}.")
+    return previous / LAUNCHER, plan["product_revision"]
 
 
 def smoke(args, work):
@@ -196,7 +135,7 @@ def smoke(args, work):
     destination.mkdir()
     sentinel = destination / "user-file.txt"
     sentinel.write_bytes(b"user file\n")
-    if args.installed_engine_update:
+    if args.previous_release:
         if not WINDOWS:
             (Path(env["HOME"]) / ".profile").write_bytes(b"# user startup file\n")
         original_path = path_state(work, env)
@@ -213,10 +152,15 @@ def smoke(args, work):
         if stable_version(prior["product_tag"]) >= stable_version(args.tag):
             raise ValueError("Use an older verified bundle as the update fixture.")
         prior_env = dict(env, PDFCONCAT_DOWNLOAD_BASE=str(args.previous_mirror))
-        prior_engine = install(args.previous_mirror / LAUNCHER, destination, prior["product_tag"],
-                               prior["product_revision"], work, prior_env)
+        install(args.previous_mirror / LAUNCHER, destination, prior["product_tag"],
+                prior["product_revision"], work, prior_env)
         print(f"Installed qualified update fixture {prior['product_tag']} at {prior['product_revision']}.", flush=True)
-    if args.installed_engine_update:
+    if args.previous_release:
+        if stable_version(args.previous_release) >= stable_version(args.tag):
+            raise ValueError("The installed-engine update must start from an older release.")
+        prior_launcher, prior_source = previous_release(args.previous_release, work)
+        prior_engine = install(prior_launcher, destination, args.previous_release, prior_source, work, env)
+        print(f"Installed verified update starting point {args.previous_release} at {prior_source}.", flush=True)
         print(f"Running the installed engine's update --version {args.tag} via the public exact-tag route.", flush=True)
         invoke([prior_engine, "update", "--version", args.tag], work, env)
         engine = verify_installation(destination, args.tag, args.source, work, env)
@@ -227,7 +171,7 @@ def smoke(args, work):
         engine = install(launcher, destination, args.tag, args.source, work, env)
         check = "Saved-launcher update" if args.previous_mirror else f"Tectrun {LAUNCHER} install"
     uninstall(engine, destination, sentinel, work, env)
-    if args.installed_engine_update and path_state(work, env) != original_path:
+    if args.previous_release and path_state(work, env) != original_path:
         raise ValueError("Offline uninstall changed the pre-existing PATH state after update.")
     print(f"{check} and offline uninstall passed for {args.tag} at {args.source}.", flush=True)
 
@@ -239,34 +183,18 @@ if __name__ == "__main__":
     transport = parser.add_mutually_exclusive_group(required=True)
     transport.add_argument("--mirror", type=lambda path: Path(path).resolve())
     transport.add_argument("--digest")
-    legacy = parser.add_mutually_exclusive_group()
-    legacy.add_argument("--legacy-public", action="store_true", help="Download the pinned legacy migration fixture.")
-    legacy.add_argument("--legacy-mirror", type=lambda path: Path(path).resolve())
-    parser.add_argument("--check-legacy-refusal", action="store_true",
-                        help="Also require exact-tag removal to work after a refused Tectrun install.")
-    parser.add_argument("--previous-mirror", type=lambda path: Path(path).resolve(),
-                        help="Older qualified bundle for an update rehearsal.")
-    parser.add_argument("--installed-engine-update", action="store_true",
-                        help="Run the older fixture's installed engine against the staged tag.")
+    previous = parser.add_mutually_exclusive_group()
+    previous.add_argument("--previous-mirror", type=lambda path: Path(path).resolve(),
+                          help="Older qualified bundle for a local saved-launcher update.")
+    previous.add_argument("--previous-release", help="Immutable published tag for an installed-engine update.")
     args = parser.parse_args()
-    if (args.legacy_public or args.legacy_mirror) and not args.mirror:
-        parser.error("Legacy migration fixtures require --mirror.")
-    if args.installed_engine_update and not (args.digest and args.previous_mirror):
-        parser.error("Installed-engine update requires --digest and --previous-mirror.")
-    if args.previous_mirror and not (args.mirror or args.installed_engine_update):
-        parser.error("An older fixture requires --mirror or --installed-engine-update.")
-    if args.check_legacy_refusal and not (args.legacy_public or args.legacy_mirror):
-        parser.error("The refusal check requires a legacy fixture.")
+    if args.previous_release and not args.digest:
+        parser.error("The published update starting point requires --digest.")
+    if args.previous_mirror and not args.mirror:
+        parser.error("The local update starting point requires --mirror.")
     try:
         stable_version(args.tag)
         with tempfile.TemporaryDirectory(prefix="pdfconcat-smoke-") as temp:
             smoke(args, Path(temp).resolve())
-        if args.legacy_public or args.legacy_mirror:
-            with tempfile.TemporaryDirectory(prefix="pdfconcat-migration-") as temp:
-                work = Path(temp).resolve()
-                fixture = legacy_fixture(work, args.legacy_mirror)
-                migrate(args, work / "uninstall first", fixture, check_refusal=False)
-                if args.check_legacy_refusal:
-                    migrate(args, work / "refused install", fixture, check_refusal=True)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         raise SystemExit(str(error)) from error

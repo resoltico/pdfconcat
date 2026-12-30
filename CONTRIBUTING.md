@@ -166,8 +166,7 @@ We test behavior at the boundary where users rely on it:
 
 Targeted local-dependency tests exercise the modified reader and numeric parser/
 serializer. Actual executable subprocesses exercise closed stdout and retained
-publication state. The installer matrix includes native Windows ACL, registry,
-console and running-image cases.
+publication state. The installer matrix covers native Windows x64 and ARM64.
 
 Mutation testing, coverage percentages, full upstream dependency suites and fuzzing
 campaigns are not CI gates. Fuzz seeds run as ordinary tests; short local fuzz runs
@@ -180,90 +179,20 @@ check mainly to satisfy another check.
 
 ## Installer verification
 
-The user contract is in [the installation guide](docs/INSTALL.md).
-`install/install.sh` serves macOS and Linux and must stay POSIX `sh` for shells
-such as dash on Ubuntu. Keep `install/install.ps1` ASCII-compatible for Windows
-PowerShell 5.1 and compatible with PowerShell 7. Reserve `exit` for the final
-handler to support invocation in an existing PowerShell session.
-Published legacy releases carry both as standalone assets. Keep these sources and
-the qualification drivers available while the three projects below use them.
-Latest is resolved once to a stable tag before downloading archive/checksum data;
-version and archive identity must agree. Keep network and mirror paths subject
-to the same checksum, regular-file and ownership checks. Explicit release pins
-are stable versions; local snapshot fixtures may report canonical SemVer suffixes.
+The user contract is in [the installation guide](docs/INSTALL.md). CI builds the
+release files once on macOS and qualifies the exact Tectrun bundle on Linux
+x86-64 and ARM64, macOS 15 and 26 on Apple Silicon, macOS 15 on Intel, and Windows
+x64 and ARM64. Each lane installs from the retained bundle, checks the native
+version, sealed receipt and notices, and exercises offline uninstall and user
+file preservation. Device policy and browser download prompts need separate
+verification in the corresponding environment.
 
-PDFConcat owns the common engine bodies used by
 [EML Attachment Remover](https://github.com/resoltico/EMLAttachmentRemover/blob/main/install/engine-source.txt),
 [Auditory Lab](https://github.com/resoltico/AuditoryLab/blob/main/install/engine-source.txt)
-and [HTMLCut](https://github.com/resoltico/HTMLCut/blob/main/install/engine-source.txt).
-The standalone installers differ only in the bounded literal product settings.
-The Bash and PowerShell harnesses share their qualification drivers, with local
-`install_test_product.sh` and `install_test_product.ps1` fixtures for product cases.
-The public smoke scripts are also shared and receive the release manifest name
-from their workflow. The published installers are self-contained.
-
-Commit changes to shared files in PDFConcat first. Copy the reviewed files into
-each consumer, preserve its installer settings and product fixtures, and update
-each `install/engine-source.txt` to the same full commit. Run the native
-qualification checks in each repository. From a consumer checkout run:
-
-```sh
-python3 install/check-sync.py /absolute/path/to/PDFConcat
-```
-
-The offline check reads the pinned Git object, not uncommitted files. Without a
-checkout argument the checker fetches the pinned files over HTTPS for development
-or CI; this is not an installation-time dependency. PDF CI checks its canonical
-behavior without depending on the consumers' default branches.
-
-The test harnesses install, update and uninstall real archives from a
-GoReleaser dist directory. Unix signal-boundary tests require Python 3.8 or later
-to isolate process groups; the delivered installer has no Python dependency.
-They use a temporary `HOME` or install folder; the Unix harness never reads or
-edits your own startup files:
-
-```sh
-cp .tools/installers/install.sh .tools/installers/install.ps1 dist/
-bash install/install_test.sh "$PWD/dist"
-```
-
-```powershell
-Copy-Item .tools/installers/install.sh, .tools/installers/install.ps1 dist/
-./install/install_test.ps1 -Dist "$PWD\dist"
-```
-
-The harnesses execute the staged `dist/install.sh` / `dist/install.ps1`, not a
-source fallback, and check them against the primary manifest before the cases.
-The checksum manifest binds the generated `.tools/installers/install.sh` and
-`.tools/installers/install.ps1` bytes shown above. The before hook stamps their Help
-links with the build's full Git commit,
-leaving source installers unchanged. Source staging with `--revision main` is for
-locally prepared archive sets whose checksums are generated after staging.
-
-The PowerShell harness runs each case under `powershell` and `pwsh` when both
-exist. Portable cancellation probes use real files, actual `Runspace.Stop` and
-an in-memory PATH record. Windows CI also runs those boundaries against the real
-registry in both shells, alongside ACL and running-image cases. Registry cases
-edit and then restore `HKCU\Environment`, so they run only when `CI` is set. Restore raw PATH text, value kind and original absence,
-including on failures. Test owned/unowned targets, tampered receipts/binaries,
-locked operations, exact PATH ownership, unsafe archives, checksum/version
-failures and activation rollback. Never run these tests against a developer's
-actual startup files or user registry. Lint both installers with the commands in the Lint job:
-`shellcheck` (exceptions in `.shellcheckrc`) and PSScriptAnalyzer (exceptions in
-`install/PSScriptAnalyzerSettings.psd1`).
-
-CI builds the release files once on macOS, where Darwin executables are ad hoc
-signed, then runs the harnesses on Linux x86-64 and arm64, macOS 15 and 26 on
-Apple silicon, macOS 15 on Intel, and Windows x64 and Arm64. Automated runs do
-not cover browser downloads, Gatekeeper or SmartScreen prompts, managed-device
-policies, or proxies. Before releasing an installer change, also run the
-documented command by hand in a fresh account on at least one system per
-operating system, and check that the output reads well in a light and a dark
-terminal theme. Release qualification exercises the exact Tectrun bundle in each
-native lane. The migration gate checks both the uninstall-first path and whether
-a refused Tectrun install leaves exact-tag legacy uninstall usable. Before
-promotion, the public Linux and Windows jobs use the exact tagged launcher and
-run offline uninstall through the installed engine.
+and [HTMLCut](https://github.com/resoltico/HTMLCut/blob/main/install/engine-source.txt)
+vendor their installer inputs and check parity against [a fixed PDFConcat commit](https://github.com/resoltico/pdfconcat/tree/a1f4ecfe71905d04e9571bac61d44cbb8f731375/install).
+The checkout-based parity check reads that Git object. The network check fetches
+files by that commit SHA.
 
 ## Permanent corpus
 
@@ -401,16 +330,21 @@ refuses untracked files and captures tracked working files, including edits,
 plus `go mod vendor` output in temporary storage. It produces
 `.tools/SOURCE.tar.gz`; see [source obligations](PROJECT-NOTICE.md#source-for-this-build).
 
-After the build, stage the exact standalone files for the installer harnesses:
+After the build, copy the corresponding source archive beside the product archives.
+Use the pinned publisher and [profile](tectrun.toml) to build and verify a local
+bundle. Pass the snapshot tag and exact source SHA to both builder commands.
 
 ```sh
-cp .tools/installers/install.sh .tools/installers/install.ps1 .tools/SOURCE.tar.gz dist/
+cp .tools/SOURCE.tar.gz dist/
+source_sha=$(git rev-parse HEAD)
+tectrun build --profile tectrun.toml --tag v0.0.0 --product-revision "$source_sha" --archives dist --output dist/tectrun
+tectrun verify --profile tectrun.toml --tag v0.0.0 --product-revision "$source_sha" --archives dist --output dist/tectrun
+cp dist/pdfconcat_*.tar.gz dist/pdfconcat_*.zip dist/tectrun/
+python3 .github/scripts/tectrun_smoke.py v0.0.0 "$source_sha" --mirror dist/tectrun
 ```
 
-Inspect the archives, checksums, native version invocations and
-`pdfconcat licenses`, then run the [installer harnesses](#installer-verification)
-against that `dist` directory. Snapshot success is not release publication.
-GoReleaser publication is disabled; it produces files for workflow qualification.
+Snapshot success is local qualification. GoReleaser produces files for workflow
+qualification with its publication disabled.
 
 ### Build and artifact contracts
 
@@ -433,7 +367,7 @@ CycloneDX SBOM per executable from the embedded module list, without serial
 numbers or timestamps. Main-module license detection downloads the tagged
 release through the Go proxy, so snapshot SBOMs omit that license with a warning.
 
-`SOURCE.tar.gz` contains the matching source, build/install scripts, notices and
+`SOURCE.tar.gz` contains the matching source, build scripts, notices and
 vendored modules. It excludes the Go toolchain and unmodified general-purpose
 development tools. To build its CLI without module downloads, extract it, enter
 `pdfconcat-source`, then run:
@@ -454,69 +388,44 @@ names carry no version, for example `pdfconcat_linux_amd64.tar.gz`.
 
 The CI producer uses `release --snapshot --clean` for non-tag builds and
 `release --clean --skip=publish` for the canonical stable tag. Both modes stage six
-binary archives, `SOURCE.tar.gz`, six SBOMs, two legacy installers and a qualification
-checksum manifest. The pinned Tectrun action builds and verifies the bundle in
-the same artifact using [tectrun.toml](tectrun.toml). PR snapshots report `0.0.0`
-so the native lanes can exercise the exact-version probe and legacy migration.
-The probe uses `v0.0.0` as a disposable Tectrun plan input. CI creates no Git tag
-or GitHub release for a snapshot, and records the source SHA to distinguish
-snapshots. Tagged builds use the actual release tag for the executable and plan.
-The archives keep the individual notices and add `NOTICES.txt` from `pdfconcat licenses`.
+binary archives, `SOURCE.tar.gz`, six SBOMs and a qualification checksum manifest.
+The pinned Tectrun action builds and verifies the bundle using
+[tectrun.toml](tectrun.toml). PR snapshots report `0.0.0`, a disposable exact
+version for the native probe. Tagged builds use the release tag for the executable
+and plan. The archives carry the individual notices and `NOTICES.txt` from
+`pdfconcat licenses`.
 
-CI verifies hashes, archive contents, SBOM platforms, Linux ELF architecture and
-static linkage, Darwin ad hoc signatures and minimum OS; scans Darwin binaries with `govulncheck -mode=binary`; and runs
-all seven native installer jobs against those exact staged files. Each job
-reports the standalone installer checks and the Tectrun checks in separate
-steps. Tectrun qualification includes a refused install over the real `v0.24.1`
-receipt, removal with the original exact-tag installer, and a fresh install.
-Both steps must pass. The publisher
-waits for reusable CI, binds its retained asset set to the tag and checks the
-Tectrun plan against the qualified archives and engines. It publishes the verified
-Tectrun launchers, engines and release plan alongside the archives, source,
-SBOMs, release identity and final `checksums.txt`. The legacy scripts in the
-qualification artifact serve as a baseline for the archive tests.
+CI verifies hashes, archive contents, SBOM platforms, static Linux executables,
+and Darwin ad hoc signatures and minimum OS. It scans the Darwin binaries with
+`govulncheck -mode=binary` and runs all seven native installer jobs against the
+retained files. The publisher binds that payload to the tag and checks the Tectrun
+plan against the qualified archives and engines. It releases the launchers,
+engines and plan alongside the archives, source, SBOMs, release identity and final
+`checksums.txt`.
 
-One Release run at a time can publish and promote. It attests the final assets,
-downloads and checks every remote draft asset, then publishes the draft with
+One Release run at a time can publish and promote. It attests the qualified
+assets, verifies the draft inventory and bytes, and publishes with
 `make_latest=false`. The workflow checks the exact tag, immutable flag, signed
-release attestation and downloaded bytes before starting public smoke. The staged
-tag is already public by its exact URL. Both fresh-install jobs must explicitly
-pass for that tag before Latest can move. Before the first Tectrun promotion,
-the Linux installed-engine update rehearsal must also pass. Promotion checks its
-evidence against the exact tag, candidate source SHA and `install.sh` digest.
-The promotion job checks the prior Latest
-again, then verifies the promoted tag and each launcher route. The workflow uses
-the built-in `GITHUB_TOKEN` throughout.
+release attestation and public bytes. Linux and Windows then smoke-test fresh
+install and offline uninstall. The Linux update check verifies the previous
+Latest launcher and its plan, installs that exact release, and runs its installed
+engine against the staged tag. It verifies the updated executable, sealed receipt,
+PATH, user file and offline uninstall. Promotion requires the two fresh smokes
+and update evidence matching the previous tag, candidate tag, source SHA and
+launcher digest. A retry of an already promoted tag verifies its asset routes.
+The workflow uses the built-in `GITHUB_TOKEN` throughout.
 
-The first cutover uses the same pinned packaging workflow to build a disposable
-older `v0.0.0` fixture from the candidate source and retains it as
-`installed-update-fixture`. A read-only job downloads that exact artifact,
-verifies its digest, and exercises installation and offline uninstall before
-the release can be staged. The public update job then uses the same artifact
-against the staged tag and records its ID alongside the update evidence. Each
-run can build its own fixture without depending on an expiring PR artifact.
-A failed or unavailable fixture blocks staging. A failed or unverified update
-leaves the prior Latest in place. Releases after an immutable Tectrun-backed
-Latest skip the cutover fixture and still require both fresh-install smokes.
-
-For a separate local installed-engine rehearsal, retain the older PR qualification
-artifact and record its SHA-256, PR head, packaged source SHA and plan tag. The
-packaged source SHA is the PR merge commit. In a separate local mirror, put the older
-`tectrun/` bundle and all six product archives side by side. Once the candidate
-passes immutable exact-tag verification, run from a native host with the
-candidate's tag, source SHA and platform launcher digest from the stage summary.
+To rehearse the installed-engine update separately, use the prior immutable
+release tag and the candidate values from the stage summary:
 
 ```sh
 python3 .github/scripts/tectrun_smoke.py "$candidate_tag" "$candidate_source" \
-  --digest "$launcher_sha256" --previous-mirror "$older_fixture_mirror" \
-  --installed-engine-update
+  --digest "$launcher_sha256" --previous-release "$previous_tag"
 ```
 
-Use the SHA-256 of `install.sh` on Unix or `install.ps1` on Windows. The harness
-installs the snapshot from the mirror, then runs its installed engine with
-`update --version` against the staged exact tag over HTTPS. It checks the new
-executable, sealed receipt, PATH, user file and offline uninstall. Record saved-
-launcher upgrades separately from installed-engine updates.
+Use the SHA-256 of `install.sh` on Unix or `install.ps1` on Windows. The
+`--mirror` and `--previous-mirror` options exercise a saved-launcher update between
+local bundles.
 
 ## Contracts and source delivery
 

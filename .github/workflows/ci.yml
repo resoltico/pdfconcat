@@ -95,18 +95,8 @@ jobs:
           (cd third_party/pdfcpu && go test ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives -count=1)
           (cd third_party/pdfcpu && go test -tags pdfcpu_network ./internal/netutil ./pkg/pdfcpu/sign ./pkg/pdfcpu/primitives -count=1)
           (cd third_party/pdfcpu && go test ./pkg/pdfcpu/validate -run 'NotCompiled|LinkURL|LinkRequestURL' -count=1)
-      - name: Installer packaging tests
-        run: python3 -m unittest discover -s install -p '*_test.py'
-      - name: Installer shell lint
-        run: shellcheck install/*.sh .github/scripts/*.sh
-      - name: Installer PowerShell lint
-        shell: pwsh
-        run: |
-          $PSVersionTable.PSVersion
-          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
-          $findings = @(Invoke-ScriptAnalyzer -Path install -Settings install/PSScriptAnalyzerSettings.psd1)
-          $findings | Format-Table -AutoSize RuleName, ScriptName, Line, Message
-          if ($findings.Count) { exit 1 }
+      - name: Shell lint
+        run: shellcheck .github/scripts/*.sh
       - name: Known vulnerabilities
         run: go tool -modfile=tools/go.mod govulncheck ./...
 
@@ -309,7 +299,7 @@ jobs:
           else
             goreleaser release --snapshot --clean
           fi
-          cp .tools/installers/install.sh .tools/installers/install.ps1 .tools/SOURCE.tar.gz dist/
+          cp .tools/SOURCE.tar.gz dist/
           go run ./internal/releasecheck -dir "$RUNNER_TEMP/primary" -compare dist
 
   install:
@@ -337,35 +327,6 @@ jobs:
           merge-multiple: true
           path: release
           digest-mismatch: error
-      - name: Shells for startup-file checks
-        if: runner.os == 'Linux'
-        run: |
-          if ! sudo apt-get update --error-on=any; then
-            [[ "$RUNNER_ARCH" == ARM64 ]] || exit 1
-            # The Ubuntu Ports mirror can serve an index from a different sync.
-            # Retain the suites, components and Ubuntu archive signing key.
-            ports_sources=/etc/apt/sources.list.d/ubuntu.sources
-            mirror_sources=$(mktemp)
-            trap 'rm -f -- "$mirror_sources"' EXIT
-            python3 .github/scripts/switch-ubuntu-ports.py "$ports_sources" > "$mirror_sources"
-            if cmp -s "$ports_sources" "$mirror_sources"; then
-              echo "The ARM mirror fallback requires a configured Ubuntu Ports URI." >&2
-              exit 1
-            fi
-            sudo cp -- "$mirror_sources" "$ports_sources"
-            echo "Retrying Ubuntu ARM package indexes on the MIT Ports mirror."
-            sudo apt-get update --error-on=any
-          fi
-          sudo apt-get install --no-install-recommends -y zsh fish
-          zsh --version
-          fish --version
-      - name: Install, update and uninstall the release archives
-        if: runner.os != 'Windows'
-        run: bash install/install_test.sh "$PWD/release"
-      - name: Install, update and uninstall the release archives
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./install/install_test.ps1 -Dist "$PWD\release"
       - name: Qualify the exact Tectrun bundle and native product version probe
         env:
           TAG: ${{ needs.package.outputs.bundle-tag }}
@@ -374,8 +335,7 @@ jobs:
         shell: bash
         run: |
           cp release/pdfconcat_*.tar.gz release/pdfconcat_*.zip release/tectrun/
-          "$PYTHON" .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --mirror release/tectrun \
-            --legacy-public --check-legacy-refusal
+          "$PYTHON" .github/scripts/tectrun_smoke.py "$TAG" "$SOURCE_SHA" --mirror release/tectrun
 
   required:
     name: Required CI

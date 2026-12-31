@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 env:
-  GORELEASER_VERSION: v2.20.6
+  GORELEASER_VERSION: v2.20.7
 
 jobs:
   package:
@@ -40,18 +40,25 @@ jobs:
     timeout-minutes: 20
     env:
       GORELEASER_CURRENT_TAG: ${{ inputs.release_tag }}
+    defaults:
+      run:
+        working-directory: product
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.workflow_sha }}
       - name: Check out the verified packaging source
+        working-directory: .
         env:
           SOURCE_SHA: ${{ inputs.source_ref }}
-        run: python3 .github/scripts/release_candidate.py checkout-package-source
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 .github/scripts/release_candidate.py checkout-package-source product
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: product/go.mod
+          cache-dependency-path: product/go.sum
       - name: Install pinned GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -108,13 +115,18 @@ jobs:
           fi
           printf 'tag=%s\nsha=%s\n' "$tag" "$source_sha" >> "$GITHUB_OUTPUT"
       - name: Build and verify the Tectrun bundle from these exact archives
-        uses: resoltico/tectrun@8d0af20cdf355182b8441e39b62d7517c0cd8407 # v0.4.1
+        uses: resoltico/tectrun@506bf75ab639aef6e18bfec6058bf77a26c5efee
         with:
-          tectrun-tag: v0.4.1
+          tectrun-tag: v0.5.0
+          profile: ${{ github.workspace }}/product/tectrun.toml
           tag: ${{ steps.bundle-identity.outputs.tag }}
           product-revision: ${{ steps.bundle-identity.outputs.sha }}
-          archives: dist
-          output: dist/tectrun
+          archives: ${{ github.workspace }}/product/dist
+          output: ${{ github.workspace }}/product/dist/tectrun
+      - name: Record the verified publisher and bundle identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/tectrun_release.py"
       - id: release-files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -122,8 +134,9 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ inputs.release_tag != '' && 30 || 3 }}
           path: |
-            dist/*.tar.gz
-            dist/*.zip
-            dist/checksums.txt
-            dist/*.cdx.json
-            dist/tectrun/
+            product/dist/*.tar.gz
+            product/dist/*.zip
+            product/dist/checksums.txt
+            product/dist/*.cdx.json
+            product/dist/tectrun/
+            product/dist/tectrun-qualification/

@@ -18,7 +18,7 @@ require (
 
 require (
 	github.com/hhrutter/tiff v1.0.8 // indirect
-	github.com/mattn/go-runewidth v0.0.33 // indirect
+	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/xdg-go/stringprep v1.0.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.62.0 // indirect

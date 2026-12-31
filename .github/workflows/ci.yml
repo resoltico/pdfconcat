@@ -261,18 +261,25 @@ jobs:
     timeout-minutes: 20
     env:
       GORELEASER_CURRENT_TAG: ${{ inputs.release_tag }}
+    defaults:
+      run:
+        working-directory: product
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.workflow_sha }}
       - name: Check out the verified packaging source
+        working-directory: .
         env:
           SOURCE_SHA: ${{ needs.package.outputs.bundle-source }}
-        run: python3 .github/scripts/release_candidate.py checkout-package-source
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 .github/scripts/release_candidate.py checkout-package-source product
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: product/go.mod
+          cache-dependency-path: product/go.sum
       - name: Install pinned GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -315,7 +322,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ github.workflow_sha }}
       - name: Require the retained release artifact ID
         shell: bash
         env:

@@ -30,6 +30,12 @@ is a separate module, narrowly outside first-party lint and suppression rules.
 Development artifact generators have their own file I/O and are not product
 runtime adapters.
 
+Release packaging supplies a separate Tectrun installer and engine. They
+verify, install and update the CLI through the released executable and its
+version command. PDFConcat's packet execution has no dependency on the
+installer or its records. See the [release qualification](../CONTRIBUTING.md#qualification-and-publication)
+and [installation guide](INSTALL.md).
+
 ```text
 core    -> standard/value libraries, core/diag
 outcome -> core, core/diag

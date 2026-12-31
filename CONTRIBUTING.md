@@ -161,8 +161,9 @@ We test behavior at the boundary where users rely on it:
 - Removable-media publication on exFAT and FAT32. On macOS, one job runs both
   cases on separate disk images and reports each result. Linux runs each case
   on its own runner. Required CI requires both macOS cases and both Linux jobs.
-- Installation, update and removal from the exact release archives on Linux,
-  macOS and Windows; see [installer verification](#installer-verification).
+- Installation and offline removal from the retained release archives on Linux,
+  macOS and Windows. Release promotion also requires exact-tag update checks on
+  Linux and Windows. [Installer verification](#installer-verification)
 
 Targeted local-dependency tests exercise the modified reader and numeric parser/
 serializer. Actual executable subprocesses exercise closed stdout and retained
@@ -179,20 +180,12 @@ check mainly to satisfy another check.
 
 ## Installer verification
 
-The user contract is in [the installation guide](docs/INSTALL.md). CI builds the
-release files once on macOS and qualifies the exact Tectrun bundle on Linux
-x86-64 and ARM64, macOS 15 and 26 on Apple Silicon, macOS 15 on Intel, and Windows
-x64 and ARM64. Each lane installs from the retained bundle, checks the native
-version, sealed receipt and notices, and exercises offline uninstall and user
-file preservation. Device policy and browser download prompts need separate
-verification in the corresponding environment.
-
-[EML Attachment Remover](https://github.com/resoltico/EMLAttachmentRemover/blob/main/install/engine-source.txt),
-[Auditory Lab](https://github.com/resoltico/AuditoryLab/blob/main/install/engine-source.txt)
-and [HTMLCut](https://github.com/resoltico/HTMLCut/blob/main/install/engine-source.txt)
-vendor their installer inputs and check parity against [a fixed PDFConcat commit](https://github.com/resoltico/pdfconcat/tree/a1f4ecfe71905d04e9571bac61d44cbb8f731375/install).
-The checkout-based parity check reads that Git object. The network check fetches
-files by that commit SHA.
+CI installs from the retained Tectrun bundle on Linux x86-64 and ARM64,
+macOS 15 and 26 on Apple Silicon, macOS 15 on Intel, and Windows x64 and ARM64.
+Each lane checks the native version, installation record, notices and data
+preservation through offline removal. Check browser download prompts and
+device policy in the environment where users will encounter them.
+[Installation guide](docs/INSTALL.md)
 
 ## Permanent corpus
 
@@ -261,67 +254,55 @@ the frozen corpus; no timing threshold gates builds.
 
 ## Release
 
-Release settings changes, the merge, the tag push and publication require
-maintainer authorization. Review the intended changes, changelog, linked
-licenses and notices, and installation instructions.
-Include the matching dated, nonempty changelog section in the release pull request.
-Merge it after the required PR checks pass.
+Review the changes, release notes, licenses, notices and installation instructions.
+Include one dated, nonempty changelog section for the intended version in the
+release pull request. With maintainer authorization, merge after the required
+PR checks pass.
 
-Before pushing any release tag, verify that immutable releases are enabled in
-the repository settings. With a maintainer's GitHub CLI credentials, run:
+Verify immutable releases with a GitHub CLI identity that has Administration
+read access:
 
 ```sh
 enabled=$(gh api repos/resoltico/pdfconcat/immutable-releases --jq .enabled) &&
   test "$enabled" = true
 ```
 
-Proceed only if the check succeeds. The status route requires Administration
-read access. The release workflow uses the built-in `GITHUB_TOKEN` with its
-existing permissions and verifies the published release's immutable flag.
-[GitHub immutability status endpoint](https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository)
+Proceed after the check succeeds. The workflow verifies the published release's
+immutable flag. [GitHub immutability status endpoint](https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository)
 
-Tag the authorized `main` commit as `vX.Y.Z` and push that tag. Keep the existing
-Latest release in place through smoke. The [release workflow](.github/workflows/release.yml)
-qualifies the tagged source and stages its artifacts after `Required CI` passes.
-Only canonical stable tags are accepted. Use three decimal components of at most
-nine digits, each without leading zeroes except zero itself. Pre-release suffixes
-and build metadata are refused before qualification. Follow the run through
-promotion and use its summary as the release record.
+With separate tag and publication authorization, tag the merged `main` commit as
+`vX.Y.Z` and push that tag. Use three decimal components of at most nine digits,
+with leading zeroes excluded. The [Release workflow](.github/workflows/release.yml)
+qualifies the tag, stages the artifacts and runs the public installer checks
+before changing Latest. Use the completed run summary as the release record.
 
-For a runner assignment or artifact download failure, re-run the failed job
-in the original Release run. Packaging retains its verified first build for
-30 days. The reproducibility job compares an independent clean build against
-that artifact, and each installer job downloads the same artifact by ID.
-Targeted re-runs keep successful producers and their outputs. A failed
-packaging job with no retained output must build its own output again.
+### Retry a release run
 
-To retry qualification for an existing unpublished tag after a workflow repair,
-run the **Release** workflow manually from `main` with its `tag` input. It resolves
-the tag once, checks out that exact source commit in every qualification and
-publication job, and uses the explicit tag for both nonpublishing builds. Both
-public smoke jobs check out the reviewed release workflow SHA. `release-identity.json`
-and the build provenance record the exact tag, candidate source SHA and smoke SHA.
-Before retrying a staged release, check that its identity and inventory match.
-Re-run the same workflow revision after a staging failure. An incomplete draft
-requires maintainer review before retrying. Published assets and tags are never
-overwritten, and an older retry cannot replace a newer Latest.
-
-If only publication failed after `Required CI` passed, supply that Release run's
-numeric ID as `qualified_run_id`. The workflow verifies its completed Release
-identity, main ancestry, unchanged CI definition, successful aggregate and retained
-artifact before reuse. It checks source-file identity and executable commit/version
-against the tag. Missing, expired or mismatched evidence fails visibly; there is
-no rebuild fallback. The already-qualified first assets are published unchanged; provenance records
-the prior qualification run and its immutable artifact digest.
+- For a failed runner or artifact download, rerun the failed jobs in the original
+  Release run. Successful producers retain their outputs and packaging keeps
+  the first verified release build for 30 days.
+- To qualify an unpublished tag under the reviewed workflow on `main`, dispatch
+  Release with its `tag` input. The builds use the tagged product worktree.
+  Bundle qualification and smoke tools use the workflow checkout. Both must
+  declare the same Tectrun pins. If the pins differ, use the original reviewed
+  workflow.
+- To reuse a completed Release run whose `Required CI` passed, give its numeric
+  ID as `qualified_run_id`. The committed CI and packaging workflows and the
+  scripts tree must match. The artifact must still exist and identify the same
+  tagged source files and executable version. Missing, expired or different
+  artifacts stop the run. The workflow records reused artifact provenance.
+- For an already staged release, rerun the same workflow revision with the
+  matching release identity and asset inventory. Inspect incomplete drafts
+  before retrying. Published assets and tags are immutable. An older tag cannot
+  replace a newer Latest.
 
 ### Local packaging
 
-Use the exact GoReleaser version in [CI](.github/workflows/ci.yml). Complete release
-packaging requires macOS and Python 3.8 or later for source capture. The
+Use the GoReleaser version pinned in the [package workflow](.github/workflows/package.yml).
+Complete release packaging requires macOS and Python 3.11 or later. The
 [signing hook](.github/scripts/sign-macos.sh) applies and verifies an ad hoc
-signature on each Darwin executable. It needs no Developer ID credential or
-notarization service. Darwin executables declare macOS 15.0.0 as their minimum;
-cross-compilation alone does not verify that metadata or their signatures.
+signature on each Darwin executable. The package check inspects that signature
+and the declared minimum of macOS 15.0.0.
 
 Run `goreleaser release --snapshot --clean` only in an isolated clone: `--clean`
 deletes its `dist` directory. Before packaging, stage intended new files in Git
@@ -331,8 +312,10 @@ plus `go mod vendor` output in temporary storage. It produces
 `.tools/SOURCE.tar.gz`; see [source obligations](PROJECT-NOTICE.md#source-for-this-build).
 
 After the build, copy the corresponding source archive beside the product archives.
-Use the pinned publisher and [profile](tectrun.toml) to build and verify a local
-bundle. Pass the snapshot tag and exact source SHA to both builder commands.
+Use the Tectrun release pinned in the [package workflow](.github/workflows/package.yml).
+Verify its release, native publisher asset and build attestation before using
+the publisher with [tectrun.toml](tectrun.toml). Pass the snapshot tag and exact
+source SHA to both commands. [Verify the Tectrun publisher](https://github.com/resoltico/tectrun/blob/v0.5.0/RELEASE.md#build-with-the-cli)
 
 ```sh
 cp .tools/SOURCE.tar.gz dist/
@@ -379,53 +362,118 @@ GOPROXY=off GOSUMDB=off go build -mod=vendor ./cmd/pdfconcat
 Retain the source archive with its corresponding binaries and replace it when
 publishing modified code. The archive is a delivery aid; review the actual source
 requirements in the [project notice](PROJECT-NOTICE.md#source-for-this-build).
+The Tectrun launcher and engine materials are available separately from the
+[matching Tectrun release](PROJECT-NOTICE.md#installer-source).
 
-Two snapshot builds of the same commit and stable inputs must produce identical
-`checksums.txt`. Archive members use fixed owners and commit timestamps. Archive
-names carry no version, for example `pdfconcat_linux_amd64.tar.gz`.
+Two snapshot builds of the same commit and inputs must produce identical
+`checksums.txt`. Archive members use fixed owners and commit timestamps. Use the
+release tag to identify archives with unversioned names such as
+`pdfconcat_linux_amd64.tar.gz`.
 
 ### Qualification and publication
 
-The CI producer uses `release --snapshot --clean` for non-tag builds and
-`release --clean --skip=publish` for the canonical stable tag. Both modes stage six
-binary archives, `SOURCE.tar.gz`, six SBOMs and a qualification checksum manifest.
-The pinned Tectrun action builds and verifies the bundle using
-[tectrun.toml](tectrun.toml). PR snapshots report `0.0.0`, a disposable exact
-version for the native probe. Tagged builds use the release tag for the executable
-and plan. The archives carry the individual notices and `NOTICES.txt` from
-`pdfconcat licenses`.
+The [package workflow](.github/workflows/package.yml) builds six binary archives,
+six SBOMs and `SOURCE.tar.gz`. Non-tag builds use snapshot version `0.0.0`.
+Tagged builds use the release tag for the executable and plan. GoReleaser runs
+with publication disabled. The pinned Tectrun Action verifies the publisher
+and builds and verifies the bundle against [tectrun.toml](tectrun.toml).
 
-CI verifies hashes, archive contents, SBOM platforms, static Linux executables,
-and Darwin ad hoc signatures and minimum OS. It scans the Darwin binaries with
-`govulncheck -mode=binary` and runs all seven native installer jobs against the
-retained files. The publisher binds that payload to the tag and checks the Tectrun
-plan against the qualified archives and engines. It releases the launchers,
-engines and plan alongside the archives, source, SBOMs, release identity and final
-`checksums.txt`.
+The [CI workflow](.github/workflows/ci.yml) verifies archive inventories and
+hashes, SBOM targets, Linux static executables and macOS signatures. It scans
+Darwin binaries with `govulncheck -mode=binary`. The installer jobs use the
+same retained artifact, and the reproducibility job compares it with an
+independent build. [Installer verification](#installer-verification)
 
-One Release run at a time can publish and promote. It attests the qualified
-assets, verifies the draft inventory and bytes, and publishes with
-`make_latest=false`. The workflow checks the exact tag, immutable flag, signed
-release attestation and public bytes. Linux and Windows then smoke-test fresh
-install and offline uninstall. The Linux update check verifies the previous
-Latest launcher and its plan, installs that exact release, and runs its installed
-engine against the staged tag. It verifies the updated executable, sealed receipt,
-PATH, user file and offline uninstall. Promotion requires the two fresh smokes
-and update evidence matching the previous tag, candidate tag, source SHA and
-launcher digest. A retry of an already promoted tag verifies its asset routes.
-The workflow uses the built-in `GITHUB_TOKEN` throughout.
+Before creating a release draft, Release verifies the preceding immutable release
+and selects a transition from the two plan formats. A compatible transition uses
+the prior installed engine against the exact candidate tag. A protocol change
+requires evidence for the old engine's refusal, a verified saved-installer
+cutover and offline removal followed by reinstall. It also checks a compatible
+update by repackaging the prior product archives with the candidate Tectrun
+builder. The workflow verifies and retains this fixture before draft creation.
 
-To rehearse the installed-engine update separately, use the prior immutable
-release tag and the candidate values from the stage summary:
+Release binds the candidate bytes to the tag, qualified source, workflow and
+Tectrun inputs. It attests the assets, verifies the draft, and publishes with
+`make_latest=false`. The Linux and Windows public checks verify fresh install,
+the required transition routes, executable and legal files, managed PATH, data
+preservation and offline removal. Latest moves only after both platforms pass.
+A rerun for an already promoted tag verifies its public asset routes.
+
+To rehearse a public transition, use the exact previous tag and candidate
+values from the stage summary. Set `route` to `cutover` or `compatible`
+according to the two release plans.
 
 ```sh
 python3 .github/scripts/tectrun_smoke.py "$candidate_tag" "$candidate_source" \
-  --digest "$launcher_sha256" --previous-release "$previous_tag"
+  --digest "$launcher_sha256" --candidate-plan-digest "$plan_sha256" \
+  --previous-release "$previous_tag" --route "$route" --evidence transition.json
 ```
 
-Use the SHA-256 of `install.sh` on Unix or `install.ps1` on Windows. The
-`--mirror` and `--previous-mirror` options exercise a saved-launcher update between
-local bundles.
+Use the SHA-256 of `install.sh` on Unix or `install.ps1` on Windows. Run
+Windows transitions under a disposable account because the smoke manages that
+account's PATH. The public compatible-update check exercises GitHub's exact-tag
+plan and engine acquisition.
+
+To rehearse both routes before staging an immutable release, use the
+controlled HTTPS harness. The historical bundle uses the previous immutable
+release's exact files. The candidate bundle uses a higher canonical PDFConcat
+version and its qualified build archives. The compatible bundle uses the
+historical product archives with the verified candidate Tectrun builder.
+Each bundle must include the native product archive. Use an empty, writable
+evidence directory. Add `--route cutover` or `--route compatible` to run a
+single route. Each successful route writes its record after checking isolation
+again. The release gate still requires the applicable public reports.
+
+On Linux, use a container with `--network none` and
+`--add-host github.com:127.0.0.1`, Python 3.11 or later, curl and OpenSSL.
+Mount the source and the three verified bundles. The harness creates a
+certificate for the run and gives curl process-local trust.
+
+```sh
+python3 .github/scripts/tectrun_smoke_rehearsal.py \
+  --candidate "$candidate_bundle" --historical "$historical_bundle" \
+  --compatible "$compatible_bundle" --evidence-dir "$evidence_dir"
+```
+
+On Windows, use an isolated disposable guest with every non-loopback
+interface disconnected and `github.com` mapped to `127.0.0.1` within that
+guest. Use native Python 3.11 or later, Windows system curl 8.4.0 or later
+with Schannel, available TCP port 443, and an account whose effective
+PowerShell policy allows the verified saved launchers. The harness uses
+PowerShell 7 when available and Windows PowerShell otherwise. Stage the
+verified files on a local disk in the guest.
+
+Supply a fixture certificate valid for the DNS name `github.com` and its
+unencrypted PEM key. The certificate must already verify under the
+disposable account's Schannel trust and revocation policy without Internet
+access. Issue the certificate for `github.com` without an IP identity so the
+harness can verify rejection of that hostname mismatch. Provision lab trust
+only in the disposable guest. The harness uses the existing trust store and
+PowerShell policy. [curl certificate verification](https://curl.se/docs/sslcerts.html)
+
+When QA authorization permits a process-only policy, open Windows PowerShell
+with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned` and run Python
+from that session. The child PowerShell inherits the process setting, subject
+to Group Policy. The harness reads the effective policy in the shell it uses.
+[PowerShell execution policy](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies#execution-policy-scope-and-precedence)
+
+```powershell
+python .github/scripts/tectrun_smoke_rehearsal.py `
+  --candidate $candidateBundle --historical $historicalBundle `
+  --compatible $compatibleBundle --evidence-dir $evidenceDir `
+  --tls-cert $fixtureCertificate --tls-key $fixtureKey
+```
+
+Both platforms run the production transition assertions and record exact-tag
+requests and TLS trust in reports identified as controlled HTTPS. The Windows
+reports also identify the system curl, PowerShell version and effective policy.
+Use a disposable Windows account whose temporary directories stay inside the
+fixture. The smoke removes a reported retirement after process exit only
+when it is new, inside the workspace, and contains the verified previous image
+and expected files. Unexpected files, outside paths and unresolved stages
+fail the smoke. On transition failure, recovery restores the saved user PATH
+value and registry type when only fixture entries changed. It preserves the
+original failure and reports any separate cleanup failure.
 
 ## Contracts and source delivery
 

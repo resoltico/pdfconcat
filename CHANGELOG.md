@@ -2,9 +2,21 @@
 
 ## [Unreleased]
 
+## [0.24.3] - 2026-12-31
+
+### Action required
+
+- Use the verified saved installer when updating from PDFConcat v0.24.2. [Cutover](docs/INSTALL.md#switch-from-pdfconcat-v0242)
+- Use system curl.exe 8.4.0 or later for Windows launcher HTTPS, or a verified local mirror. [Installation](docs/INSTALL.md#download-and-verify-latest)
+
+### Changes
+
+- Run the installed engine's `status` to verify versions and recorded PATH edits. [Updates](docs/INSTALL.md#update-with-the-installed-engine)
+
 ### Contributors
 
 - Use the native Tectrun smoke harness for release checks. Source archives omit the standalone installers and their tests. [Qualification](CONTRIBUTING.md#qualification-and-publication)
+- Package release artifacts with GoReleaser 2.20.7.
 
 ## [0.24.2] - 2026-12-29
 

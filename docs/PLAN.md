@@ -4,12 +4,13 @@ A plan is one UTF-8 JSON object with `version: 11`. Use source objects to select
 input pages, page items for extra pages, and groups for sections or
 shared path scopes. For whole files and plain blanks, the CLI also accepts PDF
 operands and `--blank`. See the README for [product scope and boundaries](../README.md#scope-and-boundaries)
-and the [installation guide](INSTALL.md) for setup, updates and documentation
-matching a published binary.
+and the [installation guide](INSTALL.md) for setup and updates.
 
 For a first run without preparing source PDFs, use
 [the generated-only example](#examples). The following plan illustrates a fuller
-packet; its input paths are relative to the directory where you save the plan.
+packet. Save the plan beside `inputs/`. Provide `inputs/cover.pdf`,
+`inputs/evidence/report.pdf` with at least seven pages, and
+`inputs/evidence/plots.pdf`.
 
 ```json
 {

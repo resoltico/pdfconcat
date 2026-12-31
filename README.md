@@ -1,19 +1,16 @@
 # PDFConcat
 
-PDFConcat combines PDFs and selected pages into one ordered document. Merge
-whole files directly or use a JSON plan for selections, dividers, linked
-contents and page numbers. Check the packet before building and save a report
-with input SHA-256 hashes and source-to-output page mappings.
+PDFConcat is a command-line tool that combines PDFs and selected pages into
+one document. Merge whole files with one command, or save a reusable JSON
+plan to choose pages, insert dividers, add page numbers and build a linked
+table of contents.
 
-The standalone CLI uses bundled Noto Sans and runs without external PDF tools,
-font installation or a configuration directory. It keeps no application state
-between runs. See [temporary files and saved outputs](docs/CLI.md#reports-and-committed-state).
-
-- [Understand the scope](#scope-and-boundaries)
 - [Install and verify](#install)
+- [Try it without input files](#try-it-without-input-files)
 - [Merge PDFs and insert blanks](#merge-pdfs)
 - [Fit pages to A4](#fit-page-sizes)
 - [Use a reusable plan and select pages](#keep-the-composition-in-a-plan)
+- [Understand what PDFConcat preserves](#scope-and-boundaries)
 - [Automate commands and save reports](#automation-and-reports)
 - [Compare with the pdfcpu CLI](#pdfconcat-or-the-pdfcpu-cli)
 - [Check the limits](#limits)
@@ -21,47 +18,14 @@ between runs. See [temporary files and saved outputs](docs/CLI.md#reports-and-co
 For detailed contracts, see the [CLI and result reference](docs/CLI.md),
 [plan reference](docs/PLAN.md) and [PDF handling policy](docs/PDF-POLICY.md).
 
-## Scope and boundaries
-
-Plans can insert blanks for odd-page starts, organize sections with title
-dividers and bookmarks, and add linked contents, page numbers and document
-metadata. Generated pages can form the whole output. Each generated text page
-holds one styled block with wrapping and overflow controls. Bundled Noto Sans
-and supported static TrueType or OpenType CFF1 fonts render Latin, Greek and
-Cyrillic. Linked contents can span several pages. Prepare richer layouts in
-another authoring tool and include them as source PDFs.
-
-Source pages keep their geometry unless you request fitting. Fitting transforms
-pages outside the selected tolerance and remaps supported local destinations.
-The source policy governs which links, bookmarks, tags and other PDF structures
-can be carried into the output. PDFConcat removes proved-empty optional-content
-settings by default. Plans can opt in to removing proved-unused always-on group
-declarations, always-visible Form controls or bare undeclared whole-page wrappers
-while retaining the artwork on selected pages.
-[PDF policy](docs/PDF-POLICY.md)
-
-Check and Build warn when a retained relative URI or remote GoTo action can
-resolve differently from the assembled packet's location.
-[Navigation warnings](docs/PDF-POLICY.md#external-action-context)
-
-Direct inputs and default plans refuse populated signature state. To create an
-unsigned packet while delivering the originals separately, set
-`"signatures": "discard"` at the top level of the plan and run
-`pdfconcat check --plan FILE`. With this opt-in, PDFConcat can remove supported
-signatures and document timestamps and preserve supported visible marks as
-static artwork. A printable signature widget with a zero-area rectangle can
-qualify when each available appearance passes the empty-appearance checks.
-Use the originals to authenticate signatures. [Signature policy](docs/PDF-POLICY.md#signatures)
-
-To extend an existing PDF, include it as the first source and choose a separate
-output. Use separate source items to specify an interleaved order. PDF sources
-and output are files. The CLI accepts a JSON plan on stdin.
-
 ## Install
 
-Install PDFConcat for your user account on macOS 15 or later, Linux, or Windows
-10/11. Download and verify the installer, then follow the commands for your
-platform in the [installation guide](docs/INSTALL.md#tectrun-managed-releases).
+Follow the [installation guide](docs/INSTALL.md) for macOS 15 or later, Linux,
+or Windows 10/11. It covers verifying and running the installer, downloading
+the program directly, updating, and uninstalling. Open a new terminal and run
+`pdfconcat --version` to confirm that the command is available. If you kept
+the executable in a folder your terminal does not search for commands, use its
+full path in the examples.
 
 ### Build from source
 
@@ -82,24 +46,34 @@ go build -o bin/pdfconcat.exe ./cmd/pdfconcat
 ```
 
 Put the checkout's `bin` directory on PATH or replace `pdfconcat` in the examples
-with the executable's full path. This build does not create installer ownership
-receipts. The [installation guide](docs/INSTALL.md) describes supported systems,
-release installers, custom paths, removal, verification and troubleshooting.
+with the executable's full path. A source build stays in your checkout until
+you move it.
+
+## Try it without input files
+
+Open a terminal in a folder where you can save files and where
+`blank-a4.pdf` is available as an output name. The first command checks the
+job and the second creates one blank A4 page in that folder.
+
+```sh
+pdfconcat check --blank --fit-to A4
+pdfconcat build -o blank-a4.pdf --blank --fit-to A4
+```
 
 ## Merge PDFs
 
-Run these commands in a folder containing two PDFs of your own, `cover.pdf` and
-`appendix.pdf`. Choose an unused output name:
+Open a terminal in the folder containing your PDFs. Replace `cover.pdf` and
+`appendix.pdf` with your filenames, in the order you want them to appear, and
+choose an unused output name. Put filenames containing spaces in quotes, for
+example `"meeting notes.pdf"`.
 
 ```sh
 pdfconcat check cover.pdf appendix.pdf
 pdfconcat build -o packet.pdf cover.pdf appendix.pdf
 ```
 
-Inputs appear in the order given. `check` reads and validates them without
-creating a PDF; `build` creates the assembled document. Original inputs stay
-unchanged. A successful check does not guarantee that a later build or file
-publication will succeed.
+`check` validates the inputs and assembly without creating a PDF. `build`
+saves the assembled document. Your input files stay unchanged.
 
 To put a blank page between the documents and save an assembly report:
 
@@ -130,14 +104,6 @@ can restrict transformations. Check and Build warn when baking page rotation
 can affect how viewers position or orient a `NoRotate` annotation. Omit
 `--fit-to` in direct mode to keep the source sizes.
 [Fitting policy](docs/PDF-POLICY.md#fitting)
-
-For a first run without preparing any input PDFs, create one blank A4 page in a
-writable folder where `blank-a4.pdf` does not already exist:
-
-```sh
-pdfconcat check --blank --fit-to A4
-pdfconcat build -o blank-a4.pdf --blank --fit-to A4
-```
 
 ## Keep the composition in a plan
 
@@ -218,6 +184,32 @@ with excerpts and nested sections. Examples are not included in binary archives.
 Save a copy into your working folder before adapting it; plan-relative outputs
 are created beside the saved plan.
 
+## Scope and boundaries
+
+The program runs without external PDF tools, font installation or a
+configuration directory. It keeps no application state between runs. See
+[temporary files and saved outputs](docs/CLI.md#reports-and-committed-state).
+
+Source pages keep their sizes unless you request fitting. PDFConcat preserves
+supported links, bookmarks and accessibility tags. Moving pages to a new
+document can change where relative links point. See the [PDF handling policy](docs/PDF-POLICY.md).
+
+Plans can generate an entire document from blank or text pages. Each text page
+holds one styled block. The bundled Noto Sans covers Latin, Greek and
+Cyrillic. Prepare richer layouts in an authoring tool and include the result
+as a source PDF. See [text placement](docs/PLAN.md#text-placement) and
+[supported fonts](docs/PLAN.md#fonts).
+
+For signed PDFs, deliver the originals for authentication. The default policy
+refuses inputs with populated signatures. An explicit [signature option](docs/PLAN.md#signatures)
+can create an unsigned packet and retain supported visible signature marks
+as page artwork. Page selection is for assembly. For sensitive content, use
+a dedicated redaction tool.
+
+To extend an existing PDF, include it as the first source and choose a separate
+output. PDF sources and output are files. The CLI also accepts a JSON plan
+through standard input.
+
 ## Automation and reports
 
 Add `--json` to `check` or `build` for one machine-readable result. Text mode
@@ -257,10 +249,14 @@ diagnostics and publication facts.
 ## PDFConcat or the pdfcpu CLI?
 
 PDFConcat uses [pdfcpu](https://github.com/pdfcpu/pdfcpu) with a
-[documented local patch](third_party/pdfcpu/PROVENANCE.md). Compare its packet
-workflows with the standalone [pdfcpu CLI v0.16.4](https://github.com/pdfcpu/pdfcpu/releases/tag/v0.16.4).
-A command name identifies the standalone workflow. Some tasks use several
-commands. A dash indicates no dedicated built-in workflow.
+[documented local patch](third_party/pdfcpu/PROVENANCE.md). Use PDFConcat to
+build a packet from a reusable plan with selected pages, sections and linked
+contents. The standalone pdfcpu CLI also covers tasks such as splitting,
+watermarking, and changing PDF passwords.
+
+The table compares built-in workflows with the standalone
+[pdfcpu CLI v0.16.4](https://github.com/pdfcpu/pdfcpu/releases/tag/v0.16.4).
+Some tasks use several commands. A dash indicates no dedicated built-in workflow.
 
 | Task | pdfcpu CLI v0.16.4 | PDFConcat |
 | --- | --- | --- |

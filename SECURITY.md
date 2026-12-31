@@ -14,40 +14,39 @@ PDFs out of public issues and pull requests.
 
 ## Installation and release trust
 
-For a Tectrun-managed release, verify the immutable release and saved launcher
-with GitHub CLI before running it. The launcher checks the engine digest, and
-the engine verifies the product archive and probes the executable's version
-before installing it as the current user. See [release and launcher verification](docs/INSTALL.md#download-and-verify-latest)
-and [Tectrun's trust and recovery contract](https://github.com/resoltico/tectrun/blob/v0.4.1/RELEASE.md#trust-and-recovery).
+Verify the immutable release and saved launcher with GitHub CLI before running
+the installer. The launcher checks the engine digest. The engine verifies the
+archive and probes the executable's version before installing for the current
+user. [Installation verification](docs/INSTALL.md#download-and-verify-latest) ·
+[Tectrun's trust and recovery contract](https://github.com/resoltico/tectrun/blob/v0.5.0/RELEASE.md#trust-and-recovery)
 
-Release CI compares the product files with an independent clean build and
-qualifies the archives and Tectrun bundle in all seven native installer jobs.
-The publisher attests the qualified bytes, stages an immutable release and
-gates Latest on exact-tag installation and installed-engine update checks. See the [release procedure](CONTRIBUTING.md#release).
+The release attestation covers asset membership. Build provenance binds the
+assets to their product source and Tectrun inputs. Release CI compares independent
+build outputs and exercises the retained bundle on native runners. Exact-tag
+Linux and Windows installer checks gate promotion to Latest.
+[Release procedure](CONTRIBUTING.md#release) ·
+[Installer source](PROJECT-NOTICE.md#installer-source)
 
-macOS executables have an [ad hoc signature](https://developer.apple.com/documentation/security/seccodesignatureflags/adhoc),
-which does not identify the publisher. PDFConcat has no Apple Developer ID
-signature or notarization, and Windows executables are not code-signed. The
-installers do not disable Gatekeeper, SmartScreen or other protections. Browser
-downloads may carry the operating system's internet mark. A matching checksum
-does not override device policy; inspect the installer's candidate diagnostic.
-Managed devices and features such as Windows Smart App Control may still refuse
-execution. See [platform troubleshooting](docs/INSTALL.md#troubleshooting).
+macOS executables use an ad hoc signature and ship without notarization.
+Windows executables are unsigned. The installers respect Gatekeeper, SmartScreen,
+PowerShell policy and other device controls. Browser downloads may carry the
+operating system's internet mark. If the device refuses execution, read the
+installer or operating-system diagnostic and follow the device's policy.
+[Platform troubleshooting](docs/INSTALL.md#troubleshooting)
 
 ## Input and PDF behaviour
 
-PDFConcat is for trusted local files. It is not a sandbox or sanitizer. It performs
-no network I/O and launches no processes: the build links no `net`, HTTP, TLS or process
-package, which a [dependency-graph test](internal/architecture/network_test.go) enforces. Malformed
-or highly compressed PDFs can exhaust memory/CPU or trigger fatal runtime limits;
-ordinary panic recovery cannot cover those failures. Use OS resource limits for
-untrusted/large inputs. Actions that run scripts or launch programs are removed
-from retained content with a warning; other retained actions, such as links and
-form submission, can still act in a PDF viewer, which performs target lookup.
-Removing scripts and attachments provides no sanitization guarantee. See the
-[active content policy](docs/PDF-POLICY.md#active-content). Relative external action warnings identify location dependence in
-the original action operands. See the
-[external action policy](docs/PDF-POLICY.md#external-action-context).
+Use PDFConcat with trusted local files. Malformed or highly compressed PDFs can
+exhaust memory or CPU or terminate the process. Use OS resource limits when
+processing large or untrusted inputs. The CLI works offline and launches no
+child processes. [Dependency-graph test](internal/architecture/network_test.go)
+
+PDFConcat removes retained scripts and program-launch actions with a warning.
+Retained links and form submissions can still act when a viewer resolves their
+targets. Warnings identify relative external actions that depend on the source
+location. Treat saved PDFs as composed documents that may retain active content.
+[Active content policy](docs/PDF-POLICY.md#active-content) ·
+[External action policy](docs/PDF-POLICY.md#external-action-context)
 
 Recognized encrypted sources are refused before backend password validation,
 key derivation or decryption. Header/xref/trailer parsing still runs first and
@@ -92,10 +91,9 @@ Backend notices are incomplete evidence of repairs; their wording does not selec
 admission policy. Lower-level reader recovery can still occur; see the
 [feature policy and limitations](docs/PDF-POLICY.md).
 
-Page selection is visible-page composition, not redaction. It does not promise
-removal of every private object or byte associated with omitted pages. Every
-original source remains subject to whole-file safety checks and hashing. Page
-numbers are overlays and may cover existing content.
+Page selection composes visible pages. Private objects or bytes associated with
+omitted pages may survive. Whole-file safety checks and hashing cover every
+original source. Page-number overlays may cover existing content.
 
 ## Filesystem and saved outputs
 

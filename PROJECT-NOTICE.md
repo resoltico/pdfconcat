@@ -20,25 +20,38 @@ system, service or item of business data. Read the license for the actual condit
 
 ## Source for this build
 
-Release packaging produces `SOURCE.tar.gz` alongside the executable archives. Obtain the
-source archive for the same build as the binaries, from its qualified artifact set or
-[release assets](https://github.com/resoltico/pdfconcat/releases). The source-archive hook
-captures tracked working files, including edits and build/install scripts, plus the root
-module's dependencies selected by `go mod vendor`. It refuses untracked files; add intended new
-source files to Git's index and keep inputs stable before packaging. Retain the matching
-source archive with the binaries. Setup and packaging commands are in
-[CONTRIBUTING.md](CONTRIBUTING.md). The Go toolchain and unmodified general-purpose development
-tools are not included. Inspect the complete Corresponding Source requirements for your work.
+Download `SOURCE.tar.gz` from the exact PDFConcat release that supplied the
+binaries, or use the source archive accompanying the qualified build.
+The archive contains the tracked working files and dependencies selected by
+`go mod vendor` for the root module. It includes the build and install scripts.
+General-purpose development tools and the Go toolchain are separate.
+[Release assets](https://github.com/resoltico/pdfconcat/releases) ·
+[Packaging instructions](CONTRIBUTING.md#local-packaging)
 
-When conveying modified binaries or deploying a modified work under section 13, replace the
-archive and affected notices, include any additional required source/build/install inputs,
-and ensure the recipients or interacting users can obtain the corresponding source. An upstream release page, this notice or an unchanged archive does not
-satisfy obligations for modifications it omits. Do not include private runtime configuration,
-credentials, customer records or database backups in source publications. The archive mechanism
-is a delivery aid, not a determination that every deployment meets every license obligation.
+Keep the matching source available when conveying covered binaries. For modified
+builds, update the source archive and affected notices, include the required
+build and install inputs, and provide access under the license terms. The
+license also defines the source offer for interacting users under section 13.
+Keep private runtime configuration, credentials, customer records and database
+backups out of source publications. See [LICENSE](LICENSE) for the applicable
+conditions and the scope of Corresponding Source.
 
 Upstream: https://github.com/resoltico/pdfconcat.
-For the separate commercial licensing status, see [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md).
+[Commercial licensing status](LICENSE-COMMERCIAL.md)
+
+### Installer source
+
+PDFConcat's `SOURCE.tar.gz` and Go SBOMs cover PDFConcat. The launchers and
+engines have separate source and build records. Use the Tectrun release
+identified by `release-plan.json` and build provenance. It provides the
+matching source archive with editable templates, generator, engine sources,
+licenses, notices and build inputs, plus the publisher and engine SBOMs.
+[Current Tectrun release](https://github.com/resoltico/tectrun/releases/tag/v0.5.0)
+
+When redistributing the launchers or engines, retain their applicable licenses
+and notices and provide access to their matching Corresponding Source.
+Include the PDFConcat profile and any changes needed to build your distributed
+launchers. [Tectrun licensing and source](https://github.com/resoltico/tectrun/blob/v0.5.0/PROJECT-NOTICE.md)
 
 ## Contribution terms
 
